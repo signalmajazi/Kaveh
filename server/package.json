@@ -1,0 +1,15 @@
+{
+  "name": "kaveh-entitlement-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reference entitlement service for Kaveh browser subscriptions (zero dependencies).",
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test test.mjs",
+    "issue": "node issue-code.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
