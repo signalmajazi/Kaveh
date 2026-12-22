@@ -29,11 +29,17 @@ data class AiRequest(
 object AiClient {
 
     val isConfigured: Boolean
-        get() = BuildConfig.AI_BASE_URL.isNotBlank()
+        get() = effectiveBaseUrl().isNotBlank()
+
+    /** Admin-panel override first, then the endpoint baked into the build. */
+    private fun effectiveBaseUrl(): String {
+        val fromPanel = runCatching { ir.kaveh.browser.App.store.aiBaseUrl }.getOrDefault("")
+        return fromPanel.trim().ifBlank { BuildConfig.AI_BASE_URL }.trim()
+    }
 
     suspend fun run(request: AiRequest): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val base = BuildConfig.AI_BASE_URL.trim().trimEnd('/')
+            val base = effectiveBaseUrl().trimEnd('/')
             if (base.isBlank()) {
                 throw IllegalStateException("سرویس هوش کاوه هنوز روی سرور پیکربندی نشده است.")
             }
@@ -42,6 +48,12 @@ object AiClient {
                 .put("text", request.text.take(30_000))
                 .put("input", request.input.take(4_000))
                 .put("language", request.language)
+                .apply {
+                    val instructions = runCatching {
+                        ir.kaveh.browser.App.store.aiSystemPrompt
+                    }.getOrDefault("")
+                    if (instructions.isNotBlank()) put("instructions", instructions)
+                }
                 .toString()
             val connection = (URL("$base/v1/ai/complete").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"

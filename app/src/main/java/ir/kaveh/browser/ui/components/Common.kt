@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.BuildConfig
 import ir.kaveh.browser.ui.theme.KavehBrandColor
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
@@ -84,7 +85,7 @@ fun ScreenTopBar(
         if (onBack != null) {
             IconCircleButton(
                 icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "بازگشت",
+                contentDescription = tr("بازگشت", "Back"),
                 onClick = onBack,
             )
             Spacer(Modifier.width(12.dp))

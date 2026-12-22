@@ -44,14 +44,27 @@ object PinHasher {
         }.getOrDefault(false)
     }
 
-    /** Converts Persian/Arabic digits to Latin and trims; returns null when not a valid PIN. */
+    /**
+     * Converts Persian/Arabic digits to Latin and trims; returns null when the length is outside
+     * [MIN_LENGTH]..[MAX_LENGTH]. Any character is allowed (letters, digits, symbols, Persian or
+     * Latin), so the user can pick a real password and not only a numeric PIN.
+     */
     fun normalizeOrNull(raw: String): String? {
         val normalized = normalize(raw)
         if (normalized.length !in MIN_LENGTH..MAX_LENGTH) return null
-        if (!normalized.all { it in '0'..'9' }) return null
         return normalized
     }
 
+    /** True when the raw secret contains only digits (after mapping Persian/Arabic digits). */
+    fun isNumericOnly(raw: String): Boolean {
+        val normalized = normalize(raw)
+        return normalized.isNotEmpty() && normalized.all { it in '0'..'9' }
+    }
+
+    /**
+     * Trims and maps Persian/Arabic digits to Latin. Every other character is kept as typed, so
+     * hashes created by older app versions (which only kept digits) stay valid for numeric PINs.
+     */
     fun normalize(raw: String): String {
         val out = StringBuilder()
         for (ch in raw.trim()) {
@@ -60,7 +73,7 @@ object PinHasher {
                 in '٠'..'٩' -> '0' + (ch - '٠')
                 else -> ch
             }
-            if (mapped in '0'..'9') out.append(mapped)
+            out.append(mapped)
         }
         return out.toString()
     }
@@ -86,7 +99,10 @@ object PinHasher {
     }
 
     const val MIN_LENGTH = 4
-    const val MAX_LENGTH = 8
+    const val MAX_LENGTH = 64
+
+    /** The numeric keypad stays comfortable for classic PINs; longer passwords use text input. */
+    const val KEYPAD_MAX_LENGTH = 8
 }
 
 /** Session-only unlock state. Locking is a no-op when the user has not enabled the lock. */

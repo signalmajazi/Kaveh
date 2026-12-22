@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import ir.kaveh.browser.App
 import ir.kaveh.browser.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -223,8 +224,9 @@ fun KavehTheme(config: ThemeConfig, content: @Composable () -> Unit) {
         }
     }
     val density = LocalDensity.current
+    val direction = if (App.store.language == "en") LayoutDirection.Ltr else LayoutDirection.Rtl
     CompositionLocalProvider(
-        LocalLayoutDirection provides LayoutDirection.Rtl,
+        LocalLayoutDirection provides direction,
         LocalKavehPalette provides palette,
         LocalDensity provides Density(density.density, density.fontScale * config.fontScale),
     ) {

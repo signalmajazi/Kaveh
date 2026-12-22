@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.App
 import ir.kaveh.browser.ui.NavState
 import ir.kaveh.browser.ui.components.GlassCard
@@ -83,7 +84,7 @@ fun ThemeStudioScreen(nav: NavState) {
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
-                title = "ظاهر و تم",
+                title = tr("ظاهر و تم", "Appearance and theme"),
                 subtitle = "همهٔ گزینه‌ها رایگان و بدون اشتراک",
                 onBack = { nav.back() },
             )
@@ -133,7 +134,7 @@ fun ThemeStudioScreen(nav: NavState) {
                     OptionChip("هماهنگ با سیستم", config.darkMode == 0, onClick = {
                         App.theme.update { it.copy(darkMode = 0, presetId = "custom") }
                     })
-                    OptionChip("روشن", config.darkMode == 1, onClick = {
+                    OptionChip(tr("روشن", "On"), config.darkMode == 1, onClick = {
                         App.theme.update { it.copy(darkMode = 1, presetId = "custom") }
                     })
                     OptionChip("تیره", config.darkMode == 2, onClick = {

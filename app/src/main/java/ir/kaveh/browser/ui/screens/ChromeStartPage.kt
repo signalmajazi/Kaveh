@@ -34,6 +34,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Public
@@ -81,22 +83,23 @@ import ir.kaveh.browser.ui.components.AdSlot
 import ir.kaveh.browser.ui.components.KavehLogo
 import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.KavehBrandColor
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.ui.theme.ThemeCatalog
 import ir.kaveh.browser.ui.theme.kavehFontFamily
 
-/** Warm paper background of Kaveh's start page. */
-val NtpBackground = Color(0xFFF7F4EC)
+/** Warm paper background of Kaveh's start page (follows the active theme palette). */
+val NtpBackground: Color @Composable get() = LocalKavehPalette.current.bgBase
 /** Card surface used on the start page. */
-val NtpCard = Color(0xFFFFFFFF)
-/** Soft teal-tinted surface for the search box and small chips. */
-val NtpPill = Color(0xFFE2EFEA)
-/** Deep pine used by the tab-switcher control and active tab header. */
-val ChromeNavy = Color(0xFF0B4F49)
-/** Main text colour on Kaveh's light surfaces. */
-val ChromeInk = Color(0xFF132420)
+val NtpCard: Color @Composable get() = LocalKavehPalette.current.glassStrong
+/** Soft accent-tinted surface for the search box and small chips. */
+val NtpPill: Color @Composable get() = LocalKavehPalette.current.accent.copy(alpha = 0.14f)
+/** Accent color used by the tab-switcher control and active tab header. */
+val ChromeNavy: Color @Composable get() = LocalKavehPalette.current.accent
+/** Main text colour on Kaveh's surfaces. */
+val ChromeInk: Color @Composable get() = LocalKavehPalette.current.text
 
 private const val UI_PREFS = "kaveh_ui_prefs"
 private const val KEY_FEED_DISMISSED = "home_feed_dismissed"
@@ -139,6 +142,8 @@ fun ChromeStartPage(
         if (!spoken.isNullOrBlank()) {
             query = spoken
             message = null
+            // Voice search goes straight to the results page, exactly like a typed query.
+            openUrl(spoken)
         }
     }
 
@@ -168,14 +173,18 @@ fun ChromeStartPage(
     }
 
     fun startVoiceSearch() {
+        val english = store.language == "en"
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "عبارت مورد نظر را بگویید")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (english) "en-US" else "fa-IR")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, tr("عبارت مورد نظر را بگویید", "Say what you want to search"))
         }
         val launched = runCatching { voiceLauncher.launch(intent) }.isSuccess
         if (!launched) {
-            message = "برنامهٔ تشخیص گفتار روی این دستگاه در دسترس نیست."
+            message = tr(
+                "برنامهٔ تشخیص گفتار روی این دستگاه در دسترس نیست.",
+                "Speech recognition is not available on this device.",
+            )
         }
     }
 
@@ -265,7 +274,10 @@ fun ChromeStartPage(
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
                             Text(
-                                text = "جست‌وجو در ${engine.name} یا تایپ…",
+                                text = tr(
+                                    "جست‌وجو در ${engine.name} یا تایپ…",
+                                    "Search ${engine.name} or type…",
+                                ),
                                 color = Color(0xFF566862),
                                 fontSize = 15.sp,
                                 fontFamily = kavehFontFamily(),
@@ -287,7 +299,7 @@ fun ChromeStartPage(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_kv_close),
-                        contentDescription = "پاک‌کردن",
+                        contentDescription = tr("پاک‌کردن", "Clear"),
                         tint = Color(0xFF566862),
                         modifier = Modifier.size(17.dp),
                     )
@@ -312,12 +324,21 @@ fun ChromeStartPage(
                     .padding(end = 5.dp)
                     .size(34.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .clickable { openUrl("https://lens.google.com") },
+                    .clickable {
+                        // Google Lens is blocked on some networks, so visual search uses Bing
+                        // (or Yandex when it is the active engine) which both accept an image upload.
+                        val visual = if (engine.id == "yandex") {
+                            "https://yandex.com/images/"
+                        } else {
+                            "https://www.bing.com/visualsearch"
+                        }
+                        openUrl(visual)
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_kv_lens),
-                    contentDescription = "جست‌وجوی تصویری",
+                    contentDescription = tr("جست‌وجوی تصویری", "Visual search"),
                     tint = p.textMuted,
                     modifier = Modifier.size(19.dp),
                 )
@@ -526,7 +547,7 @@ fun ChromeStartPage(
                             },
                         )
                         PillButton(
-                            text = "انصراف",
+                            text = tr("انصراف", "Cancel"),
                             filled = false,
                             onClick = {
                                 newTitle = ""
@@ -543,6 +564,10 @@ fun ChromeStartPage(
             ShortcutsCard(
                 quickLinks = quickSnapshot,
                 editing = quickEdit,
+                collapsed = store.shortcutsCollapsed,
+                onToggleCollapsed = {
+                    store.updateShortcutsCollapsed(!store.shortcutsCollapsed)
+                },
                 onOpen = { openUrl(it.url) },
                 onDelete = { store.removeQuickLink(it.id) },
                 onLongPress = { quickEdit = true },
@@ -595,7 +620,7 @@ private fun KavehWordmark() {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "کاوه",
+            text = tr("کاوه", "Kaveh"),
             style = TextStyle(
                 // One flat brand color only (no gradient) as requested for the Kaveh wordmark.
                 color = KavehBrandColor,
@@ -649,6 +674,8 @@ private fun EngineBadge(engine: SearchEngine, size: Dp) {
 private fun ShortcutsCard(
     quickLinks: List<QuickLink>,
     editing: Boolean,
+    collapsed: Boolean,
+    onToggleCollapsed: () -> Unit,
     onOpen: (QuickLink) -> Unit,
     onDelete: (QuickLink) -> Unit,
     onLongPress: () -> Unit,
@@ -656,34 +683,66 @@ private fun ShortcutsCard(
     onEdit: () -> Unit,
 ) {
     val shape = RoundedCornerShape(20.dp)
-    Row(
+    Column(
         modifier = Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(shape)
-            .background(NtpCard)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 6.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .background(NtpCard),
     ) {
-        quickLinks.forEach { link ->
-            QuickLinkTile(
-                link = link,
-                editable = editing,
-                onOpen = { onOpen(link) },
-                onDelete = { onDelete(link) },
-                onLongPress = onLongPress,
+        // Header stays visible so the shortcuts can be folded/unfolded like a drawer.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggleCollapsed() }
+                .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = tr("میان‌برها", "Shortcuts"),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
+                color = ChromeInk,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = if (collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
+                contentDescription = tr(
+                    if (collapsed) tr("باز کردن میان‌برها", "Show shortcuts") else tr("جمع کردن میان‌برها", "Hide shortcuts"),
+                    if (collapsed) "Show shortcuts" else "Hide shortcuts",
+                ),
+                tint = ChromeInk,
+                modifier = Modifier.size(20.dp),
             )
         }
-        AddQuickTile(onClick = onAdd)
-        if (!editing) {
-            IconQuickTile(
-                title = "ویرایش",
-                painter = painterResource(R.drawable.ic_kv_edit),
-                tint = Color(0xFF566862),
-                onClick = onEdit,
-            )
+        if (!collapsed) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                quickLinks.forEach { link ->
+                    QuickLinkTile(
+                        link = link,
+                        editable = editing,
+                        onOpen = { onOpen(link) },
+                        onDelete = { onDelete(link) },
+                        onLongPress = onLongPress,
+                    )
+                }
+                AddQuickTile(onClick = onAdd)
+                if (!editing) {
+                    IconQuickTile(
+                        title = tr("ویرایش", "Edit"),
+                        painter = painterResource(R.drawable.ic_kv_edit),
+                        tint = Color(0xFF566862),
+                        onClick = onEdit,
+                    )
+                }
+            }
         }
     }
 }
@@ -779,7 +838,7 @@ private fun ContinueCard(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "ادامهٔ مرور",
+                text = tr("ادامهٔ مرور", "Continue browsing"),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(0xFF566862),
             )
@@ -874,7 +933,7 @@ private fun QuickLinkTile(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_kv_close),
-                        contentDescription = "حذف",
+                        contentDescription = tr("حذف", "Delete"),
                         tint = Color.White,
                         modifier = Modifier.size(12.dp),
                     )
@@ -896,7 +955,7 @@ private fun QuickLinkTile(
 @Composable
 private fun AddQuickTile(onClick: () -> Unit) {
     IconQuickTile(
-        title = "افزودن",
+        title = tr("افزودن", "Add"),
         icon = Icons.Outlined.Add,
         tint = Color(0xFF0B4F49),
         onClick = onClick,

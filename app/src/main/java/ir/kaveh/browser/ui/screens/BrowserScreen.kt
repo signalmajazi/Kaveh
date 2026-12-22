@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.SubdirectoryArrowLeft
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -108,6 +111,7 @@ import ir.kaveh.browser.ui.components.GlassCard
 import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.components.SwitchRow
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.util.JalaliDate
@@ -115,9 +119,7 @@ import ir.kaveh.browser.util.Support
 
 @Composable
 fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
-    CompositionLocalProvider(LocalKavehPalette provides ChromeLightPalette) {
-        BrowserScreenContent(activity = activity, nav = nav, tabs = tabs)
-    }
+    BrowserScreenContent(activity = activity, nav = nav, tabs = tabs)
 }
 
 @Composable
@@ -168,6 +170,17 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
         focus.clearFocus()
     }
 
+    // Back closes the open overflow menu/sheets before leaving the page.
+    BackHandler(enabled = showMenu) {
+        showMenu = false
+    }
+    BackHandler(enabled = showGroupPicker) {
+        showGroupPicker = false
+    }
+    BackHandler(enabled = showFind) {
+        showFind = false
+    }
+
     fun submitAddress() {
         val text = address.trim()
         editing = false
@@ -186,13 +199,23 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
     }
 
     fun shareCurrent() {
-        val url = tabs.activeTab?.url
+        val active = tabs.activeTab
+        val url = active?.url
         if (url.isNullOrBlank()) return
+        val title = active.title.trim()
+        val shareText = if (title.isNotBlank() && title != url) {
+            "$title\n$url"
+        } else {
+            url
+        }
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, url)
+            putExtra(Intent.EXTRA_SUBJECT, title.ifBlank { url })
+            putExtra(Intent.EXTRA_TEXT, shareText)
         }
-        runCatching { activity.startActivity(Intent.createChooser(send, "اشتراک‌گذاری")) }
+        runCatching {
+            activity.startActivity(Intent.createChooser(send, tr("اشتراک‌گذاری صفحه", "Share page")))
+        }
     }
 
     fun screenshot() {
@@ -209,7 +232,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
         val copied = runCatching {
             clipboard?.setPrimaryClip(ClipData.newPlainText("متن صفحه", readerText))
         }.isSuccess && clipboard != null
-        toast(if (copied) "متن کپی شد." else "کپی متن ممکن نشد.")
+        toast(if (copied) tr("متن کپی شد.", "Text copied.") else tr("کپی متن ممکن نشد.", "Could not copy the text."))
     }
 
     fun openSupport() {
@@ -230,7 +253,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                 toast("متنی برای حالت مطالعه در این صفحه پیدا نشد.")
             } else {
                 readerTitle = title.ifBlank {
-                    tabs.activeTab?.title?.ifBlank { "حالت مطالعه" } ?: "حالت مطالعه"
+                    tabs.activeTab?.title?.ifBlank { tr("حالت مطالعه", "Reader mode") } ?: tr("حالت مطالعه", "Reader mode")
                 }
                 readerText = text
             }
@@ -255,7 +278,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
             ) {
                 ChromeIconButton(
                     icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "بازگشت",
+                    contentDescription = tr("بازگشت", "Back"),
                     onClick = {
                         if (tabs.canGoBack()) tabs.goBack() else nav.back()
                     },
@@ -309,7 +332,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                 Box(contentAlignment = Alignment.CenterStart) {
                                     if (address.isEmpty()) {
                                         Text(
-                                            text = "نشانی یا عبارت جست‌وجو",
+                                            text = tr("نشانی یا عبارت جست‌وجو", "Search or type a URL"),
                                             color = p.textMuted,
                                             fontSize = 14.sp,
                                         )
@@ -328,7 +351,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "پاک‌کردن",
+                                    contentDescription = tr("پاک‌کردن", "Clear"),
                                     tint = p.textMuted,
                                     modifier = Modifier.size(16.dp),
                                 )
@@ -337,9 +360,9 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     } else {
                         Text(
                             text = if (newTabPage) {
-                                "جست‌وجو یا تایپ نشانی اینترنتی"
+                                tr("جست‌وجو یا تایپ نشانی اینترنتی", "Search or type a web address")
                             } else {
-                                tab?.url?.takeIf { it.isNotBlank() } ?: "صفحهٔ جدید"
+                                tab?.url?.takeIf { it.isNotBlank() } ?: tr("صفحهٔ جدید", "New page")
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (newTabPage) p.textMuted else p.text,
@@ -353,13 +376,13 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                 Spacer(Modifier.width(2.dp))
                 ChromeIconButton(
                     icon = if (tabs.progress in 1..98) Icons.Outlined.Close else Icons.Outlined.Refresh,
-                    contentDescription = "بارگذاری مجدد",
+                    contentDescription = tr("بارگذاری مجدد", "Reload"),
                     onClick = { if (tabs.progress in 1..98) tabs.stopLoading() else tabs.reload() },
                 )
                 if (!showBottomBar) {
                     ChromeIconButton(
                         icon = Icons.Outlined.Tab,
-                        contentDescription = "تب‌ها",
+                        contentDescription = tr("تب‌ها", "Tabs"),
                         onClick = {
                             tabs.capturePreview()
                             nav.go(KavehScreen.TABS)
@@ -367,7 +390,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     )
                     ChromeIconButton(
                         icon = Icons.Outlined.MoreVert,
-                        contentDescription = "منو",
+                        contentDescription = tr("منو", "Menu"),
                         onClick = { showMenu = true },
                     )
                 }
@@ -405,10 +428,10 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
 
             if (tor.isArmed) {
                 val label = when (tor.power) {
-                    TorPower.OFF -> "خاموش"
-                    TorPower.CONNECTING -> "در حال اتصال…"
-                    TorPower.CONNECTED -> "متصل"
-                    TorPower.ERROR -> "خطا — بارگذاری مسدود است"
+                    TorPower.OFF -> tr("خاموش", "Off")
+                    TorPower.CONNECTING -> tr("در حال اتصال…", "Connecting…")
+                    TorPower.CONNECTED -> tr("متصل", "Connected")
+                    TorPower.ERROR -> tr("خطا — بارگذاری مسدود است", "Error — loading is blocked")
                 }
                 val tint = when (tor.power) {
                     TorPower.CONNECTED -> p.success
@@ -454,7 +477,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             findText = it
                             tabs.findInPage(it)
                         },
-                        placeholder = "جست‌وجو در صفحه",
+                        placeholder = tr("جست‌وجو در صفحه", "Find in page"),
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { tabs.findInPage(findText) }),
@@ -463,17 +486,17 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     Spacer(Modifier.width(4.dp))
                     ChromeIconButton(
                         icon = Icons.Outlined.ExpandLess,
-                        contentDescription = "قبلی",
+                        contentDescription = tr("قبلی", "Previous"),
                         onClick = { tabs.findNext(false) },
                     )
                     ChromeIconButton(
                         icon = Icons.Outlined.ExpandMore,
-                        contentDescription = "بعدی",
+                        contentDescription = tr("بعدی", "Next"),
                         onClick = { tabs.findNext(true) },
                     )
                     ChromeIconButton(
                         icon = Icons.Outlined.Close,
-                        contentDescription = "بستن",
+                        contentDescription = tr("بستن", "Close"),
                         onClick = {
                             showFind = false
                             tabs.clearFind()
@@ -525,7 +548,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     ) {
                         GlassCard(strong = true, modifier = Modifier.fillMaxWidth(), radius = 22.dp) {
                             Text(
-                                text = "بارگذاری ممکن نشد",
+                                text = tr("بارگذاری ممکن نشد", "Could not load"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = p.text,
@@ -539,7 +562,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             Spacer(Modifier.height(14.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 PillButton(
-                                    text = "تلاش دوباره",
+                                    text = tr("تلاش دوباره", "Try again"),
                                     onClick = {
                                         if (tor.isBlocking) {
                                             toast("ابتدا فضای تور را روشن کنید.")
@@ -550,12 +573,61 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                 )
                                 if (tor.unlocked) {
                                     PillButton(
-                                        text = "فضای تور",
+                                        text = tr("فضای تور", "Tor space"),
                                         filled = false,
                                         onClick = { nav.go(KavehScreen.TOR_SPACE) },
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // ---------------------------------------------------------- tab groups strip
+            // Groups sit at the bottom of the page (like Chrome's tab-group bar) so the user can
+            // jump between them and the highlight story without opening the tab switcher.
+            val browserGroups = tabs.groups
+            if (browserGroups.isNotEmpty()) {
+                val activeGroupId = tabs.activeTab?.groupId
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(NtpBackground)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    browserGroups.forEach { group ->
+                        val color = groupColor(group.colorIndex)
+                        val active = group.id == activeGroupId
+                        val count = tabs.tabs.count { it.groupId == group.id }
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(if (active) color else color.copy(alpha = 0.22f))
+                                .border(if (active) 2.dp else 1.dp, color, CircleShape)
+                                .clickable {
+                                    tabs.capturePreview()
+                                    tabs.setGroupCollapsed(group.id, false)
+                                    val first = tabs.tabsInGroup(group.id).firstOrNull()
+                                    if (first != null) {
+                                        tabs.selectTab(first.id)
+                                        nav.replace(KavehScreen.BROWSER)
+                                    } else {
+                                        toast(tr("این گروه خالی است", "This group is empty"))
+                                    }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (count > 0) count.toString() else group.name.take(1),
+                                color = if (active) Color.White else color,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
                     }
                 }
@@ -577,14 +649,14 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         tabs.capturePreview()
                         nav.home()
                     }) {
-                        ChromeBottomIcon(painterResource(R.drawable.ic_kv_home), "خانه", barInk)
+                        ChromeBottomIcon(painterResource(R.drawable.ic_kv_home), tr("خانه", "Home"), barInk)
                     }
                     ChromeBottomSlot(onClick = {
                         tabs.capturePreview()
                         tabs.newTab()
                         nav.replace(KavehScreen.BROWSER)
                     }) {
-                        ChromeBottomIcon(painterResource(R.drawable.ic_kv_plus), "تب جدید", barInk)
+                        ChromeBottomIcon(painterResource(R.drawable.ic_kv_plus), tr("تب جدید", "New tab"), barInk)
                     }
                     ChromeBottomSlot(onClick = {
                         tabs.capturePreview()
@@ -606,7 +678,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         }
                     }
                     ChromeBottomSlot(onClick = { showMenu = true }) {
-                        ChromeBottomIcon(painterResource(R.drawable.ic_kv_menu), "منو", barInk)
+                        ChromeBottomIcon(painterResource(R.drawable.ic_kv_menu), tr("منو", "Menu"), barInk)
                     }
                 }
             }
@@ -653,10 +725,69 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                 color = p.accent,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
+                            val pageUrl = tabs.activeTab?.url.orEmpty()
+                            val myRating = store.siteRating(pageUrl)
+                            val highlighted = store.highlightUrl.isNotBlank() &&
+                                UrlUtils.hostOf(store.highlightUrl) == host
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = tr("امتیاز شما:", "Your rating:"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = p.textMuted,
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                for (star in 1..5) {
+                                    Icon(
+                                        imageVector = if (star <= myRating) {
+                                            Icons.Outlined.Star
+                                        } else {
+                                            Icons.Outlined.StarBorder
+                                        },
+                                        contentDescription = "$star",
+                                        tint = if (star <= myRating) p.accent else p.textMuted,
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .clickable {
+                                                store.rateSite(pageUrl, if (myRating == star) 0 else star)
+                                            }
+                                            .padding(3.dp),
+                                    )
+                                }
+                                Spacer(Modifier.weight(1f))
+                                if (!highlighted) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.BookmarkAdd,
+                                        contentDescription = tr("هایلایت سایت", "Highlight site"),
+                                        tint = p.accent,
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .clickable {
+                                                store.setHighlight(
+                                                    pageUrl,
+                                                    tabs.activeTab?.title.orEmpty(),
+                                                )
+                                                toast(
+                                                    tr(
+                                                        tr("این سایت برای استوری ذخیره شد.", "This site was saved as a story."),
+                                                        "Saved this site as a story highlight.",
+                                                    ),
+                                                )
+                                            }
+                                            .padding(4.dp),
+                                    )
+                                }
+                            }
                         }
                         MenuItem(
                             iconRes = R.drawable.ic_kv_plus,
-                            title = "تب جدید",
+                            title = tr("تب جدید", "New tab"),
                             onClick = {
                                 showMenu = false
                                 tabs.newTab()
@@ -664,7 +795,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             iconRes = R.drawable.ic_kv_incognito,
-                            title = "تب ناشناس جدید",
+                            title = tr("تب ناشناس جدید", "New private tab"),
                             subtitle = "تاریخچه ذخیره نمی‌شود؛ کوکی‌ها فقط تا بستن تب",
                             onClick = {
                                 showMenu = false
@@ -673,7 +804,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             iconRes = R.drawable.ic_kv_child,
-                            title = "تب داخلی جدید",
+                            title = tr("تب داخلی جدید", "New nested tab"),
                             subtitle = "این صفحه به‌صورت تب تودرتو زیر همین تب باز می‌شود",
                             onClick = {
                                 showMenu = false
@@ -689,7 +820,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             iconRes = R.drawable.ic_kv_group,
-                            title = "افزودن به گروه…",
+                            title = tr("افزودن به گروه…", "Add to group…"),
                             subtitle = "گروه‌بندی رنگی و قابل جمع‌شدن تب‌ها",
                             onClick = {
                                 showMenu = false
@@ -698,7 +829,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             iconRes = R.drawable.ic_kv_grid,
-                            title = "همهٔ تب‌ها",
+                            title = tr("همهٔ تب‌ها", "All tabs"),
                             onClick = {
                                 showMenu = false
                                 tabs.capturePreview()
@@ -707,8 +838,8 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             iconRes = R.drawable.ic_kv_reading,
-                            title = "فهرست خواندن",
-                            subtitle = "${store.readingList.size} مورد برای خواندن بعدی",
+                            title = tr("فهرست خواندن", "Reading list"),
+                            subtitle = tr("${store.readingList.size} مورد برای خواندن بعدی", "${store.readingList.size} items to read later"),
                             onClick = {
                                 showMenu = false
                                 nav.go(KavehScreen.READING_LIST)
@@ -716,7 +847,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             iconRes = R.drawable.ic_kv_bookmark,
-                            title = if (bookmarked) "حذف از بوکمارک‌ها" else "افزودن به بوکمارک‌ها",
+                            title = if (bookmarked) tr("حذف از بوکمارک‌ها", "Remove bookmark") else tr("افزودن به بوکمارک‌ها", "Add bookmark"),
                             onClick = {
                                 val current = tabs.activeTab
                                 if (current != null && current.url.isNotBlank()) {
@@ -733,7 +864,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             icon = Icons.Outlined.FindInPage,
-                            title = "جست‌وجو در صفحه",
+                            title = tr("جست‌وجو در صفحه", "Find in page"),
                             onClick = {
                                 showMenu = false
                                 showFind = true
@@ -741,7 +872,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             iconRes = R.drawable.ic_kv_reading,
-                            title = "حالت مطالعه",
+                            title = tr("حالت مطالعه", "Reader mode"),
                             subtitle = "نمایش تمیز متن صفحه",
                             onClick = {
                                 showMenu = false
@@ -750,11 +881,11 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             icon = Icons.Outlined.AutoAwesome,
-                            title = "هوش کاوه",
+                            title = tr("هوش کاوه", "Kaveh AI"),
                             subtitle = if (App.entitlement.has(Feature.AI_SUMMARY)) {
-                                "خلاصه و پرسش هوشمند"
+                                tr("خلاصه و پرسش هوشمند", "Smart summary and questions")
                             } else {
-                                "در پلن کاوه پلاس"
+                                tr("در پلن کاوه پلاس", "On Kaveh Plus")
                             },
                             onClick = {
                                 showMenu = false
@@ -763,7 +894,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             iconRes = R.drawable.ic_kv_share,
-                            title = "اشتراک‌گذاری نشانی",
+                            title = tr("اشتراک‌گذاری نشانی", "Share link"),
                             onClick = {
                                 showMenu = false
                                 shareCurrent()
@@ -771,7 +902,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             icon = Icons.Outlined.PhotoCamera,
-                            title = "اسکرین‌شات",
+                            title = tr("اسکرین‌شات", "Screenshot"),
                             onClick = {
                                 showMenu = false
                                 screenshot()
@@ -779,7 +910,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             icon = Icons.Outlined.Print,
-                            title = "ذخیرهٔ صفحه به PDF",
+                            title = tr("ذخیرهٔ صفحه به PDF", "Save page as PDF"),
                             subtitle = "در پنجرهٔ چاپ، «ذخیره به PDF» را انتخاب کنید",
                             onClick = {
                                 showMenu = false
@@ -792,12 +923,12 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         Spacer(Modifier.height(4.dp))
                         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
                             SwitchRow(
-                                title = "مسدودسازی تبلیغات",
+                                title = tr("مسدودسازی تبلیغات", "Block ads"),
                                 checked = store.adBlockEnabled,
                                 onCheckedChange = { store.updateAdBlockEnabled(it) },
                             )
                             SwitchRow(
-                                title = "حالت دسکتاپ",
+                                title = tr("حالت دسکتاپ", "Desktop mode"),
                                 checked = store.desktopMode,
                                 onCheckedChange = {
                                     store.updateDesktopMode(it)
@@ -805,7 +936,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                 },
                             )
                             SwitchRow(
-                                title = "کاهش مصرف داده",
+                                title = tr("کاهش مصرف داده", "Data saver"),
                                 subtitle = "تصاویر خودکار بارگذاری نمی‌شوند",
                                 checked = store.dataSaver,
                                 onCheckedChange = {
@@ -818,7 +949,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         if (tor.unlocked) {
                             MenuItem(
                                 iconRes = R.drawable.ic_kv_shield_check,
-                                title = "فضای تور",
+                                title = tr("فضای تور", "Tor space"),
                                 onClick = {
                                     showMenu = false
                                     nav.go(KavehScreen.TOR_SPACE)
@@ -827,8 +958,11 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         }
                         MenuItem(
                             icon = Icons.Outlined.SupportAgent,
-                            title = "پشتیبانی",
-                            subtitle = Support.EMAIL,
+                            title = tr("پشتیبانی", "Support"),
+                            subtitle = tr(
+                                "برای دیدن نشانی ایمیل، این گزینه را بزنید",
+                                "Tap to reveal the support email",
+                            ),
                             onClick = {
                                 showMenu = false
                                 openSupport()
@@ -836,7 +970,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                         MenuItem(
                             icon = Icons.Outlined.Settings,
-                            title = "تنظیمات",
+                            title = tr("تنظیمات", "Settings"),
                             onClick = {
                                 showMenu = false
                                 nav.go(KavehScreen.SETTINGS)
@@ -891,7 +1025,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         CircularProgressIndicator(color = p.accent)
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            text = "در حال آماده‌سازی متن…",
+                            text = tr("در حال آماده‌سازی متن…", "Preparing text…"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = p.textMuted,
                         )
@@ -905,7 +1039,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             ChromeIconButton(
                                 icon = Icons.Outlined.Close,
-                                contentDescription = "بستن حالت مطالعه",
+                                contentDescription = tr("بستن حالت مطالعه", "Close reader mode"),
                                 onClick = {
                                     readerTitle = null
                                     readerText = ""
@@ -914,7 +1048,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             Spacer(Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = readerTitle ?: "حالت مطالعه",
+                                    text = readerTitle ?: tr("حالت مطالعه", "Reader mode"),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = p.text,
@@ -922,7 +1056,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = "حالت مطالعه",
+                                    text = tr("حالت مطالعه", "Reader mode"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = p.accent,
                                 )
@@ -932,7 +1066,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             ChromeIconButton(
                                 icon = Icons.Outlined.Remove,
-                                contentDescription = "کوچک‌تر",
+                                contentDescription = tr("کوچک‌تر", "Smaller"),
                                 onClick = { readerFont = (readerFont - 1f).coerceIn(13f, 26f) },
                             )
                             Text(
@@ -943,13 +1077,13 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             )
                             ChromeIconButton(
                                 icon = Icons.Outlined.Add,
-                                contentDescription = "بزرگ‌تر",
+                                contentDescription = tr("بزرگ‌تر", "Larger"),
                                 onClick = { readerFont = (readerFont + 1f).coerceIn(13f, 26f) },
                             )
                             Spacer(Modifier.weight(1f))
                             ChromeIconButton(
                                 icon = Icons.Outlined.ContentCopy,
-                                contentDescription = "کپی متن",
+                                contentDescription = tr("کپی متن", "Copy text"),
                                 onClick = { copyReaderText() },
                             )
                         }

@@ -3,8 +3,10 @@ package ir.kaveh.browser.data
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import ir.kaveh.browser.browser.UrlUtils
 import ir.kaveh.browser.security.PinHasher
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,6 +33,35 @@ class BrowserStore(context: Context) {
     val downloads = mutableStateListOf<DownloadItem>()
     val readingList = mutableStateListOf<ReadingItem>()
     val customEngines = mutableStateListOf<SearchEngine>()
+    /** User star ratings keyed by site host (1..5); saved on device so they never get lost. */
+    val siteRatings = mutableStateMapOf<String, Int>()
+
+    /** UI/app language: "fa" (default, RTL) or "en" (LTR). */
+    var language by mutableStateOf(prefs.getString(KEY_LANGUAGE, "fa") ?: "fa")
+        private set
+    var shortcutsCollapsed by mutableStateOf(prefs.getBoolean(KEY_SHORTCUTS_COLLAPSED, false))
+        private set
+    /** A site the user picked to highlight as a story in the tab switcher. */
+    var highlightUrl by mutableStateOf(prefs.getString(KEY_HIGHLIGHT_URL, "") ?: "")
+        private set
+    var highlightTitle by mutableStateOf(prefs.getString(KEY_HIGHLIGHT_TITLE, "") ?: "")
+        private set
+    /** True when the saved lock secret contains letters/symbols (so the lock opens in text mode). */
+    var pinUsesText by mutableStateOf(prefs.getBoolean(KEY_PIN_TEXT, false))
+        private set
+    /** Account email entered in the sync/account panel (Google-style email + code step). */
+    var accountEmail by mutableStateOf(prefs.getString(KEY_ACCOUNT_EMAIL, "") ?: "")
+        private set
+    var accountVerified by mutableStateOf(prefs.getBoolean(KEY_ACCOUNT_VERIFIED, false))
+
+    /** Admin panel: optional custom ad banner (used when ads are enabled). */
+    var adBannerTitle by mutableStateOf(prefs.getString(KEY_AD_BANNER_TITLE, "") ?: "")
+    var adBannerUrl by mutableStateOf(prefs.getString(KEY_AD_BANNER_URL, "") ?: "")
+
+    /** Admin panel: AI relay endpoint / system instructions; empty means app build defaults. */
+    var aiBaseUrl by mutableStateOf(prefs.getString(KEY_AI_BASE_URL, "") ?: "")
+    var aiSystemPrompt by mutableStateOf(prefs.getString(KEY_AI_SYSTEM_PROMPT, "") ?: "")
+        private set
 
     var searchEngineId by mutableStateOf(prefs.getString(KEY_SEARCH_ENGINE, "google") ?: "google")
         private set
@@ -151,6 +182,14 @@ class BrowserStore(context: Context) {
         downloads.clear()
         readingList.clear()
         customEngines.clear()
+        siteRatings.clear()
+        language = prefs.getString(KEY_LANGUAGE, "fa") ?: "fa"
+        shortcutsCollapsed = prefs.getBoolean(KEY_SHORTCUTS_COLLAPSED, false)
+        highlightUrl = prefs.getString(KEY_HIGHLIGHT_URL, "") ?: ""
+        highlightTitle = prefs.getString(KEY_HIGHLIGHT_TITLE, "") ?: ""
+        pinUsesText = prefs.getBoolean(KEY_PIN_TEXT, false)
+        accountEmail = prefs.getString(KEY_ACCOUNT_EMAIL, "") ?: ""
+        accountVerified = prefs.getBoolean(KEY_ACCOUNT_VERIFIED, false)
         searchEngineId = prefs.getString(KEY_SEARCH_ENGINE, "google") ?: "google"
         adsEnabled = prefs.getBoolean(KEY_ADS_ENABLED, false)
         adBlockEnabled = prefs.getBoolean(KEY_ADBLOCK, true)
@@ -203,6 +242,9 @@ class BrowserStore(context: Context) {
             readingList.forEach {
                 arr.put(JSONObject().put("title", it.title).put("url", it.url).put("addedAt", it.addedAt))
             }
+        })
+        root.put("siteRatings", JSONObject().also { obj ->
+            siteRatings.forEach { (key, stars) -> obj.put(key, stars) }
         })
         return root.toString()
     }
@@ -276,6 +318,17 @@ class BrowserStore(context: Context) {
         history.clear(); history.addAll(restoredHistory)
         quickLinks.clear(); if (restoredQuick.isNotEmpty()) quickLinks.addAll(restoredQuick) else quickLinks.addAll(defaultQuickLinks())
         readingList.clear(); readingList.addAll(restoredReading)
+        runCatching {
+            val ratings = root.optJSONObject("siteRatings") ?: return@runCatching
+            siteRatings.clear()
+            val keys = ratings.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val stars = ratings.optInt(key, 0)
+                if (key.isNotBlank() && stars in 1..5) siteRatings[key] = stars
+            }
+            persistSiteRatings()
+        }
         persistBookmarks(); persistHistory(); persistQuickLinks(); persistReadingList()
         return restoredBookmarks.size + restoredHistory.size + restoredQuick.size + restoredReading.size
     }
@@ -371,18 +424,109 @@ class BrowserStore(context: Context) {
         prefs.edit().putBoolean(KEY_DARK_PAGES, value).apply()
     }
 
+    /** Switches the app language between Persian ("fa") and English ("en"). */
+    fun updateLanguage(value: String) {
+        val clean = if (value == "en") "en" else "fa"
+        language = clean
+        prefs.edit().putString(KEY_LANGUAGE, clean).apply()
+    }
+
+    fun updateShortcutsCollapsed(value: Boolean) {
+        shortcutsCollapsed = value
+        prefs.edit().putBoolean(KEY_SHORTCUTS_COLLAPSED, value).apply()
+    }
+
+    // ---------------------------------------------------------------- site stars & highlight
+
+    private fun siteKey(url: String): String = UrlUtils.hostOf(url)?.lowercase().orEmpty().ifBlank { url.trim() }
+
+    /** Saves a star rating (1..5) for the site or clears it when [stars] is 0. */
+    fun rateSite(url: String, stars: Int) {
+        val key = siteKey(url)
+        if (key.isBlank()) return
+        if (stars <= 0) siteRatings.remove(key) else siteRatings[key] = stars.coerceIn(1, 5)
+        persistSiteRatings()
+    }
+
+    fun siteRating(url: String): Int = siteRatings[siteKey(url)] ?: 0
+
+    fun setHighlight(url: String, title: String) {
+        val cleanUrl = url.trim()
+        if (cleanUrl.isBlank()) return
+        highlightUrl = cleanUrl
+        highlightTitle = title.trim().ifBlank { UrlUtils.hostOf(cleanUrl) ?: cleanUrl }
+        prefs.edit()
+            .putString(KEY_HIGHLIGHT_URL, highlightUrl)
+            .putString(KEY_HIGHLIGHT_TITLE, highlightTitle)
+            .apply()
+    }
+
+    fun clearHighlight() {
+        highlightUrl = ""
+        highlightTitle = ""
+        prefs.edit().putString(KEY_HIGHLIGHT_URL, "").putString(KEY_HIGHLIGHT_TITLE, "").apply()
+    }
+
+    // ---------------------------------------------------------------- account (panel / sync)
+
+    /** Step 1 of the Google-style sign-in: remember the email and wait for the code. */
+    fun setAccountEmail(email: String) {
+        accountEmail = email.trim()
+        accountVerified = false
+        prefs.edit()
+            .putString(KEY_ACCOUNT_EMAIL, accountEmail)
+            .putBoolean(KEY_ACCOUNT_VERIFIED, false)
+            .apply()
+    }
+
+    fun setAccountVerified(value: Boolean) {
+        accountVerified = value
+        prefs.edit().putBoolean(KEY_ACCOUNT_VERIFIED, value).apply()
+    }
+
+    fun signOutAccount() {
+        accountEmail = ""
+        accountVerified = false
+        prefs.edit()
+            .putString(KEY_ACCOUNT_EMAIL, "")
+            .putBoolean(KEY_ACCOUNT_VERIFIED, false)
+            .apply()
+    }
+
+    /** Saves the ad banner managed from the admin panel. */
+    fun updateAdBanner(title: String, url: String) {
+        adBannerTitle = title.trim()
+        adBannerUrl = url.trim()
+        prefs.edit()
+            .putString(KEY_AD_BANNER_TITLE, adBannerTitle)
+            .putString(KEY_AD_BANNER_URL, adBannerUrl)
+            .apply()
+    }
+
+    /** Saves the AI relay endpoint and system instructions managed from the admin panel. */
+    fun updateAiSettings(baseUrl: String, prompt: String) {
+        aiBaseUrl = baseUrl.trim()
+        aiSystemPrompt = prompt.trim()
+        prefs.edit()
+            .putString(KEY_AI_BASE_URL, aiBaseUrl)
+            .putString(KEY_AI_SYSTEM_PROMPT, aiSystemPrompt)
+            .apply()
+    }
+
     // ---------------------------------------------------------------- app lock (PIN + fingerprint)
 
-    /** Saves a new PIN (hashed with a fresh salt) and enables the lock. */
+    /** Saves a new lock secret (hashed with a fresh salt) and enables the lock. */
     fun setPin(pin: String) {
         val clean = PinHasher.normalizeOrNull(pin) ?: return
         pinSalt = PinHasher.generateSalt()
         pinHash = PinHasher.hash(clean, pinSalt)
+        pinUsesText = !PinHasher.isNumericOnly(clean)
         lockEnabled = true
         prefs.edit()
             .putString(KEY_PIN_SALT, pinSalt)
             .putString(KEY_PIN_HASH, pinHash)
             .putBoolean(KEY_LOCK_ENABLED, true)
+            .putBoolean(KEY_PIN_TEXT, pinUsesText)
             .apply()
     }
 
@@ -405,12 +549,14 @@ class BrowserStore(context: Context) {
         lockEnabled = false
         biometricEnabled = false
         lockPrivateTabs = false
+        pinUsesText = false
         pinSalt = ""
         pinHash = ""
         prefs.edit()
             .putString(KEY_PIN_SALT, "")
             .putString(KEY_PIN_HASH, "")
             .putBoolean(KEY_LOCK_ENABLED, false)
+            .putBoolean(KEY_PIN_TEXT, false)
             .putBoolean(KEY_BIOMETRIC_ENABLED, false)
             .putBoolean(KEY_LOCK_PRIVATE_TABS, false)
             .apply()
@@ -507,8 +653,35 @@ class BrowserStore(context: Context) {
     // ---------------------------------------------------------------- downloads
 
     fun addDownload(item: DownloadItem) {
+        downloads.removeAll { it.id == item.id }
         downloads.add(0, item)
         while (downloads.size > MAX_DOWNLOADS) downloads.removeAt(downloads.lastIndex)
+        persistDownloads()
+    }
+
+    /** Marks a download as finished with its final path, size and MIME type. */
+    fun completeDownload(id: Long, localPath: String, sizeBytes: Long, mimeType: String) {
+        val index = downloads.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val old = downloads[index]
+        downloads[index] = old.copy(
+            localPath = localPath,
+            sizeBytes = if (sizeBytes > 0) sizeBytes else old.sizeBytes,
+            mimeType = mimeType.ifBlank { old.mimeType },
+            status = DownloadItem.STATUS_DONE,
+        )
+        persistDownloads()
+    }
+
+    fun failDownload(id: Long) {
+        val index = downloads.indexOfFirst { it.id == id }
+        if (index < 0) return
+        downloads[index] = downloads[index].copy(status = DownloadItem.STATUS_FAILED)
+        persistDownloads()
+    }
+
+    fun removeDownload(id: Long) {
+        downloads.removeAll { it.id == id }
         persistDownloads()
     }
 
@@ -563,8 +736,22 @@ class BrowserStore(context: Context) {
                         o.optString("fileName"),
                         o.optString("url"),
                         o.optLong("startedAt"),
+                        o.optLong("sizeBytes"),
+                        o.optString("mimeType"),
+                        o.optString("localPath"),
+                        o.optString("status").ifBlank { DownloadItem.STATUS_DONE },
                     ),
                 )
+            }
+        }
+        runCatching {
+            siteRatings.clear()
+            val obj = JSONObject(prefs.getString(KEY_SITE_RATINGS, "{}") ?: "{}")
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val stars = obj.optInt(key, 0)
+                if (key.isNotBlank() && stars in 1..5) siteRatings[key] = stars
             }
         }
         runCatching {
@@ -650,10 +837,20 @@ class BrowserStore(context: Context) {
                     .put("id", it.id)
                     .put("fileName", it.fileName)
                     .put("url", it.url)
-                    .put("startedAt", it.startedAt),
+                    .put("startedAt", it.startedAt)
+                    .put("sizeBytes", it.sizeBytes)
+                    .put("mimeType", it.mimeType)
+                    .put("localPath", it.localPath)
+                    .put("status", it.status),
             )
         }
         prefs.edit().putString(KEY_DOWNLOADS, arr.toString()).apply()
+    }
+
+    private fun persistSiteRatings() {
+        val obj = JSONObject()
+        siteRatings.forEach { (key, stars) -> obj.put(key, stars) }
+        prefs.edit().putString(KEY_SITE_RATINGS, obj.toString()).apply()
     }
 
     private fun persistReadingList() {
@@ -700,6 +897,18 @@ class BrowserStore(context: Context) {
         const val KEY_LINK_MENU_BACKGROUND = "link_menu_background"
         const val KEY_THIRD_PARTY_COOKIES = "block_third_party_cookies"
         const val KEY_DARK_PAGES = "dark_pages"
+        const val KEY_LANGUAGE = "language"
+        const val KEY_SHORTCUTS_COLLAPSED = "shortcuts_collapsed"
+        const val KEY_HIGHLIGHT_URL = "highlight_url"
+        const val KEY_HIGHLIGHT_TITLE = "highlight_title"
+        const val KEY_SITE_RATINGS = "site_ratings_json"
+        const val KEY_PIN_TEXT = "pin_uses_text"
+        const val KEY_ACCOUNT_EMAIL = "account_email"
+        const val KEY_ACCOUNT_VERIFIED = "account_verified"
+        const val KEY_AD_BANNER_TITLE = "ad_banner_title"
+        const val KEY_AD_BANNER_URL = "ad_banner_url"
+        const val KEY_AI_BASE_URL = "ai_base_url"
+        const val KEY_AI_SYSTEM_PROMPT = "ai_system_prompt"
         const val MAX_HISTORY = 300
         const val MAX_DOWNLOADS = 100
     }

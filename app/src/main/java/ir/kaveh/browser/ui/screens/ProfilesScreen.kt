@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.App
 import ir.kaveh.browser.billing.Feature
 import ir.kaveh.browser.browser.TabManager
@@ -66,7 +67,7 @@ fun ProfilesScreen(nav: NavState, tabs: TabManager) {
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
-                title = "پروفایل‌ها",
+                title = tr("پروفایل‌ها", "Profiles"),
                 subtitle = "فضای دادهٔ جدا برای هر کاربرد",
                 onBack = { nav.back() },
             )
@@ -94,7 +95,7 @@ fun ProfilesScreen(nav: NavState, tabs: TabManager) {
                                     color = p.text,
                                 )
                                 Text(
-                                    text = "پلن فعلی: ${App.entitlement.effectivePlan.title}",
+                                    text = tr("پلن فعلی: ${App.entitlement.effectivePlan.title}", "Current plan: ${App.entitlement.effectivePlan.title}"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = p.textMuted,
                                 )
@@ -109,7 +110,7 @@ fun ProfilesScreen(nav: NavState, tabs: TabManager) {
                         )
                         Spacer(Modifier.height(12.dp))
                         PillButton(
-                            text = "مشاهدهٔ پلن‌ها",
+                            text = tr("مشاهدهٔ پلن‌ها", "View plans"),
                             onClick = { nav.go(KavehScreen.SUBSCRIPTION) },
                         )
                     }
@@ -158,7 +159,7 @@ fun ProfilesScreen(nav: NavState, tabs: TabManager) {
                                     color = p.text,
                                 )
                                 Text(
-                                    text = if (active) "فعال" else "برای فعال‌سازی بزنید",
+                                    text = if (active) tr("فعال", "On") else "برای فعال‌سازی بزنید",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (active) p.accent else p.textMuted,
                                 )
@@ -202,7 +203,7 @@ fun ProfilesScreen(nav: NavState, tabs: TabManager) {
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PillButton(
-                            text = "افزودن",
+                            text = tr("افزودن", "Add"),
                             icon = Icons.Outlined.Add,
                             onClick = {
                                 if (name.isNotBlank()) {

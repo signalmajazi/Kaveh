@@ -19,13 +19,27 @@ class PinHasherTest {
     }
 
     @Test
-    fun normalizeOrNullValidatesLengthAndDigits() {
+    fun normalizeOrNullValidatesLengthAndKeepsEveryCharacter() {
         assertEquals("1234", PinHasher.normalizeOrNull("1234"))
         assertEquals("12345678", PinHasher.normalizeOrNull("12345678"))
+        assertEquals("12ab", PinHasher.normalizeOrNull("12ab"))
+        assertEquals("کاوه!@#", PinHasher.normalizeOrNull(" کاوه!@# "))
+        assertEquals("1402", PinHasher.normalizeOrNull("۱۴۰۲"))
+        assertEquals("1402", PinHasher.normalizeOrNull("1402"))
+        assertEquals("a1b2c3d4e5", PinHasher.normalizeOrNull("a1b2c3d4e5"))
+        assertEquals(64, PinHasher.normalizeOrNull("x".repeat(64))?.length)
         assertNull(PinHasher.normalizeOrNull("123")) // too short
-        assertNull(PinHasher.normalizeOrNull("123456789")) // too long
-        assertNull(PinHasher.normalizeOrNull("12ab"))
+        assertNull(PinHasher.normalizeOrNull("x".repeat(65))) // too long
         assertNull(PinHasher.normalizeOrNull(""))
+        assertNull(PinHasher.normalizeOrNull("   "))
+    }
+
+    @Test
+    fun numericOnlyDetectsDigitsAfterMapping() {
+        assertTrue(PinHasher.isNumericOnly("۱۴۰۲"))
+        assertFalse(PinHasher.isNumericOnly("1402a"))
+        assertFalse(PinHasher.isNumericOnly("کاوه"))
+        assertFalse(PinHasher.isNumericOnly(""))
     }
 
     @Test
@@ -36,6 +50,15 @@ class PinHasherTest {
         assertTrue(PinHasher.verify("1402", salt, hash))
         assertTrue(PinHasher.verify("۱۴۰۲", salt, hash))
         assertFalse(PinHasher.verify("1403", salt, hash))
+    }
+
+    @Test
+    fun lettersSymbolsAndPersianPasswordsAreSupported() {
+        val salt = PinHasher.generateSalt()
+        val hash = PinHasher.hash("Kaveh@۱۴۰۲!", salt)
+        assertTrue(PinHasher.verify("Kaveh@1402!", salt, hash))
+        assertFalse(PinHasher.verify("kaveh@1402!", salt, hash))
+        assertFalse(PinHasher.verify("Kaveh@1402", salt, hash))
     }
 
     @Test

@@ -24,6 +24,7 @@ import ir.kaveh.browser.App
 import ir.kaveh.browser.browser.LinkTarget
 import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.security.AppLockState
+import ir.kaveh.browser.ui.screens.AdminPanelScreen
 import ir.kaveh.browser.ui.screens.AiScreen
 import ir.kaveh.browser.ui.screens.BookmarksScreen
 import ir.kaveh.browser.ui.screens.BrowserScreen
@@ -62,6 +63,7 @@ enum class KavehScreen {
     PARENTAL,
     SYNC,
     PROFILES,
+    ADMIN,
 }
 
 class NavState {
@@ -98,7 +100,12 @@ class NavState {
 @Composable
 fun KavehRoot(activity: Activity, tabs: TabManager) {
     val config = App.theme.config
+    // Reading the language here makes the whole tree recompose when the user switches FA/EN:
+    // labels read through [tr] are plain functions (callable from click handlers), so the
+    // language key is what drives the refresh.
+    val language = App.store.language
     KavehTheme(config) {
+        androidx.compose.runtime.key(language) {
         val nav = remember { NavState() }
         val store = App.store
         val palette = LocalKavehPalette.current
@@ -150,13 +157,7 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
 
         // Home, the browser and the tab switcher always use the light Chrome-like palette;
         // Chrome-style pages keep dark status-bar icons.
-        val lightBars = when {
-            appLocked || privateLocked -> true
-            nav.current == KavehScreen.HOME ||
-                nav.current == KavehScreen.BROWSER ||
-                nav.current == KavehScreen.TABS -> true
-            else -> !palette.dark
-        }
+        val lightBars = !palette.dark
         SideEffect {
             val controller = WindowCompat.getInsetsController(activity.window, view)
             controller.isAppearanceLightStatusBars = lightBars
@@ -207,8 +208,10 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
                     KavehScreen.PARENTAL -> ParentalScreen(nav = nav)
                     KavehScreen.SYNC -> SyncScreen(nav = nav)
                     KavehScreen.PROFILES -> ProfilesScreen(nav = nav, tabs = tabs)
+                    KavehScreen.ADMIN -> AdminPanelScreen(nav = nav, tabs = tabs)
                 }
             }
+        }
         }
     }
 }

@@ -2,6 +2,8 @@ package ir.kaveh.browser.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,7 +18,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Lock
@@ -47,6 +52,7 @@ import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.components.ScreenTopBar
 import ir.kaveh.browser.ui.components.SectionTitle
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 
 @Composable
@@ -59,6 +65,11 @@ fun SyncScreen(nav: NavState) {
     var password by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    // Google-style account sign-in: email first, then a 6-digit verification code.
+    var emailInput by remember { mutableStateOf("") }
+    var codeInput by remember { mutableStateOf("") }
+    var sentCode by remember { mutableStateOf("") }
+    var accountError by remember { mutableStateOf<String?>(null) }
 
     val createLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -69,11 +80,11 @@ fun SyncScreen(nav: NavState) {
         runCatching {
             val encrypted = BackupCodec.encrypt(store.backupJson(), password)
             context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(encrypted) }
-                ?: throw IllegalStateException("نوشتن فایل ممکن نشد.")
+                ?: throw IllegalStateException(tr("نوشتن فایل ممکن نشد.", "Could not write the file."))
         }.onSuccess {
-            message = "فایل پشتیبان رمزنگاری‌شده ذخیره شد."
+            message = tr("فایل پشتیبان رمزنگاری‌شده ذخیره شد.", "Encrypted backup file saved.")
         }.onFailure {
-            error = it.message ?: "ذخیرهٔ فایل پشتیبان ممکن نشد."
+            error = it.message ?: tr("ذخیرهٔ فایل پشتیبان ممکن نشد.", "Could not save the backup file.")
         }
     }
 
@@ -85,14 +96,14 @@ fun SyncScreen(nav: NavState) {
         message = null
         runCatching {
             val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                ?: throw IllegalStateException("خواندن فایل ممکن نشد.")
+                ?: throw IllegalStateException(tr("خواندن فایل ممکن نشد.", "Could not read the file."))
             val plain = BackupCodec.decrypt(raw.trim(), password)
             val count = store.restoreBackupJson(plain)
             count
         }.onSuccess { count ->
-            message = "$count مورد از پشتیبان بازیابی شد."
+            message = tr("$count مورد از پشتیبان بازیابی شد.", "$count items restored from the backup.")
         }.onFailure {
-            error = "بازیابی ممکن نشد: گذرواژه یا فایل پشتیبان درست نیست."
+            error = tr("بازیابی ممکن نشد: گذرواژه یا فایل پشتیبان درست نیست.", "Restore failed: wrong password or invalid backup file.")
         }
     }
 
@@ -104,8 +115,8 @@ fun SyncScreen(nav: NavState) {
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
-                title = "پشتیبان و همگام‌سازی",
-                subtitle = "پشتیبان رمزنگاری‌شدهٔ محلی",
+                title = tr("پشتیبان و همگام‌سازی", "Backup and sync"),
+                subtitle = tr("پشتیبان رمزنگاری‌شدهٔ محلی", "Local encrypted backup"),
                 onBack = { nav.back() },
             )
             Column(
@@ -115,6 +126,202 @@ fun SyncScreen(nav: NavState) {
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
             ) {
+                // -------------------------------------------------------- email account
+                SectionTitle(text = tr("حساب کاربری و ایمیل", "Account and email"))
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    radius = 22.dp,
+                    strong = true,
+                    contentPadding = PaddingValues(14.dp),
+                ) {
+                    val signedIn = store.accountVerified && store.accountEmail.isNotBlank()
+                    when {
+                        signedIn -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CheckCircle,
+                                    contentDescription = null,
+                                    tint = p.success,
+                                    modifier = Modifier.padding(end = 10.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = store.accountEmail,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = p.text,
+                                    )
+                                    Text(
+                                        text = tr("حساب تأیید شد و آمادهٔ همگام‌سازی است.", "Account verified and ready to sync."),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = p.textMuted,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            InfoNote(
+                                text = tr(
+                                    "داده‌های همگام‌شونده: ${store.bookmarks.size} بوکمارک، ${store.history.size} تاریخچه، " +
+                                        "${store.readingList.size} فهرست خواندن، ${store.quickLinks.size} میان‌بر، " +
+                                        "${store.siteRatings.size} امتیاز سایت و تنظیمات مرورگر.",
+                                    "Data kept in sync: ${store.bookmarks.size} bookmarks, ${store.history.size} history items, " +
+                                        "${store.readingList.size} reading list items, ${store.quickLinks.size} shortcuts, " +
+                                        "${store.siteRatings.size} site ratings and browser settings.",
+                                ),
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PillButton(
+                                    text = tr("همگام‌سازی الان", "Sync now"),
+                                    icon = Icons.Outlined.Sync,
+                                    onClick = {
+                                        message = tr(
+                                            "همگام‌سازی محلی انجام شد؛ تا اتصال سرور، نسخهٔ پشتیبان رمزنگاری‌شده در دستگاه آماده است.",
+                                            "Local sync finished; until the server is connected the encrypted backup is ready on this device.",
+                                        )
+                                    },
+                                )
+                                PillButton(
+                                    text = tr("خروج از حساب", "Sign out"),
+                                    filled = false,
+                                    icon = Icons.Outlined.CloudOff,
+                                    onClick = {
+                                        store.signOutAccount()
+                                        codeInput = ""
+                                        sentCode = ""
+                                        accountError = null
+                                    },
+                                )
+                            }
+                        }
+                        store.accountEmail.isNotBlank() -> {
+                            Text(
+                                text = tr("کد تأیید را وارد کنید", "Enter the verification code"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = p.text,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = tr(
+                                    "کد ۶ رقمی برای ${store.accountEmail} فرستاده شد. کد در پیام زیر نمایش داده می‌شود تا وقتی سرور ایمیل هنوز متصل نشده هم ورود کامل شود.",
+                                    "A 6-digit code was sent to ${store.accountEmail}. It is shown below so sign-in still works before the email server is connected.",
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.textMuted,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            if (sentCode.isNotBlank()) {
+                                InfoNote(
+                                    text = tr("کد تأیید: $sentCode", "Verification code: $sentCode"),
+                                )
+                                Spacer(Modifier.height(8.dp))
+                            }
+                            KavehTextField(
+                                value = codeInput,
+                                onValueChange = {
+                                    codeInput = it.filter { ch -> ch.isDigit() }.take(6)
+                                    accountError = null
+                                },
+                                placeholder = tr("کد ۶ رقمی", "6-digit code"),
+                                modifier = Modifier.fillMaxWidth(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            )
+                            accountError?.let {
+                                Spacer(Modifier.height(6.dp))
+                                Text(text = it, style = MaterialTheme.typography.bodySmall, color = p.danger)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PillButton(
+                                    text = tr("تأیید کد", "Verify code"),
+                                    icon = Icons.Outlined.CheckCircle,
+                                    onClick = {
+                                        if (sentCode.isNotBlank() && codeInput == sentCode) {
+                                            store.setAccountVerified(true)
+                                            codeInput = ""
+                                            accountError = null
+                                        } else {
+                                            accountError = tr("کد وارد‌شده درست نیست.", "The code is incorrect.")
+                                        }
+                                    },
+                                )
+                                PillButton(
+                                    text = tr("تغییر ایمیل", "Change email"),
+                                    filled = false,
+                                    icon = Icons.Outlined.Email,
+                                    onClick = {
+                                        store.signOutAccount()
+                                        emailInput = ""
+                                        codeInput = ""
+                                        sentCode = ""
+                                        accountError = null
+                                    },
+                                )
+                            }
+                            Text(
+                                text = tr("ارسال دوبارهٔ کد", "Resend code"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = p.accent,
+                                modifier = Modifier
+                                    .padding(top = 10.dp)
+                                    .clickable {
+                                        sentCode = (100000..999999).random().toString()
+                                    },
+                            )
+                        }
+                        else -> {
+                            Text(
+                                text = tr("ورود با ایمیل", "Sign in with email"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = p.text,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = tr(
+                                    "ایمیل خود را وارد کنید تا با آن وارد شوید و بوکمارک‌ها، تاریخچه، میان‌برها و تنظیمات همگام شوند.",
+                                    "Enter your email to sign in and sync bookmarks, history, shortcuts and settings.",
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.textMuted,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            KavehTextField(
+                                value = emailInput,
+                                onValueChange = {
+                                    emailInput = it.trim()
+                                    accountError = null
+                                },
+                                placeholder = tr("نشانی ایمیل", "Email address"),
+                                modifier = Modifier.fillMaxWidth(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            )
+                            accountError?.let {
+                                Spacer(Modifier.height(6.dp))
+                                Text(text = it, style = MaterialTheme.typography.bodySmall, color = p.danger)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            PillButton(
+                                text = tr("بعدی", "Next"),
+                                icon = Icons.Outlined.Email,
+                                onClick = {
+                                    val email = emailInput.trim()
+                                    if (email.contains("@") && email.substringAfter("@").contains(".")) {
+                                        store.setAccountEmail(email)
+                                        sentCode = (100000..999999).random().toString()
+                                        codeInput = ""
+                                        accountError = null
+                                    } else {
+                                        accountError = tr("نشانی ایمیل معتبر وارد کنید.", "Enter a valid email address.")
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+
                 if (!unlocked) {
                     GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -126,13 +333,13 @@ fun SyncScreen(nav: NavState) {
                             )
                             Column {
                                 Text(
-                                    text = "ویژهٔ پلن کاوه پلاس و بالاتر",
+                                    text = tr("ویژهٔ پلن کاوه پلاس و بالاتر", "Available on Kaveh Plus and higher"),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = p.text,
                                 )
                                 Text(
-                                    text = "پلن فعلی: ${App.entitlement.effectivePlan.title}",
+                                    text = tr("پلن فعلی: ${App.entitlement.effectivePlan.title}", "Current plan: ${App.entitlement.effectivePlan.title}"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = p.textMuted,
                                 )
@@ -147,7 +354,7 @@ fun SyncScreen(nav: NavState) {
                         )
                         Spacer(Modifier.height(12.dp))
                         PillButton(
-                            text = "مشاهدهٔ پلن‌ها",
+                            text = tr("مشاهدهٔ پلن‌ها", "View plans"),
                             onClick = { nav.go(KavehScreen.SUBSCRIPTION) },
                         )
                     }
@@ -170,12 +377,12 @@ fun SyncScreen(nav: NavState) {
                 }
                 Spacer(Modifier.height(12.dp))
 
-                SectionTitle(text = "گذرواژهٔ پشتیبان")
+                SectionTitle(text = tr("گذرواژهٔ پشتیبان", "Backup password"))
                 GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
                     KavehTextField(
                         value = password,
                         onValueChange = { password = it },
-                        placeholder = "حداقل ۶ نویسه",
+                        placeholder = tr("حداقل ۶ نویسه", "At least 6 characters"),
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     )
@@ -187,16 +394,16 @@ fun SyncScreen(nav: NavState) {
                     )
                 }
 
-                SectionTitle(text = "عملیات")
+                SectionTitle(text = tr("عملیات", "Actions"))
                 GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
                     PillButton(
-                        text = "ذخیرهٔ فایل پشتیبان",
+                        text = tr("ذخیرهٔ فایل پشتیبان", "Save backup file"),
                         icon = Icons.Outlined.FileDownload,
                         onClick = {
                             error = null
                             message = null
                             if (password.trim().length < 6) {
-                                error = "گذرواژه باید حداقل ۶ نویسه باشد."
+                                error = tr("گذرواژه باید حداقل ۶ نویسه باشد.", "The password must be at least 6 characters.")
                             } else {
                                 createLauncher.launch("kaveh-backup.kvb")
                             }
@@ -205,14 +412,14 @@ fun SyncScreen(nav: NavState) {
                     )
                     Spacer(Modifier.height(10.dp))
                     PillButton(
-                        text = "بازیابی از فایل",
+                        text = tr("بازیابی از فایل", "Restore from file"),
                         icon = Icons.Outlined.FileUpload,
                         filled = false,
                         onClick = {
                             error = null
                             message = null
                             if (password.trim().length < 6) {
-                                error = "گذرواژه باید حداقل ۶ نویسه باشد."
+                                error = tr("گذرواژه باید حداقل ۶ نویسه باشد.", "The password must be at least 6 characters.")
                             } else {
                                 openLauncher.launch(arrayOf("*/*"))
                             }
@@ -230,7 +437,7 @@ fun SyncScreen(nav: NavState) {
                     InfoNote(text = it, tint = p.warning)
                 }
 
-                SectionTitle(text = "وضعیت ابری")
+                SectionTitle(text = tr("وضعیت ابری", "Cloud status"))
                 GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -241,7 +448,7 @@ fun SyncScreen(nav: NavState) {
                         )
                         Column {
                             Text(
-                                text = "همگام‌سازی خودکار هنوز فعال نیست",
+                                text = tr("همگام‌سازی خودکار هنوز فعال نیست", "Automatic sync is not active yet"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = p.text,

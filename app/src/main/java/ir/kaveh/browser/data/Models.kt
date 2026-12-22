@@ -30,7 +30,20 @@ data class DownloadItem(
     val fileName: String,
     val url: String,
     val startedAt: Long = System.currentTimeMillis(),
-)
+    /** Total size in bytes when known (0 = unknown). */
+    val sizeBytes: Long = 0L,
+    val mimeType: String = "",
+    /** On-device file path once the download finishes (used to open, share, play or delete). */
+    val localPath: String = "",
+    /** "done", "running" or "failed". */
+    val status: String = STATUS_DONE,
+) {
+    companion object {
+        const val STATUS_DONE = "done"
+        const val STATUS_RUNNING = "running"
+        const val STATUS_FAILED = "failed"
+    }
+}
 
 data class Profile(
     val id: String,
@@ -47,6 +60,7 @@ data class SearchEngine(
 
 val SEARCH_ENGINES: List<SearchEngine> = listOf(
     SearchEngine("google", "گوگل", "https://www.google.com/search?q=%s", "https://www.google.com"),
+    SearchEngine("parsgd", "پارس‌گد", "https://parsgd.com/?s=%s", "https://parsgd.com"),
     SearchEngine("duckduckgo", "داک‌داک‌گو", "https://duckduckgo.com/?q=%s", "https://duckduckgo.com"),
     SearchEngine("bing", "بینگ", "https://www.bing.com/search?q=%s", "https://www.bing.com"),
     SearchEngine("yandex", "یاندکس", "https://yandex.com/search/?text=%s", "https://yandex.com"),

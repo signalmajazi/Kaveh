@@ -117,6 +117,9 @@ class TabManager(private val activity: Activity) {
 
     var blockedAds by mutableStateOf(0)
 
+    /** Google search URLs that already failed once and were retried on Bing (loop guard). */
+    private val googleFallbacks = mutableSetOf<String>()
+
     /** Last regular tab that was closed, for the "undo close" bar in the tab switcher. */
     var lastClosed by mutableStateOf<ClosedTab?>(null)
         private set
@@ -862,6 +865,22 @@ class TabManager(private val activity: Activity) {
                 error: WebResourceError,
             ) {
                 if (!request.isForMainFrame) return
+                // Google search is unreachable on some networks (e.g. Iran). When a Google
+                // search fails to load, retry the same query on Bing once instead of showing an
+                // error page. Other Google pages (Gmail, Drive…) are left untouched.
+                val failedUrl = request.url?.toString().orEmpty()
+                val failedHost = request.url?.host?.lowercase(Locale.ROOT).orEmpty()
+                val googleSearch = failedHost.endsWith("google.com") ||
+                    failedHost.endsWith("google.ir") || failedHost.endsWith("google.co")
+                if (googleSearch && failedUrl !in googleFallbacks) {
+                    val query = request.url?.getQueryParameter("q")
+                    if (!query.isNullOrBlank()) {
+                        googleFallbacks.add(failedUrl)
+                        val bingUrl = "https://www.bing.com/search?q=" + Uri.encode(query)
+                        view.post { runCatching { webView.loadUrl(bingUrl) } }
+                        return
+                    }
+                }
                 if (tab.id != activeTabId) return
                 pageError = if (App.tor.isArmed) {
                     "اتصال از مسیر تور برقرار نشد. وضعیت فضای تور را بررسی کنید."
@@ -1012,7 +1031,15 @@ class TabManager(private val activity: Activity) {
             }
             val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val id = dm.enqueue(request)
-            App.store.addDownload(DownloadItem(id, fileName, url))
+            App.store.addDownload(
+                DownloadItem(
+                    id = id,
+                    fileName = fileName,
+                    url = url,
+                    mimeType = mimetype.orEmpty(),
+                    status = DownloadItem.STATUS_RUNNING,
+                ),
+            )
             toast("دانلود شروع شد: $fileName")
         }.onFailure {
             toast("شروع دانلود ممکن نشد.")

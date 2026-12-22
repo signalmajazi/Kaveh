@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.App
 import ir.kaveh.browser.billing.Feature
 import ir.kaveh.browser.billing.Plan
@@ -69,7 +70,7 @@ fun SubscriptionScreen(nav: NavState) {
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
-                title = "اشتراک کاوه",
+                title = tr("اشتراک کاوه", "Kaveh subscription"),
                 subtitle = "هستهٔ مرور همیشه رایگان است",
                 onBack = { nav.back() },
             )
@@ -227,7 +228,7 @@ fun SubscriptionScreen(nav: NavState) {
                                     color = if (included) p.success else p.textMuted,
                                 )
                                 Text(
-                                    text = if (included) "فعال" else "نیاز به ارتقا",
+                                    text = if (included) tr("فعال", "On") else "نیاز به ارتقا",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (included) p.success else p.textMuted,
                                 )

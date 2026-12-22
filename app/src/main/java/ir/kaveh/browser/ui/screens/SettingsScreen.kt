@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -75,6 +77,7 @@ import ir.kaveh.browser.ui.NavState
 import ir.kaveh.browser.ui.components.ActionRow
 import ir.kaveh.browser.ui.components.GlassCard
 import ir.kaveh.browser.ui.components.InfoNote
+import ir.kaveh.browser.ui.components.OptionChip
 import ir.kaveh.browser.ui.components.KavehLogo
 import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
@@ -83,6 +86,7 @@ import ir.kaveh.browser.ui.components.SectionTitle
 import ir.kaveh.browser.ui.components.SwitchRow
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.util.JalaliDate
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.util.Support
 
 @Composable
@@ -105,6 +109,8 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
     var pinConfirm by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf<String?>(null) }
     val canBiometric = remember { BiometricAuth.canAuthenticate(context) }
+    // The support email stays hidden until the user taps the support button.
+    var supportRevealed by remember { mutableStateOf(false) }
 
     fun openPinDialog(mode: String) {
         pinCurrent = ""
@@ -118,7 +124,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
         if (!Support.openEmail(context)) {
             Toast.makeText(
                 context,
-                "برنامهٔ ایمیل پیدا نشد؛ نشانی پشتیبانی کپی شد: ${Support.EMAIL}",
+                tr("برنامهٔ ایمیل پیدا نشد؛ نشانی پشتیبانی کپی شد: ${Support.EMAIL}", "No email app found; support address copied: ${Support.EMAIL}"),
                 Toast.LENGTH_LONG,
             ).show()
         }
@@ -131,7 +137,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
             .navigationBarsPadding(),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            ScreenTopBar(title = "تنظیمات", onBack = { nav.back() })
+            ScreenTopBar(title = tr("تنظیمات", "Settings"), onBack = { nav.back() })
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -139,8 +145,49 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     .verticalScroll(scroll)
                     .padding(horizontal = 16.dp),
             ) {
+                // ------------------------------------------------------------ language
+                SectionTitle(text = tr("زبان برنامه", "App language"))
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    radius = 22.dp,
+                    strong = true,
+                    contentPadding = PaddingValues(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OptionChip(
+                            text = tr("فارسی", "Persian"),
+                            selected = store.language != "en",
+                            onClick = { store.updateLanguage("fa") },
+                        )
+                        OptionChip(
+                            text = "English",
+                            selected = store.language == "en",
+                            onClick = { store.updateLanguage("en") },
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = tr("راست‌به‌چپ", "RTL"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.textMuted,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = tr(
+                            "با انتخاب English همهٔ برچسب‌ها انگلیسی و چیدمان چپ‌به‌راست می‌شود.",
+                            "Choosing فارسی switches every label back to Persian and flips the layout to RTL.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textMuted,
+                    )
+                }
+
                 // ------------------------------------------------------------ search engine
-                SectionTitle(text = "موتور جست‌وجو")
+                SectionTitle(text = tr("موتور جست‌وجو", "Search engine"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = 22.dp,
@@ -179,7 +226,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            text = if (addingEngine) "بستن فرم" else "افزودن موتور جست‌وجو",
+                            text = if (addingEngine) "بستن فرم" else tr("افزودن موتور جست‌وجو", "Add search engine"),
                             style = MaterialTheme.typography.bodyLarge,
                             color = p.accent,
                             fontWeight = FontWeight.Medium,
@@ -265,7 +312,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                 )
 
                 // ------------------------------------------------------------ ads
-                SectionTitle(text = "تبلیغات")
+                SectionTitle(text = tr("تبلیغات", "Ads"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = 22.dp,
@@ -282,7 +329,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                 }
 
                 // ------------------------------------------------------------ privacy
-                SectionTitle(text = "حریم خصوصی و مرور")
+                SectionTitle(text = tr("حریم خصوصی و مرور", "Privacy and browsing"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = 22.dp,
@@ -325,7 +372,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         onCheckedChange = { store.updateClearOnExit(it) },
                     )
                     SwitchRow(
-                        title = "کاهش مصرف داده",
+                        title = tr("کاهش مصرف داده", "Data saver"),
                         subtitle = "تصاویر به‌صورت خودکار بارگذاری نمی‌شوند",
                         checked = store.dataSaver,
                         onCheckedChange = {
@@ -334,7 +381,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         },
                     )
                     SwitchRow(
-                        title = "حالت دسکتاپ",
+                        title = tr("حالت دسکتاپ", "Desktop mode"),
                         subtitle = "نمایش سایت‌ها با نمای رایانه",
                         checked = store.desktopMode,
                         onCheckedChange = {
@@ -373,11 +420,11 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     PrivacyStatRow("بوکمارک‌های ذخیره‌شده", store.bookmarks.size)
                     PrivacyStatRow("بازدیدهای تاریخچه", store.history.size)
                     PrivacyStatRow("موارد فهرست خواندن", store.readingList.size)
-                    PrivacyStatRow("دانلودها", store.downloads.size)
+                    PrivacyStatRow(tr("دانلودها", "Downloads"), store.downloads.size)
                 }
 
                 // ------------------------------------------------------------ link menu
-                SectionTitle(text = "منوی پیوند")
+                SectionTitle(text = tr("منوی پیوند", "Link menu"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = 22.dp,
@@ -404,7 +451,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         onCheckedChange = { store.updateLinkMenuImageActions(it) },
                     )
                     SwitchRow(
-                        title = "باز کردن در پس‌زمینه",
+                        title = tr("باز کردن در پس‌زمینه", "Open in background"),
                         subtitle = "پیوند بدون تغییر زبانهٔ فعلی در زبانهٔ تازه بارگذاری می‌شود",
                         checked = store.linkMenuOpenInBackground,
                         onCheckedChange = { store.updateLinkMenuOpenInBackground(it) },
@@ -412,7 +459,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                 }
 
                 // ------------------------------------------------------------ lock & security
-                SectionTitle(text = "قفل و امنیت")
+                SectionTitle(text = tr("قفل و امنیت", "Lock and security"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = 22.dp,
@@ -422,7 +469,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     if (!store.lockEnabled) {
                         ActionRow(
                             icon = Icons.Outlined.Lock,
-                            title = "تنظیم رمز عبور",
+                            title = tr("تنظیم رمز عبور", "Set password"),
                             subtitle = "قفل برنامه با رمز عددی ۴ تا ۸ رقمی، همراه با اثر انگشت",
                             onClick = { openPinDialog("set") },
                         )
@@ -440,7 +487,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                     if (!canBiometric) {
                                         Toast.makeText(
                                             context,
-                                            "اثر انگشت روی این دستگاه در دسترس نیست؛ از رمز استفاده کنید.",
+                                            tr("اثر انگشت روی این دستگاه در دسترس نیست؛ از رمز استفاده کنید.", "Fingerprint is not available on this device; use your password."),
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                     } else {
@@ -465,13 +512,13 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         )
                         ActionRow(
                             icon = Icons.Outlined.Lock,
-                            title = "تغییر رمز",
+                            title = tr("تغییر رمز", "Change password"),
                             subtitle = "رمز فعلی و سپس رمز جدید",
                             onClick = { openPinDialog("change") },
                         )
                         ActionRow(
                             icon = Icons.Outlined.LockOpen,
-                            title = "غیرفعال‌سازی قفل",
+                            title = tr("غیرفعال‌سازی قفل", "Disable lock"),
                             subtitle = "برای غیرفعال‌سازی، رمز فعلی پرسیده می‌شود",
                             tint = p.danger,
                             onClick = { openPinDialog("disable") },
@@ -488,7 +535,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                 )
 
                 // ------------------------------------------------------------ personalization
-                SectionTitle(text = "شخصی‌سازی")
+                SectionTitle(text = tr("شخصی‌سازی", "Personalization"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = 22.dp,
@@ -497,38 +544,38 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                 ) {
                     ActionRow(
                         icon = Icons.Outlined.Palette,
-                        title = "ظاهر و تم",
+                        title = tr("ظاهر و تم", "Appearance and theme"),
                         subtitle = "پیش‌تنظیم‌ها، رنگ‌ها، پس‌زمینه و فونت",
                         onClick = { nav.go(KavehScreen.APPEARANCE) },
                     )
                     ActionRow(
                         icon = Icons.Outlined.Star,
-                        title = "بوکمارک‌ها",
-                        subtitle = "${store.bookmarks.size} مورد",
+                        title = tr("بوکمارک‌ها", "Bookmarks"),
+                        subtitle = tr("${store.bookmarks.size} مورد", "${store.bookmarks.size} items"),
                         onClick = { nav.go(KavehScreen.BOOKMARKS) },
                     )
                     ActionRow(
                         icon = Icons.Outlined.History,
-                        title = "تاریخچه",
-                        subtitle = "${store.history.size} بازدید",
+                        title = tr("تاریخچه", "History"),
+                        subtitle = tr("${store.history.size} بازدید", "${store.history.size} visits"),
                         onClick = { nav.go(KavehScreen.HISTORY) },
                     )
                     ActionRow(
                         icon = Icons.Outlined.Download,
-                        title = "دانلودها",
+                        title = tr("دانلودها", "Downloads"),
                         subtitle = "${store.downloads.size} فایل",
                         onClick = { nav.go(KavehScreen.DOWNLOADS) },
                     )
                     ActionRow(
                         icon = Icons.Outlined.MenuBook,
-                        title = "فهرست خواندن",
-                        subtitle = "${store.readingList.size} مورد برای خواندن بعدی",
+                        title = tr("فهرست خواندن", "Reading list"),
+                        subtitle = tr("${store.readingList.size} مورد برای خواندن بعدی", "${store.readingList.size} items to read later"),
                         onClick = { nav.go(KavehScreen.READING_LIST) },
                     )
                 }
 
                 // ------------------------------------------------------------ Kaveh & family
-                SectionTitle(text = "کاوه و خانواده")
+                SectionTitle(text = tr("کاوه و خانواده", "Kaveh and family"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = 22.dp,
@@ -537,38 +584,54 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                 ) {
                     ActionRow(
                         icon = Icons.Outlined.Person,
-                        title = "پروفایل‌ها",
+                        title = tr("پروفایل‌ها", "Profiles"),
                         subtitle = "پروفایل فعال: ${store.profiles.firstOrNull { it.id == store.activeProfileId }?.name ?: "پیش‌فرض"}",
                         onClick = { nav.go(KavehScreen.PROFILES) },
                     )
                     ActionRow(
                         icon = Icons.Outlined.Shield,
-                        title = "کنترل والدین",
-                        subtitle = if (App.parental.isActive) "فیلتر فعال است" else "فیلتر و قفل PIN",
+                        title = tr("کنترل والدین", "Parental controls"),
+                        subtitle = if (App.parental.isActive) tr("فیلتر فعال است", "Filter is active") else "فیلتر و قفل PIN",
                         onClick = { nav.go(KavehScreen.PARENTAL) },
                     )
                     ActionRow(
                         icon = Icons.Outlined.Sync,
-                        title = "پشتیبان و همگام‌سازی",
-                        subtitle = "پشتیبان رمزنگاری‌شدهٔ محلی",
+                        title = tr("پشتیبان و همگام‌سازی", "Backup and sync"),
+                        subtitle = tr("پشتیبان رمزنگاری‌شدهٔ محلی", "Local encrypted backup"),
                         onClick = { nav.go(KavehScreen.SYNC) },
                     )
                     ActionRow(
                         icon = Icons.Outlined.AutoAwesome,
-                        title = "هوش کاوه",
+                        title = tr("هوش کاوه", "Kaveh AI"),
                         subtitle = "خلاصه، پرسش و ترجمه",
                         onClick = { nav.go(KavehScreen.AI) },
                     )
                     ActionRow(
+                        icon = Icons.Outlined.Email,
+                        title = tr("حساب کاربری و ایمیل", "Account and email"),
+                        subtitle = if (store.accountEmail.isNotBlank()) {
+                            store.accountEmail
+                        } else {
+                            tr("ورود با ایمیل و همگام‌سازی", "Sign in with email and sync")
+                        },
+                        onClick = { nav.go(KavehScreen.SYNC) },
+                    )
+                    ActionRow(
+                        icon = Icons.Outlined.Tune,
+                        title = tr("پنل مدیریت", "Admin panel"),
+                        subtitle = tr("تبلیغات، هوش مصنوعی، آمار و کاربران", "Ads, AI, stats and users"),
+                        onClick = { nav.go(KavehScreen.ADMIN) },
+                    )
+                    ActionRow(
                         icon = Icons.Outlined.Star,
-                        title = "اشتراک کاوه",
-                        subtitle = "پلن فعلی: ${App.entitlement.effectivePlan.title}",
+                        title = tr("اشتراک کاوه", "Kaveh subscription"),
+                        subtitle = tr("پلن فعلی: ${App.entitlement.effectivePlan.title}", "Current plan: ${App.entitlement.effectivePlan.title}"),
                         onClick = { nav.go(KavehScreen.SUBSCRIPTION) },
                     )
                 }
 
                 // ------------------------------------------------------------ Tor space
-                SectionTitle(text = "فضای ویژه")
+                SectionTitle(text = tr("فضای ویژه", "Special space"))
                 if (tor.unlocked) {
                     GlassCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -578,7 +641,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     ) {
                         ActionRow(
                             icon = Icons.Outlined.Shield,
-                            title = "فضای تور",
+                            title = tr("فضای تور", "Tor space"),
                             subtitle = "وضعیت: ${torStatusLabel(tor.power)}",
                             onClick = { nav.go(KavehScreen.TOR_SPACE) },
                         )
@@ -630,7 +693,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                 }
 
                 // ------------------------------------------------------------ support
-                SectionTitle(text = "پشتیبانی")
+                SectionTitle(text = tr("پشتیبانی", "Support"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = 22.dp,
@@ -655,68 +718,86 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "پشتیبانی کاوه",
+                                text = tr("پشتیبانی کاوه", "Kaveh support"),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = p.text,
                             )
                             Text(
-                                text = "برای گزارش مشکل یا پیشنهاد با ما در تماس باشید.",
+                                text = tr(
+                                    "برای گزارش مشکل یا پیشنهاد، دکمهٔ زیر را بزنید.",
+                                    "Tap the button below to report a problem or send a suggestion.",
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = p.textMuted,
                             )
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(p.glass)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.MailOutline,
-                            contentDescription = null,
-                            tint = p.accent,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = Support.EMAIL,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = p.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!supportRevealed) {
                         PillButton(
-                            text = "ارسال ایمیل",
-                            icon = Icons.Outlined.MailOutline,
-                            onClick = { openSupport() },
+                            text = tr("تماس با پشتیبانی", "Contact support"),
+                            icon = Icons.Outlined.SupportAgent,
+                            onClick = { supportRevealed = true },
                         )
-                        PillButton(
-                            text = "کپی نشانی",
-                            filled = false,
-                            icon = Icons.Outlined.ContentCopy,
-                            onClick = {
-                                val copied = Support.copyEmail(context)
-                                Toast.makeText(
-                                    context,
-                                    if (copied) "نشانی پشتیبانی کپی شد." else "کپی نشانی ممکن نشد.",
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            },
-                        )
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(p.glass)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MailOutline,
+                                contentDescription = null,
+                                tint = p.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = Support.EMAIL,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = p.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            PillButton(
+                                text = tr("ارسال ایمیل", "Send email"),
+                                icon = Icons.Outlined.MailOutline,
+                                onClick = { openSupport() },
+                            )
+                            PillButton(
+                                text = tr("کپی نشانی", "Copy address"),
+                                filled = false,
+                                icon = Icons.Outlined.ContentCopy,
+                                onClick = {
+                                    val copied = Support.copyEmail(context)
+                                    Toast.makeText(
+                                        context,
+                                        if (copied) {
+                                            tr("نشانی پشتیبانی کپی شد.", "Support address copied.")
+                                        } else {
+                                            tr("کپی نشانی ممکن نشد.", "Could not copy the address.")
+                                        },
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                },
+                            )
+                        }
                     }
                 }
 
                 // ------------------------------------------------------------ about
-                SectionTitle(text = "دربارهٔ کاوه")
+                SectionTitle(text = tr("دربارهٔ کاوه", "About Kaveh"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = 22.dp,
@@ -774,9 +855,9 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         .padding(18.dp),
                 ) {
                     val title = when (mode) {
-                        "set" -> "تنظیم رمز عبور"
-                        "change" -> "تغییر رمز عبور"
-                        else -> "غیرفعال‌سازی قفل"
+                        "set" -> tr("تنظیم رمز عبور", "Set password")
+                        "change" -> tr("تغییر رمز عبور", "Change password")
+                        else -> tr("غیرفعال‌سازی قفل", "Disable lock")
                     }
                     Text(
                         text = title,
@@ -786,12 +867,15 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "رمز عددی ${PinHasher.MIN_LENGTH} تا ${PinHasher.MAX_LENGTH} رقمی وارد کنید.",
+                        text = tr(
+                            "رمز ${PinHasher.MIN_LENGTH} تا ${PinHasher.MAX_LENGTH} کاراکتری وارد کنید؛ عدد، حرف یا هر نمادی مجاز است.",
+                            "Enter a password of ${PinHasher.MIN_LENGTH} to ${PinHasher.MAX_LENGTH} characters; digits, letters and symbols are all allowed.",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = p.textMuted,
                     )
                     Spacer(Modifier.height(12.dp))
-                    val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                    val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Password)
                     if (mode == "change" || mode == "disable") {
                         KavehTextField(
                             value = pinCurrent,
@@ -799,7 +883,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                 pinCurrent = it
                                 pinError = null
                             },
-                            placeholder = "رمز فعلی",
+                            placeholder = tr("رمز فعلی", "Current password"),
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = numberKeyboard,
                         )
@@ -812,7 +896,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                 pinNew = it
                                 pinError = null
                             },
-                            placeholder = "رمز جدید",
+                            placeholder = tr("رمز جدید", "New password"),
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = numberKeyboard,
                         )
@@ -823,7 +907,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                 pinConfirm = it
                                 pinError = null
                             },
-                            placeholder = "تکرار رمز جدید",
+                            placeholder = tr("تکرار رمز جدید", "Repeat new password"),
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = numberKeyboard,
                         )
@@ -845,9 +929,9 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     ) {
                         PillButton(
                             text = when (mode) {
-                                "set" -> "فعال‌سازی قفل"
-                                "change" -> "تغییر رمز"
-                                else -> "غیرفعال‌سازی"
+                                "set" -> tr("فعال‌سازی قفل", "Enable lock")
+                                "change" -> tr("تغییر رمز", "Change password")
+                                else -> tr("غیرفعال‌سازی", "Disable")
                             },
                             onClick = {
                                 when (mode) {
@@ -881,7 +965,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                                         Toast.LENGTH_SHORT,
                                                     ).show()
                                                 } else {
-                                                    pinError = "رمز فعلی نادرست است."
+                                                    pinError = tr("رمز فعلی نادرست است.", "The current password is wrong.")
                                                 }
                                             }
                                         }
@@ -896,14 +980,14 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                                 Toast.LENGTH_SHORT,
                                             ).show()
                                         } else {
-                                            pinError = "رمز فعلی نادرست است."
+                                            pinError = tr("رمز فعلی نادرست است.", "The current password is wrong.")
                                         }
                                     }
                                 }
                             },
                         )
                         PillButton(
-                            text = "انصراف",
+                            text = tr("انصراف", "Cancel"),
                             filled = false,
                             onClick = { pinMode = null },
                         )
@@ -1000,10 +1084,10 @@ private fun EngineRow(
 }
 
 internal fun torStatusLabel(power: TorPower): String = when (power) {
-    TorPower.OFF -> "خاموش"
-    TorPower.CONNECTING -> "در حال اتصال…"
-    TorPower.CONNECTED -> "متصل"
-    TorPower.ERROR -> "خطا"
+    TorPower.OFF -> tr("خاموش", "Off")
+    TorPower.CONNECTING -> tr("در حال اتصال…", "Connecting…")
+    TorPower.CONNECTED -> tr("متصل", "Connected")
+    TorPower.ERROR -> tr("خطا", "Error")
 }
 
 @Composable

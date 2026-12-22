@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.App
 import ir.kaveh.browser.ai.AiClient
 import ir.kaveh.browser.ai.AiRequest
@@ -112,7 +113,7 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
-                title = "هوش کاوه",
+                title = tr("هوش کاوه", "Kaveh AI"),
                 subtitle = "خلاصه، پرسش و ترجمه با سرور اختیاری کاوه",
                 onBack = { nav.back() },
             )
@@ -134,7 +135,7 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
                             )
                             Column {
                                 Text(
-                                    text = "ویژهٔ پلن کاوه پلاس و بالاتر",
+                                    text = tr("ویژهٔ پلن کاوه پلاس و بالاتر", "Available on Kaveh Plus and higher"),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = p.text,
@@ -155,7 +156,7 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
                         )
                         Spacer(Modifier.height(12.dp))
                         PillButton(
-                            text = "مشاهدهٔ پلن‌ها",
+                            text = tr("مشاهدهٔ پلن‌ها", "View plans"),
                             onClick = { nav.go(KavehScreen.SUBSCRIPTION) },
                         )
                     }
@@ -173,7 +174,7 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
                     Spacer(Modifier.height(12.dp))
                 }
 
-                SectionTitle(text = "نوع کار")
+                SectionTitle(text = tr("نوع کار", "Task type"))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -188,12 +189,12 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
                     }
                 }
 
-                SectionTitle(text = "متن صفحه")
+                SectionTitle(text = tr("متن صفحه", "Page text"))
                 GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = if (tabs.activeTab?.url.isNullOrBlank()) {
-                                "صفحه‌ای باز نیست"
+                                tr("صفحه‌ای باز نیست", "No page is open")
                             } else {
                                 tabs.activeTab?.title?.ifBlank { tabs.activeTab?.url } ?: ""
                             },
@@ -204,7 +205,7 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
                         )
                         Spacer(Modifier.padding(horizontal = 4.dp))
                         PillButton(
-                            text = "خواندن صفحه",
+                            text = tr("خواندن صفحه", "Read page"),
                             filled = false,
                             icon = Icons.Outlined.Article,
                             onClick = { extractPage() },
@@ -214,27 +215,27 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
                     KavehTextField(
                         value = text,
                         onValueChange = { text = it },
-                        placeholder = "متن صفحه اینجا قرار می‌گیرد یا خودتان وارد کنید",
+                        placeholder = tr("متن صفحه اینجا قرار می‌گیرد یا خودتان وارد کنید", "Page text appears here, or paste your own"),
                         singleLine = false,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
                 if (task == AiTask.ASK) {
-                    SectionTitle(text = "پرسش شما")
+                    SectionTitle(text = tr("پرسش شما", "Your question"))
                     KavehTextField(
                         value = input,
                         onValueChange = { input = it },
-                        placeholder = "از این صفحه چه می‌خواهید بدانید؟",
+                        placeholder = tr("از این صفحه چه می‌خواهید بدانید؟", "What do you want to know about this page?"),
                         singleLine = false,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
                 if (task == AiTask.TRANSLATE) {
-                    SectionTitle(text = "زبان مقصد")
+                    SectionTitle(text = tr("زبان مقصد", "Target language"))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("fa" to "فارسی", "en" to "انگلیسی", "ar" to "عربی").forEach { (id, title) ->
+                        listOf("fa" to tr("فارسی", "Persian"), "en" to tr("انگلیسی", "English"), "ar" to tr("عربی", "Arabic")).forEach { (id, title) ->
                             OptionChip(
                                 text = title,
                                 selected = language == id,
@@ -246,7 +247,7 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
 
                 Spacer(Modifier.height(16.dp))
                 PillButton(
-                    text = if (loading) "در حال انجام…" else "اجرا",
+                    text = if (loading) tr("در حال انجام…", "Working…") else tr("اجرا", "Run"),
                     onClick = { submit() },
                     enabled = !loading && unlocked,
                     icon = Icons.Outlined.AutoAwesome,
@@ -266,7 +267,7 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
 
                 result?.let {
                     Spacer(Modifier.height(14.dp))
-                    SectionTitle(text = "پاسخ کاوه")
+                    SectionTitle(text = tr("پاسخ کاوه", "Kaveh's answer"))
                     GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
                         Text(
                             text = it,

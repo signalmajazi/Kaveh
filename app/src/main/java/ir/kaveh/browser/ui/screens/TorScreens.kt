@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.App
 import ir.kaveh.browser.tor.TorController
 import ir.kaveh.browser.tor.TorPower
@@ -72,7 +73,7 @@ fun TorGateScreen(nav: NavState) {
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
-                title = "فضای تور",
+                title = tr("فضای تور", "Tor space"),
                 subtitle = "فعال‌سازی اختیاری و جدا از مرور عادی",
                 onBack = { nav.back() },
             )
@@ -214,7 +215,7 @@ fun TorSpaceScreen(nav: NavState) {
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
-                title = "فضای تور",
+                title = tr("فضای تور", "Tor space"),
                 subtitle = "جدا از مرور عادی",
                 onBack = { nav.back() },
             )
@@ -274,9 +275,9 @@ fun TorSpaceScreen(nav: NavState) {
                                 Text(
                                     text = when (tor.power) {
                                         TorPower.OFF -> "روشن کردن"
-                                        TorPower.CONNECTING -> "در حال اتصال…"
+                                        TorPower.CONNECTING -> tr("در حال اتصال…", "Connecting…")
                                         TorPower.CONNECTED -> "متصل — خاموش کردن"
-                                        TorPower.ERROR -> "تلاش دوباره"
+                                        TorPower.ERROR -> tr("تلاش دوباره", "Try again")
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
@@ -376,7 +377,7 @@ fun TorSpaceScreen(nav: NavState) {
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PillButton(
-                                text = "ذخیره",
+                                text = tr("ذخیره", "Save"),
                                 onClick = {
                                     val port = portText.toIntOrNull() ?: 0
                                     if (tor.setProxyAddress(hostText, port)) {
@@ -390,7 +391,7 @@ fun TorSpaceScreen(nav: NavState) {
                                 },
                             )
                             PillButton(
-                                text = "انصراف",
+                                text = tr("انصراف", "Cancel"),
                                 filled = false,
                                 onClick = {
                                     hostText = tor.host
@@ -408,7 +409,7 @@ fun TorSpaceScreen(nav: NavState) {
                                 modifier = Modifier.weight(1f),
                             )
                             OptionChip(
-                                text = "ویرایش",
+                                text = tr("ویرایش", "Edit"),
                                 selected = false,
                                 onClick = { editAddress = true },
                             )

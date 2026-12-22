@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.App
 import ir.kaveh.browser.R
 import ir.kaveh.browser.browser.LinkTarget
@@ -131,7 +132,7 @@ object LinkPreviewFetcher {
                 val description = extractDescription(html)
                 deliver(LinkPreview(title, description, host), null)
             } catch (t: Throwable) {
-                deliver(null, "پیش‌نمایش صفحه دریافت نشد.")
+                deliver(null, tr("پیش‌نمایش صفحه دریافت نشد.", "Could not load the page preview."))
             } finally {
                 runCatching { connection?.disconnect() }
             }
@@ -236,7 +237,7 @@ fun LinkMenuSheet(
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, value)
         }
-        runCatching { activity.startActivity(Intent.createChooser(send, "اشتراک‌گذاری پیوند")) }
+        runCatching { activity.startActivity(Intent.createChooser(send, tr("اشتراک‌گذاری پیوند", "Share link"))) }
     }
 
     fun openExternally() {
@@ -265,14 +266,14 @@ fun LinkMenuSheet(
             if (result != null) {
                 preview = result
             } else {
-                previewError = error ?: "پیش‌نمایش صفحه دریافت نشد."
+                previewError = error ?: tr("پیش‌نمایش صفحه دریافت نشد.", "Could not load the page preview.")
             }
         }
     }
 
     val actions = mutableListOf<LinkAction>()
 
-    actions += LinkAction(R.drawable.ic_kv_open_new, "باز کردن در زبانهٔ جدید") {
+    actions += LinkAction(R.drawable.ic_kv_open_new, tr("باز کردن در زبانهٔ جدید", "Open in new tab")) {
         onDismiss()
         tabs.dismissLinkMenu()
         tabs.newTab(url)
@@ -297,7 +298,7 @@ fun LinkMenuSheet(
         goBrowser()
     }
     if (store.linkMenuOpenInBackground) {
-        actions += LinkAction(R.drawable.ic_kv_window, "باز کردن در پس‌زمینه") {
+        actions += LinkAction(R.drawable.ic_kv_window, tr("باز کردن در پس‌زمینه", "Open in background")) {
             onDismiss()
             tabs.dismissLinkMenu()
             tabs.openLinkInBackground(url)
@@ -340,7 +341,7 @@ fun LinkMenuSheet(
     }
     actions += LinkAction(
         icon = R.drawable.ic_kv_bookmark,
-        label = if (bookmarked) "حذف از بوکمارک‌ها" else "افزودن به بوکمارک‌ها",
+        label = if (bookmarked) tr("حذف از بوکمارک‌ها", "Remove bookmark") else tr("افزودن به بوکمارک‌ها", "Add bookmark"),
     ) {
         onDismiss()
         tabs.dismissLinkMenu()
@@ -352,7 +353,7 @@ fun LinkMenuSheet(
             toast("به بوکمارک‌ها اضافه شد.")
         }
     }
-    actions += LinkAction(R.drawable.ic_kv_share, "اشتراک‌گذاری پیوند") {
+    actions += LinkAction(R.drawable.ic_kv_share, tr("اشتراک‌گذاری پیوند", "Share link")) {
         onDismiss()
         tabs.dismissLinkMenu()
         share(url)
@@ -500,7 +501,7 @@ fun LinkMenuSheet(
                             }
                             Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SmallActionButton(text = "باز کردن") {
+                                SmallActionButton(text = tr("باز کردن", "Open")) {
                                     onDismiss()
                                     tabs.dismissLinkMenu()
                                     tabs.newTab(url)

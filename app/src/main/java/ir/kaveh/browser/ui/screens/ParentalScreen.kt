@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.App
 import ir.kaveh.browser.billing.Feature
 import ir.kaveh.browser.ui.KavehScreen
@@ -67,8 +68,8 @@ fun ParentalScreen(nav: NavState) {
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
-                title = "کنترل والدین",
-                subtitle = if (parental.isActive) "فیلتر فعال است" else "فیلتر غیرفعال است",
+                title = tr("کنترل والدین", "Parental controls"),
+                subtitle = if (parental.isActive) tr("فیلتر فعال است", "Filter is active") else tr("فیلتر غیرفعال است", "Filter is off"),
                 onBack = { nav.back() },
             )
             Column(
@@ -95,7 +96,7 @@ fun ParentalScreen(nav: NavState) {
                                     color = p.text,
                                 )
                                 Text(
-                                    text = "پلن فعلی: ${App.entitlement.effectivePlan.title}",
+                                    text = tr("پلن فعلی: ${App.entitlement.effectivePlan.title}", "Current plan: ${App.entitlement.effectivePlan.title}"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = p.textMuted,
                                 )
@@ -110,7 +111,7 @@ fun ParentalScreen(nav: NavState) {
                         )
                         Spacer(Modifier.height(12.dp))
                         PillButton(
-                            text = "مشاهدهٔ پلن‌ها",
+                            text = tr("مشاهدهٔ پلن‌ها", "View plans"),
                             onClick = { nav.go(KavehScreen.SUBSCRIPTION) },
                         )
                     }
@@ -121,7 +122,7 @@ fun ParentalScreen(nav: NavState) {
                 if (!verified) {
                     GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
                         Text(
-                            text = "ورود با PIN",
+                            text = tr("ورود با PIN", "Enter PIN"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = p.text,
@@ -130,7 +131,7 @@ fun ParentalScreen(nav: NavState) {
                         KavehTextField(
                             value = pinInput,
                             onValueChange = { pinInput = it },
-                            placeholder = "PIN والدین",
+                            placeholder = tr("PIN والدین", "Parental PIN"),
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         )
@@ -144,7 +145,7 @@ fun ParentalScreen(nav: NavState) {
                             Spacer(Modifier.height(8.dp))
                         }
                         PillButton(
-                            text = "باز کردن",
+                            text = tr("باز کردن", "Open"),
                             icon = Icons.Outlined.Shield,
                             onClick = {
                                 if (parental.verifyPin(pinInput)) {
@@ -152,7 +153,7 @@ fun ParentalScreen(nav: NavState) {
                                     error = null
                                     pinInput = ""
                                 } else {
-                                    error = "PIN درست نیست."
+                                    error = tr("PIN درست نیست.", "Wrong PIN.")
                                 }
                             },
                         )
@@ -186,7 +187,7 @@ fun ParentalScreen(nav: NavState) {
                     )
                     Spacer(Modifier.height(8.dp))
                     PillButton(
-                        text = "افزودن",
+                        text = tr("افزودن", "Add"),
                         icon = Icons.Outlined.Add,
                         onClick = {
                             if (ruleInput.isNotBlank()) {
@@ -227,7 +228,7 @@ fun ParentalScreen(nav: NavState) {
                     }
                 }
 
-                SectionTitle(text = "PIN والدین")
+                SectionTitle(text = tr("PIN والدین", "Parental PIN"))
                 GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
                     Text(
                         text = if (parental.pinHash.isBlank()) "PIN تنظیم نشده است."

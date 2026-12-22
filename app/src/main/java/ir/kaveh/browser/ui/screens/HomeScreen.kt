@@ -57,6 +57,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.App
 import ir.kaveh.browser.R
 import ir.kaveh.browser.browser.TabManager
@@ -78,14 +79,13 @@ import ir.kaveh.browser.util.Support
 fun HomeScreen(nav: NavState, tabs: TabManager) {
     val context = LocalContext.current
     val tor = App.tor
-    val dateText = remember { JalaliDate.formatNow() }
     var showMenu by remember { mutableStateOf(false) }
 
     fun openSupport() {
         if (!Support.openEmail(context)) {
             Toast.makeText(
                 context,
-                "برنامهٔ ایمیل پیدا نشد؛ نشانی پشتیبانی کپی شد: ${Support.EMAIL}",
+                tr("برنامهٔ ایمیل پیدا نشد؛ نشانی پشتیبانی کپی شد: ${Support.EMAIL}", "No email app found; support address copied: ${Support.EMAIL}"),
                 Toast.LENGTH_LONG,
             ).show()
         }
@@ -97,7 +97,7 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
         nav.go(KavehScreen.BROWSER)
     }
 
-    CompositionLocalProvider(LocalKavehPalette provides ChromeLightPalette) {
+    run {
         val p = LocalKavehPalette.current
         BackHandler(enabled = showMenu) { showMenu = false }
 
@@ -125,22 +125,11 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (tor.unlocked) {
-                                HeaderIcon(Icons.Outlined.Shield, "فضای تور") {
+                                HeaderIcon(Icons.Outlined.Shield, tr("فضای تور", "Tor space")) {
                                     nav.go(KavehScreen.TOR_SPACE)
                                 }
-                                Spacer(Modifier.width(2.dp))
-                            }
-                            HeaderIcon(Icons.Outlined.SupportAgent, "پشتیبانی") { openSupport() }
-                            HeaderIcon(Icons.Outlined.Settings, "تنظیمات") {
-                                nav.go(KavehScreen.SETTINGS)
                             }
                             Spacer(Modifier.weight(1f))
-                            Text(
-                                text = dateText,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = p.textMuted,
-                            )
-                            Spacer(Modifier.width(8.dp))
                             // Kaveh profile badge.
                             Box(
                                 modifier = Modifier
@@ -205,27 +194,27 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                                 .heightIn(max = 520.dp)
                                 .verticalScroll(rememberScrollState()),
                         ) {
-                            HomeMenuItem(Icons.Outlined.Add, "تب جدید") {
+                            HomeMenuItem(Icons.Outlined.Add, tr("تب جدید", "New tab")) {
                                 showMenu = false
                                 openNewTab(isPrivate = false)
                             }
-                            HomeMenuItem(Icons.Outlined.Lock, "تب ناشناس") {
+                            HomeMenuItem(Icons.Outlined.Lock, tr("تب ناشناس", "Private tab")) {
                                 showMenu = false
                                 openNewTab(isPrivate = true)
                             }
-                            HomeMenuItem(Icons.Outlined.Star, "بوکمارک‌ها") {
+                            HomeMenuItem(Icons.Outlined.Star, tr("بوکمارک‌ها", "Bookmarks")) {
                                 showMenu = false
                                 nav.go(KavehScreen.BOOKMARKS)
                             }
-                            HomeMenuItem(Icons.Outlined.History, "تاریخچه") {
+                            HomeMenuItem(Icons.Outlined.History, tr("تاریخچه", "History")) {
                                 showMenu = false
                                 nav.go(KavehScreen.HISTORY)
                             }
-                            HomeMenuItem(Icons.Outlined.Download, "دانلودها") {
+                            HomeMenuItem(Icons.Outlined.Download, tr("دانلودها", "Downloads")) {
                                 showMenu = false
                                 nav.go(KavehScreen.DOWNLOADS)
                             }
-                            HomeMenuItem(Icons.Outlined.MenuBook, "فهرست خواندن") {
+                            HomeMenuItem(Icons.Outlined.MenuBook, tr("فهرست خواندن", "Reading list")) {
                                 showMenu = false
                                 nav.go(KavehScreen.READING_LIST)
                             }
@@ -233,22 +222,22 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                                 showMenu = false
                                 nav.go(KavehScreen.APPEARANCE)
                             }
-                            HomeMenuItem(Icons.Outlined.Settings, "تنظیمات") {
+                            HomeMenuItem(Icons.Outlined.Settings, tr("تنظیمات", "Settings")) {
                                 showMenu = false
                                 nav.go(KavehScreen.SETTINGS)
                             }
-                            HomeMenuItem(Icons.Outlined.SupportAgent, "پشتیبانی") {
+                            HomeMenuItem(Icons.Outlined.SupportAgent, tr("پشتیبانی", "Support")) {
                                 showMenu = false
                                 openSupport()
                             }
                             if (tor.unlocked) {
-                                HomeMenuItem(Icons.Outlined.Shield, "فضای تور") {
+                                HomeMenuItem(Icons.Outlined.Shield, tr("فضای تور", "Tor space")) {
                                     showMenu = false
                                     nav.go(KavehScreen.TOR_SPACE)
                                 }
                             }
                             if (tabs.tabs.isNotEmpty()) {
-                                HomeMenuItem(Icons.Outlined.Delete, "بستن همهٔ تب‌ها", tint = p.danger) {
+                                HomeMenuItem(Icons.Outlined.Delete, tr("بستن همهٔ تب‌ها", "Close all tabs"), tint = p.danger) {
                                     showMenu = false
                                     tabs.closeAll()
                                 }
@@ -299,10 +288,10 @@ private fun HomeBottomBar(
     ) {
         // RTL order mirrors Chrome's physical bar: home (right), +, tab pill, menu (left).
         BottomSlot(onClick = onHome) {
-            BarIcon(painterResource(R.drawable.ic_kv_home), "خانه", ink)
+            BarIcon(painterResource(R.drawable.ic_kv_home), tr("خانه", "Home"), ink)
         }
         BottomSlot(onClick = onNewTab) {
-            BarIcon(painterResource(R.drawable.ic_kv_plus), "تب جدید", ink)
+            BarIcon(painterResource(R.drawable.ic_kv_plus), tr("تب جدید", "New tab"), ink)
         }
         BottomSlot(onClick = onTabs) {
             Box(
@@ -321,7 +310,7 @@ private fun HomeBottomBar(
             }
         }
         BottomSlot(onClick = onMenu) {
-            BarIcon(painterResource(R.drawable.ic_kv_menu), "منو", ink)
+            BarIcon(painterResource(R.drawable.ic_kv_menu), tr("منو", "Menu"), ink)
         }
     }
 }

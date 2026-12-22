@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.browser.BrowserTab
 import ir.kaveh.browser.browser.TabGroup
 import ir.kaveh.browser.browser.TabManager
@@ -99,7 +100,7 @@ fun ChromeDialogCard(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "بستن",
+                        contentDescription = tr("بستن", "Close"),
                         tint = p.textMuted,
                         modifier = Modifier.size(17.dp),
                     )
@@ -143,7 +144,7 @@ private fun ColorPickerRow(
                 if (active) {
                     Icon(
                         imageVector = Icons.Outlined.Check,
-                        contentDescription = "انتخاب‌شده",
+                        contentDescription = tr("انتخاب‌شده", "Selected"),
                         tint = Color.White,
                         modifier = Modifier.size(16.dp),
                     )
@@ -224,7 +225,7 @@ fun GroupPickerDialog(
             Spacer(Modifier.height(10.dp))
         }
         Text(
-            text = "گروه جدید",
+            text = tr("گروه جدید", "New group"),
             style = MaterialTheme.typography.labelMedium,
             color = p.textMuted,
             modifier = Modifier.padding(bottom = 6.dp),
@@ -304,7 +305,7 @@ fun GroupOptionsDialog(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PillButton(
-                text = "ذخیره",
+                text = tr("ذخیره", "Save"),
                 modifier = Modifier.weight(1f),
                 enabled = name.isNotBlank(),
                 onClick = {
@@ -340,7 +341,7 @@ fun GroupOptionsDialog(
                 },
             )
             PillButton(
-                text = "بستن گروه",
+                text = tr("بستن گروه", "Close group"),
                 filled = false,
                 modifier = Modifier.weight(1f),
                 accentOverride = p.danger,
@@ -404,7 +405,7 @@ fun ParentPickerDialog(
             val blocked = descendantsOf(tab.id) + tab.id
             tabs.tabs.toList().filter { it.id !in blocked }.forEach { candidate ->
                 val subtitle = candidate.title.ifBlank {
-                    UrlUtils.hostOf(candidate.url) ?: "صفحهٔ جدید"
+                    UrlUtils.hostOf(candidate.url) ?: tr("صفحهٔ جدید", "New page")
                 }
                 PickerRow(
                     icon = when {
@@ -470,7 +471,7 @@ private fun PickerRow(
         if (selected) {
             Icon(
                 imageVector = Icons.Outlined.Check,
-                contentDescription = "انتخاب‌شده",
+                contentDescription = tr("انتخاب‌شده", "Selected"),
                 tint = p.accent,
                 modifier = Modifier.size(18.dp),
             )
