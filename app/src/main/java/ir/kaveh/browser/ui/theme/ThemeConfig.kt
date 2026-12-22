@@ -12,7 +12,7 @@ data class ThemeConfig(
     val accent2: Long = 0xFF3B82F6,
     val gradientEnabled: Boolean = true,
     /** 0 = follow system, 1 = light, 2 = dark */
-    val darkMode: Int = 0,
+    val darkMode: Int = 1,
     val glassAlpha: Float = 0.58f,
     val cornerRadius: Float = 28f,
     val backgroundDim: Float = 0.22f,
@@ -38,7 +38,7 @@ object ThemeCatalog {
                 accent = 0xFF19C7B4,
                 accent2 = 0xFF3B82F6,
                 gradientEnabled = true,
-                darkMode = 0,
+                darkMode = 1,
                 glassAlpha = 0.58f,
                 cornerRadius = 28f,
                 backgroundDim = 0.22f,
@@ -154,12 +154,16 @@ class ThemeRepository(context: Context) {
     }
 
     private fun save() {
-        prefs.edit().putString(KEY, serialize(config)).apply()
+        persist(config)
+    }
+
+    private fun persist(c: ThemeConfig) {
+        prefs.edit().putString(KEY, serialize(c)).apply()
     }
 
     private fun load(): ThemeConfig {
         val raw = prefs.getString(KEY, null) ?: return ThemeCatalog.defaultConfig()
-        return runCatching {
+        val parsed = runCatching {
             val o = JSONObject(raw)
             val base = ThemeCatalog.defaultConfig()
             ThemeConfig(
@@ -176,6 +180,16 @@ class ThemeRepository(context: Context) {
                 showBottomBar = o.optBoolean("showBottomBar", base.showBottomBar),
             )
         }.getOrElse { ThemeCatalog.defaultConfig() }
+        // v1 -> v2: the old default followed the system dark theme, which turned the browser and
+        // search pages dark on phones using night mode. Migrate "follow system" to light once;
+        // anyone who explicitly picks dark later keeps it.
+        if (prefs.getInt(KEY_THEME_VERSION, 1) < 2) {
+            val migrated = if (parsed.darkMode == 0) parsed.copy(darkMode = 1) else parsed
+            prefs.edit().putInt(KEY_THEME_VERSION, 2).apply()
+            if (migrated != parsed) persist(migrated)
+            return migrated
+        }
+        return parsed
     }
 
     private fun serialize(c: ThemeConfig): String = JSONObject()
@@ -194,5 +208,6 @@ class ThemeRepository(context: Context) {
 
     private companion object {
         const val KEY = "theme_json"
+        const val KEY_THEME_VERSION = "theme_version"
     }
 }

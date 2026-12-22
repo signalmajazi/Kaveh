@@ -1,4 +1,4 @@
 <resources>
-    <color name="kaveh_window_bg">#0B1220</color>
+    <color name="kaveh_window_bg">#FFFFFFFF</color>
     <color name="ic_launcher_bg">#0E1A2B</color>
 </resources>

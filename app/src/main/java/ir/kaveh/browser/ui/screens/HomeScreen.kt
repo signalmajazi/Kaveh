@@ -2,12 +2,12 @@ package ir.kaveh.browser.ui.screens
 
 import android.content.Intent
 import android.speech.RecognizerIntent
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,22 +32,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -74,34 +75,30 @@ import ir.kaveh.browser.browser.SuggestionKind
 import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.browser.UrlUtils
 import ir.kaveh.browser.data.QuickLink
-import ir.kaveh.browser.data.SEARCH_ENGINES
 import ir.kaveh.browser.tor.TorPower
 import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
-import ir.kaveh.browser.ui.components.ActionRow
 import ir.kaveh.browser.ui.components.AdSlot
 import ir.kaveh.browser.ui.components.GlassCard
 import ir.kaveh.browser.ui.components.IconCircleButton
 import ir.kaveh.browser.ui.components.KavehLogo
 import ir.kaveh.browser.ui.components.KavehTextField
-import ir.kaveh.browser.ui.components.OptionChip
 import ir.kaveh.browser.ui.components.PillButton
-import ir.kaveh.browser.ui.components.SectionTitle
+import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.ui.theme.ThemeCatalog
 import ir.kaveh.browser.ui.theme.kavehFontFamily
 import ir.kaveh.browser.util.JalaliDate
+import ir.kaveh.browser.util.Support
 
-private data class HomeTile(
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-    val screen: KavehScreen,
-)
-
+/**
+ * Clean, Chrome-like start page. Search engines are chosen in Settings (not listed here), the
+ * advertising slot stays hidden unless the user turns it on in Settings, and only the essentials
+ * (search, quick links, tools) are shown to keep the page calm and uncluttered.
+ */
 @Composable
 fun HomeScreen(nav: NavState, tabs: TabManager) {
-    val p = LocalKavehPalette.current
+    val p = ChromeLightPalette
     val store = App.store
     val tor = App.tor
     val context = LocalContext.current
@@ -166,101 +163,110 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
         }
     }
 
+    fun openSupport() {
+        if (!Support.openEmail(context)) {
+            Toast.makeText(
+                context,
+                "برنامهٔ ایمیل پیدا نشد؛ نشانی پشتیبانی کپی شد: ${Support.EMAIL}",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
     val historySnapshot = store.history.toList()
     val bookmarkSnapshot = store.bookmarks.toList()
     val quickSnapshot = store.quickLinks.toList()
-    val suggestions = remember(query, store.searchEngineId, historySnapshot, bookmarkSnapshot, quickSnapshot) {
+    val engine = store.searchEngine()
+    val suggestions = remember(query, engine, historySnapshot, bookmarkSnapshot, quickSnapshot) {
         SearchSuggestions.build(
             query = query,
-            engine = store.searchEngine(),
+            engine = engine,
             history = historySnapshot,
             bookmarks = bookmarkSnapshot,
             quickLinks = quickSnapshot,
         )
     }
+    val searching = query.isNotBlank()
 
-    val tiles = listOf(
-        HomeTile("هوش کاوه", "خلاصه و پرسش هوشمند", Icons.Outlined.AutoAwesome, KavehScreen.AI),
-        HomeTile("کنترل والدین", "فیلتر سایت و قفل", Icons.Outlined.Shield, KavehScreen.PARENTAL),
-        HomeTile("پشتیبان و همگام‌سازی", "پشتیبان رمزنگاری‌شده", Icons.Outlined.Sync, KavehScreen.SYNC),
-        HomeTile("پروفایل‌ها", "دادهٔ جدا برای هر کاربرد", Icons.Outlined.Person, KavehScreen.PROFILES),
-        HomeTile("اشتراک کاوه", "پلن: ${App.entitlement.effectivePlan.title}", Icons.Outlined.CreditCard, KavehScreen.SUBSCRIPTION),
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Column(
+    CompositionLocalProvider(LocalKavehPalette provides ChromeLightPalette) {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp),
+                .background(Brush.verticalGradient(listOf(p.bgTop, p.bgMid, p.bgBottom))),
         ) {
-            Spacer(Modifier.height(8.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 16.dp),
+            ) {
+                Spacer(Modifier.height(8.dp))
 
-            // ---------------------------------------------------------------- header
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                KavehLogo(42.dp)
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "کاوه",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = p.text,
-                    )
-                    Text(
-                        text = dateText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = p.textMuted,
-                    )
-                }
-                if (tor.unlocked) {
+                // ------------------------------------------------------------ header
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    KavehLogo(38.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "کاوه",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = p.text,
+                        )
+                        Text(
+                            text = dateText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.textMuted,
+                        )
+                    }
+                    if (tor.unlocked) {
+                        IconCircleButton(
+                            icon = Icons.Outlined.Shield,
+                            contentDescription = "فضای تور",
+                            size = 40.dp,
+                            tint = p.text,
+                            onClick = { nav.go(KavehScreen.TOR_SPACE) },
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
                     IconCircleButton(
-                        icon = Icons.Outlined.Shield,
-                        contentDescription = "فضای تور",
+                        icon = Icons.Outlined.SupportAgent,
+                        contentDescription = "پشتیبانی",
                         size = 40.dp,
-                        onClick = { nav.go(KavehScreen.TOR_SPACE) },
+                        tint = p.text,
+                        onClick = { openSupport() },
                     )
                     Spacer(Modifier.width(8.dp))
+                    IconCircleButton(
+                        icon = Icons.Outlined.Settings,
+                        contentDescription = "تنظیمات",
+                        size = 40.dp,
+                        tint = p.text,
+                        onClick = { nav.go(KavehScreen.SETTINGS) },
+                    )
                 }
-                IconCircleButton(
-                    icon = Icons.Outlined.Settings,
-                    contentDescription = "تنظیمات",
-                    size = 40.dp,
-                    onClick = { nav.go(KavehScreen.SETTINGS) },
-                )
-            }
 
-            Spacer(Modifier.height(18.dp))
-            Text(
-                text = "امروز کجا برویم؟",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = p.text,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "جست‌وجو کن، نشانی وارد کن یا از میان‌برها برو.",
-                style = MaterialTheme.typography.bodySmall,
-                color = p.textMuted,
-            )
-            Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(22.dp))
 
-            // ---------------------------------------------------------------- search bar
-            GlassCard(
-                radius = 30.dp,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 5.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // ------------------------------------------------------------ search bar
+                val barShape = RoundedCornerShape(28.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(3.dp, barShape, clip = false)
+                        .clip(barShape)
+                        .background(Color.White)
+                        .border(1.dp, p.border, barShape)
+                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Spacer(Modifier.width(8.dp))
                     Icon(
                         imageVector = Icons.Outlined.Search,
                         contentDescription = null,
-                        tint = p.accent,
+                        tint = p.textMuted,
                         modifier = Modifier.size(22.dp),
                     )
                     BasicTextField(
@@ -285,9 +291,11 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (query.isEmpty()) {
                                     Text(
-                                        text = "جست‌وجو یا نشانی وب",
+                                        text = "جست‌وجو در وب یا وارد کردن نشانی",
                                         color = p.textMuted,
                                         fontSize = 15.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 inner()
@@ -298,16 +306,17 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                         IconCircleButton(
                             icon = Icons.Outlined.Close,
                             contentDescription = "پاک‌کردن",
-                            size = 36.dp,
+                            size = 34.dp,
                             tint = p.textMuted,
                             onClick = { query = "" },
                         )
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(2.dp))
                     }
                     IconCircleButton(
                         icon = Icons.Outlined.Mic,
                         contentDescription = "جست‌وجوی صوتی",
                         size = 38.dp,
+                        tint = p.text,
                         onClick = { startVoiceSearch() },
                     )
                     Spacer(Modifier.width(4.dp))
@@ -320,318 +329,288 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                     )
                     Spacer(Modifier.width(2.dp))
                 }
-            }
 
-            val note = message
-            if (note != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = note,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.warning,
-                )
-            }
+                val note = message
+                if (note != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.warning,
+                    )
+                }
 
-            // Reserved advertising space, placed above the first search row.
-            Spacer(Modifier.height(10.dp))
-            AdSlot(
-                modifier = Modifier.fillMaxWidth(),
-                compact = true,
-            )
-
-            if (suggestions.isNotEmpty()) {
-                // ------------------------------------------------------------ suggestions
-                Spacer(Modifier.height(8.dp))
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    radius = 22.dp,
-                    strong = true,
-                    contentPadding = PaddingValues(6.dp),
-                ) {
-                    suggestions.forEach { item ->
-                        val icon = when (item.kind) {
-                            SuggestionKind.SEARCH -> Icons.Outlined.Search
-                            SuggestionKind.HISTORY -> Icons.Outlined.History
-                            SuggestionKind.BOOKMARK -> Icons.Outlined.Star
-                            SuggestionKind.QUICK_LINK -> Icons.Outlined.Public
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    openUrl(item.url)
-                                    query = ""
-                                }
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = if (item.kind == SuggestionKind.SEARCH) p.accent else p.textMuted,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.text,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = p.text,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = item.subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = p.textMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                if (searching) {
+                    // -------------------------------------------------------- suggestions
+                    if (store.adsEnabled) {
+                        // Reserved advertising slot inside search results/suggestions.
+                        Spacer(Modifier.height(12.dp))
+                        AdSlot(modifier = Modifier.fillMaxWidth(), compact = true)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        radius = 22.dp,
+                        strong = true,
+                        contentPadding = PaddingValues(6.dp),
+                    ) {
+                        suggestions.forEach { item ->
+                            val icon = when (item.kind) {
+                                SuggestionKind.SEARCH -> Icons.Outlined.Search
+                                SuggestionKind.HISTORY -> Icons.Outlined.History
+                                SuggestionKind.BOOKMARK -> Icons.Outlined.Star
+                                SuggestionKind.QUICK_LINK -> Icons.Outlined.Public
                             }
-                            if (item.kind != SuggestionKind.SEARCH) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        openUrl(item.url)
+                                        query = ""
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (item.kind == SuggestionKind.SEARCH) p.accent else p.textMuted,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.text,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = p.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = item.subtitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = p.textMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (item.kind != SuggestionKind.SEARCH) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ChevronLeft,
+                                        contentDescription = null,
+                                        tint = p.textMuted,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                        if (App.entitlement.has(Feature.AI_SEARCH) && query.isNotBlank()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        nav.aiQuery = query.trim()
+                                        query = ""
+                                        focus.clearFocus()
+                                        nav.go(KavehScreen.AI)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = p.accent,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "پرسش هوشمند از کاوه",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = p.text,
+                                    )
+                                    Text(
+                                        text = "پاسخ با هوش مصنوعی کاوه",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = p.textMuted,
+                                    )
+                                }
                                 Icon(
                                     imageVector = Icons.Outlined.ChevronLeft,
                                     contentDescription = null,
-                                    tint = p.textMuted,
+                                    tint = p.accent,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
                     }
-                    if (App.entitlement.has(Feature.AI_SEARCH) && query.isNotBlank()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    nav.aiQuery = query.trim()
-                                    query = ""
-                                    focus.clearFocus()
-                                    nav.go(KavehScreen.AI)
-                                }
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.AutoAwesome,
-                                contentDescription = null,
-                                tint = p.accent,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "پرسش هوشمند از کاوه",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = p.text,
-                                )
-                                Text(
-                                    text = "پاسخ با هوش مصنوعی کاوه",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = p.textMuted,
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Outlined.ChevronLeft,
-                                contentDescription = null,
-                                tint = p.accent,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                } else {
+                    // The advertising slot is only shown here when the user enabled ads in Settings.
+                    if (store.adsEnabled) {
+                        Spacer(Modifier.height(12.dp))
+                        AdSlot(modifier = Modifier.fillMaxWidth(), compact = true)
                     }
-                }
-                Spacer(Modifier.height(20.dp))
-            } else {
-                // ------------------------------------------------------------ search engines
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SEARCH_ENGINES.forEach { engine ->
-                        OptionChip(
-                            text = engine.name,
-                            selected = store.searchEngineId == engine.id,
-                            onClick = { store.setSearchEngine(engine.id) },
-                        )
-                    }
-                }
 
-                // ------------------------------------------------------------ quick links
-                SectionTitle(
-                    text = "دسترسی سریع",
-                    trailing = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OptionChip(
-                                text = "افزودن",
-                                selected = addingQuick,
-                                onClick = {
+                    // -------------------------------------------------------- quick links
+                    Spacer(Modifier.height(20.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "دسترسی سریع",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = p.text,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "افزودن",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = p.accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
                                     addingQuick = !addingQuick
                                     quickEdit = false
-                                },
-                            )
-                            OptionChip(
-                                text = if (quickEdit) "تمام" else "ویرایش",
-                                selected = quickEdit,
-                                onClick = {
+                                }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = if (quickEdit) "تمام" else "ویرایش",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = p.accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
                                     quickEdit = !quickEdit
                                     addingQuick = false
+                                }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+
+                    if (addingQuick) {
+                        GlassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            radius = 22.dp,
+                            strong = true,
+                            contentPadding = PaddingValues(14.dp),
+                        ) {
+                            KavehTextField(
+                                value = newTitle,
+                                onValueChange = { newTitle = it },
+                                placeholder = "عنوان (مثلاً دیجی‌کالا)",
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            KavehTextField(
+                                value = newUrl,
+                                onValueChange = { newUrl = it },
+                                placeholder = "نشانی وب",
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            PillButton(
+                                text = "ذخیرهٔ میان‌بر",
+                                onClick = {
+                                    if (newUrl.isNotBlank()) {
+                                        store.addQuickLink(newTitle, newUrl)
+                                        newTitle = ""
+                                        newUrl = ""
+                                        addingQuick = false
+                                    }
                                 },
                             )
                         }
-                    },
-                )
+                        Spacer(Modifier.height(12.dp))
+                    }
 
-                if (addingQuick) {
-                    GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
-                        KavehTextField(
-                            value = newTitle,
-                            onValueChange = { newTitle = it },
-                            placeholder = "عنوان (مثلاً دیجی‌کالا)",
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        KavehTextField(
-                            value = newUrl,
-                            onValueChange = { newUrl = it },
-                            placeholder = "نشانی وب",
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        PillButton(
-                            text = "ذخیرهٔ میان‌بر",
-                            onClick = {
-                                if (newUrl.isNotBlank()) {
-                                    store.addQuickLink(newTitle, newUrl)
-                                    newTitle = ""
-                                    newUrl = ""
-                                    addingQuick = false
-                                }
-                            },
+                    if (quickEdit) {
+                        Text(
+                            text = "برای حذف، روی میان‌بر بزنید.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted,
+                            modifier = Modifier.padding(bottom = 8.dp, start = 4.dp),
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
-                }
 
-                if (quickEdit) {
-                    Text(
-                        text = "برای حذف، روی میان‌بر بزنید.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = p.textMuted,
-                        modifier = Modifier.padding(bottom = 6.dp, start = 4.dp),
-                    )
-                }
-
-                store.quickLinks.chunked(4).forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        row.forEach { link ->
-                            QuickTile(
-                                link = link,
-                                modifier = Modifier.weight(1f),
-                                editable = quickEdit,
-                                onOpen = { openUrl(link.url) },
-                                onDelete = { store.removeQuickLink(link.id) },
+                    if (store.quickLinks.isEmpty()) {
+                        GlassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            radius = 22.dp,
+                            strong = true,
+                            onClick = { addingQuick = true },
+                            contentPadding = PaddingValues(18.dp),
+                        ) {
+                            Text(
+                                text = "هنوز میان‌بری ندارید",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = p.text,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "سایت‌های پرکاربردتان را اضافه کنید تا با یک ضربه باز شوند.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.textMuted,
                             )
                         }
-                        repeat(4 - row.size) {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-
-                // ------------------------------------------------------------ tools
-                SectionTitle(text = "ابزارها")
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    HomeShortcut("بوکمارک‌ها", Icons.Outlined.Star, Modifier.weight(1f)) {
-                        nav.go(KavehScreen.BOOKMARKS)
-                    }
-                    HomeShortcut("تاریخچه", Icons.Outlined.History, Modifier.weight(1f)) {
-                        nav.go(KavehScreen.HISTORY)
-                    }
-                    HomeShortcut("دانلودها", Icons.Outlined.Download, Modifier.weight(1f)) {
-                        nav.go(KavehScreen.DOWNLOADS)
-                    }
-                    HomeShortcut("تم و ظاهر", Icons.Outlined.Palette, Modifier.weight(1f)) {
-                        nav.go(KavehScreen.APPEARANCE)
-                    }
-                }
-
-                // ------------------------------------------------------------ feature tiles
-                SectionTitle(text = "کاوه")
-                tiles.chunked(2).forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        row.forEach { tile ->
-                            GlassCard(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(bottom = 10.dp),
-                                radius = 22.dp,
-                                contentPadding = PaddingValues(14.dp),
-                                onClick = { nav.go(tile.screen) },
+                    } else {
+                        store.quickLinks.chunked(4).forEachIndexed { index, row ->
+                            if (index > 0) Spacer(Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(p.accent.copy(alpha = 0.16f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = tile.icon,
-                                        contentDescription = null,
-                                        tint = p.accent,
-                                        modifier = Modifier.size(20.dp),
+                                row.forEach { link ->
+                                    QuickTile(
+                                        link = link,
+                                        modifier = Modifier.weight(1f),
+                                        editable = quickEdit,
+                                        onOpen = { openUrl(link.url) },
+                                        onDelete = { store.removeQuickLink(link.id) },
                                     )
                                 }
-                                Spacer(Modifier.height(10.dp))
-                                Text(
-                                    text = tile.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = p.text,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = tile.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = p.textMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                repeat(4 - row.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+
+                    // -------------------------------------------------------- tools
+                    Spacer(Modifier.height(22.dp))
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        radius = 22.dp,
+                        strong = true,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 12.dp),
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            HomeShortcut("بوکمارک‌ها", Icons.Outlined.Star, Modifier.weight(1f)) {
+                                nav.go(KavehScreen.BOOKMARKS)
+                            }
+                            HomeShortcut("تاریخچه", Icons.Outlined.History, Modifier.weight(1f)) {
+                                nav.go(KavehScreen.HISTORY)
+                            }
+                            HomeShortcut("دانلودها", Icons.Outlined.Download, Modifier.weight(1f)) {
+                                nav.go(KavehScreen.DOWNLOADS)
+                            }
+                            HomeShortcut("تم و ظاهر", Icons.Outlined.Palette, Modifier.weight(1f)) {
+                                nav.go(KavehScreen.APPEARANCE)
                             }
                         }
                     }
                 }
 
-                // ------------------------------------------------------------ recent history
-                if (store.history.isNotEmpty()) {
-                    SectionTitle(text = "اخیراً")
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(6.dp),
-                    ) {
-                        store.history.take(4).forEach { entry ->
-                            ActionRow(
-                                icon = Icons.Outlined.History,
-                                title = entry.title.ifBlank { entry.url },
-                                subtitle = UrlUtils.hostOf(entry.url) ?: entry.url,
-                                onClick = { openUrl(entry.url) },
-                            )
-                        }
-                    }
-                }
+                Spacer(Modifier.height(28.dp))
             }
-
-            Spacer(Modifier.height(28.dp))
         }
     }
 }
@@ -644,20 +623,19 @@ private fun HomeShortcut(
     onClick: () -> Unit,
 ) {
     val p = LocalKavehPalette.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(16.dp))
             .clickable { onClick() }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(44.dp)
                 .clip(shape)
-                .background(p.glass)
-                .border(1.dp, p.border, shape),
+                .background(p.glass),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -689,20 +667,20 @@ private fun QuickTile(
     val p = LocalKavehPalette.current
     val colors = ThemeCatalog.quickLinkColors
     val color = Color(colors[link.colorIndex.mod(colors.size)])
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(18.dp)
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .clickable { if (editable) onDelete() else onOpen() }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(52.dp)
+                .size(56.dp)
                 .clip(shape)
-                .background(color.copy(alpha = 0.20f))
-                .border(1.dp, color.copy(alpha = 0.50f), shape),
+                .background(color.copy(alpha = 0.14f))
+                .border(1.dp, color.copy(alpha = 0.24f), shape),
             contentAlignment = Alignment.Center,
         ) {
             if (editable) {

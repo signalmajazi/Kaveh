@@ -5,11 +5,14 @@ import android.app.Activity
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Environment
+import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
@@ -27,6 +30,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import ir.kaveh.browser.App
 import ir.kaveh.browser.data.AdBlocker
 import ir.kaveh.browser.data.DownloadItem
@@ -77,7 +82,19 @@ class TabManager(private val activity: Activity) {
     @SuppressLint("SetJavaScriptEnabled")
     fun newTab(url: String? = null, isPrivate: Boolean = false, select: Boolean = true): BrowserTab {
         val id = "tab-${++counter}"
-        val webView = WebView(activity)
+        // Always give WebView a light-mode context so pages (Google/Bing/etc.) request their light
+        // theme via prefers-color-scheme instead of turning black on phones using night mode.
+        val lightContext = runCatching {
+            val config = Configuration(activity.resources.configuration).apply {
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_NO
+            }
+            ContextThemeWrapper(
+                activity.createConfigurationContext(config),
+                android.R.style.Theme_DeviceDefault_Light_NoActionBar,
+            )
+        }.getOrElse { activity }
+        val webView = WebView(lightContext)
+        webView.setBackgroundColor(Color.WHITE)
         val tab = BrowserTab(id, isPrivate, webView)
         tab.isTorSpace = App.tor.isArmed
         configure(webView, tab)
@@ -345,6 +362,18 @@ class TabManager(private val activity: Activity) {
             setSupportMultipleWindows(false)
             cacheMode = WebSettings.LOAD_DEFAULT
             userAgentString = defaultUserAgent
+        }
+
+        // Keep pages light and Chrome-like: disable algorithmic darkening / force dark.
+        runCatching {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, false)
+            }
+        }
+        runCatching {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+                WebSettingsCompat.setForceDark(webView.settings, WebSettingsCompat.FORCE_DARK_OFF)
+            }
         }
 
         webView.webViewClient = object : WebViewClient() {

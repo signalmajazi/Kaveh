@@ -5,12 +5,15 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import ir.kaveh.browser.App
 import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.ui.screens.AiScreen
@@ -30,6 +33,7 @@ import ir.kaveh.browser.ui.screens.TorGateScreen
 import ir.kaveh.browser.ui.screens.TorSpaceScreen
 import ir.kaveh.browser.ui.theme.KavehBackground
 import ir.kaveh.browser.ui.theme.KavehTheme
+import ir.kaveh.browser.ui.theme.LocalKavehPalette
 
 enum class KavehScreen {
     HOME,
@@ -85,6 +89,18 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
     val config = App.theme.config
     KavehTheme(config) {
         val nav = remember { NavState() }
+        val palette = LocalKavehPalette.current
+        val view = LocalView.current
+        val lightBars = when (nav.current) {
+            // Home and the browser/search pages always use the light Chrome-like palette.
+            KavehScreen.HOME, KavehScreen.BROWSER -> true
+            else -> !palette.dark
+        }
+        SideEffect {
+            val controller = WindowCompat.getInsetsController(activity.window, view)
+            controller.isAppearanceLightStatusBars = lightBars
+            controller.isAppearanceLightNavigationBars = lightBars
+        }
 
         BackHandler(enabled = nav.stack.isNotEmpty()) {
             nav.back()

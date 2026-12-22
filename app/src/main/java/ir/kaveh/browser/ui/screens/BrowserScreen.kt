@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -45,7 +46,7 @@ import androidx.compose.material.icons.outlined.FindInPage
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Remove
@@ -54,13 +55,16 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Tab
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -91,15 +95,24 @@ import ir.kaveh.browser.browser.UrlUtils
 import ir.kaveh.browser.tor.TorPower
 import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
+import ir.kaveh.browser.ui.components.AdSlot
 import ir.kaveh.browser.ui.components.GlassCard
-import ir.kaveh.browser.ui.components.IconCircleButton
 import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.components.SwitchRow
+import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import ir.kaveh.browser.util.Support
 
 @Composable
 fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
+    CompositionLocalProvider(LocalKavehPalette provides ChromeLightPalette) {
+        BrowserScreenContent(activity = activity, nav = nav, tabs = tabs)
+    }
+}
+
+@Composable
+private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabManager) {
     val p = LocalKavehPalette.current
     val store = App.store
     val tor = App.tor
@@ -119,6 +132,7 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
     var readerFont by remember { mutableStateOf(17f) }
 
     val tab = tabs.activeTab
+    val showBottomBar = App.theme.config.showBottomBar
 
     // If the browser opens with no live tab (first launch, after closing the last tab, or after
     // the Tor space was toggled) create one lazily.
@@ -126,11 +140,6 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
         if (tabs.activeTab == null) {
             tabs.newTab()
         }
-    }
-
-    BackHandler(enabled = editing) {
-        editing = false
-        focus.clearFocus()
     }
 
     BackHandler(enabled = tabs.canGoBack()) {
@@ -143,11 +152,22 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
         readerText = ""
     }
 
+    // Highest priority: leaving the address bar closes editing before navigating back.
+    BackHandler(enabled = editing) {
+        editing = false
+        focus.clearFocus()
+    }
+
     fun submitAddress() {
         val text = address.trim()
         editing = false
         focus.clearFocus()
         if (text.isNotEmpty()) tabs.navigate(text)
+    }
+
+    fun startEditing() {
+        address = tabs.activeTab?.url ?: ""
+        editing = true
     }
 
     fun toast(message: String) {
@@ -181,6 +201,12 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
         toast(if (copied) "متن کپی شد." else "کپی متن ممکن نشد.")
     }
 
+    fun openSupport() {
+        if (!Support.openEmail(context)) {
+            toast("برنامهٔ ایمیل پیدا نشد؛ نشانی پشتیبانی کپی شد: ${Support.EMAIL}")
+        }
+    }
+
     fun openReader() {
         readerLoading = true
         readerTitle = ""
@@ -201,433 +227,487 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
     }
 
     Box(modifier = Modifier.fillMaxSize().background(p.bgBase)) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding(),
-    ) {
-        // ---------------------------------------------------------------- top bar
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding(),
         ) {
-            IconCircleButton(
-                icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "بازگشت",
-                onClick = {
-                    if (tabs.canGoBack()) tabs.goBack() else nav.back()
-                },
-            )
-            Spacer(Modifier.width(6.dp))
-
-            val pillShape = RoundedCornerShape(50)
+            // ------------------------------------------------------------ Chrome-like top bar
             Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .clip(pillShape)
-                    .background(p.glass)
-                    .border(1.dp, if (editing) p.accent else p.border, pillShape)
-                    .let { m ->
-                        if (editing) m else m.clickable {
-                            address = tabs.activeTab?.url ?: ""
-                            editing = true
-                        }
-                    }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .fillMaxWidth()
+                    .background(Color.White)
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val secure = tabs.activeTab?.url?.startsWith("https://", ignoreCase = true) == true
-                Icon(
-                    imageVector = if (secure) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                    contentDescription = null,
-                    tint = if (secure) p.success else p.textMuted,
-                    modifier = Modifier.size(16.dp),
+                ChromeIconButton(
+                    icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = "بازگشت",
+                    onClick = {
+                        if (tabs.canGoBack()) tabs.goBack() else nav.back()
+                    },
                 )
-                Spacer(Modifier.width(8.dp))
-                if (editing) {
-                    BasicTextField(
-                        value = address,
-                        onValueChange = { address = it },
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(focusRequester),
-                        textStyle = TextStyle(color = p.text, fontSize = 14.sp),
-                        cursorBrush = SolidColor(p.accent),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                        keyboardActions = KeyboardActions(onGo = { submitAddress() }),
-                        decorationBox = { inner ->
-                            Box(contentAlignment = Alignment.CenterStart) {
-                                if (address.isEmpty()) {
-                                    Text(
-                                        text = "نشانی یا عبارت جست‌وجو",
-                                        color = p.textMuted,
-                                        fontSize = 13.sp,
-                                    )
+                Spacer(Modifier.width(2.dp))
+
+                val pillShape = RoundedCornerShape(50)
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(pillShape)
+                        .background(if (editing) Color.White else p.glass)
+                        .border(1.dp, if (editing) p.accent else p.glass, pillShape)
+                        .let { m ->
+                            if (editing) m else m.clickable { startEditing() }
+                        }
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val secure = tabs.activeTab?.url?.startsWith("https://", ignoreCase = true) == true
+                    Icon(
+                        imageVector = if (secure) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                        contentDescription = null,
+                        tint = if (secure) p.success else p.textMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    if (editing) {
+                        BasicTextField(
+                            value = address,
+                            onValueChange = { address = it },
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusRequester(focusRequester),
+                            textStyle = TextStyle(color = p.text, fontSize = 15.sp),
+                            cursorBrush = SolidColor(p.accent),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                            keyboardActions = KeyboardActions(onGo = { submitAddress() }),
+                            decorationBox = { inner ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (address.isEmpty()) {
+                                        Text(
+                                            text = "نشانی یا عبارت جست‌وجو",
+                                            color = p.textMuted,
+                                            fontSize = 14.sp,
+                                        )
+                                    }
+                                    inner()
                                 }
-                                inner()
+                            },
+                        )
+                        if (address.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { address = "" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "پاک‌کردن",
+                                    tint = p.textMuted,
+                                    modifier = Modifier.size(16.dp),
+                                )
                             }
+                        }
+                    } else {
+                        Text(
+                            text = tab?.url?.takeIf { it.isNotBlank() } ?: "صفحهٔ جدید",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.width(2.dp))
+                ChromeIconButton(
+                    icon = if (tabs.progress in 1..98) Icons.Outlined.Close else Icons.Outlined.Refresh,
+                    contentDescription = "بارگذاری مجدد",
+                    onClick = { if (tabs.progress in 1..98) tabs.stopLoading() else tabs.reload() },
+                )
+                if (!showBottomBar) {
+                    ChromeIconButton(
+                        icon = Icons.Outlined.Tab,
+                        contentDescription = "تب‌ها",
+                        onClick = { nav.go(KavehScreen.TABS) },
+                    )
+                    ChromeIconButton(
+                        icon = Icons.Outlined.MoreVert,
+                        contentDescription = "منو",
+                        onClick = { showMenu = true },
+                    )
+                }
+            }
+            HorizontalDivider(color = Color(0xFFE8EAED), thickness = 1.dp)
+
+            if (editing) {
+                LaunchedEffect(Unit) {
+                    runCatching { focusRequester.requestFocus() }
+                }
+            }
+
+            if (tabs.progress in 1..98) {
+                LinearProgressIndicator(
+                    progress = { tabs.progress / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp),
+                    color = p.accent,
+                    trackColor = Color.Transparent,
+                )
+            }
+
+            // Reserved ad slot inside browser search (visible only when the user enabled ads).
+            if (editing && store.adsEnabled) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.White)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    AdSlot(modifier = Modifier.fillMaxWidth(), compact = true)
+                }
+            }
+
+            if (tor.isArmed) {
+                val label = when (tor.power) {
+                    TorPower.OFF -> "خاموش"
+                    TorPower.CONNECTING -> "در حال اتصال…"
+                    TorPower.CONNECTED -> "متصل"
+                    TorPower.ERROR -> "خطا — بارگذاری مسدود است"
+                }
+                val tint = when (tor.power) {
+                    TorPower.CONNECTED -> p.success
+                    TorPower.ERROR -> p.danger
+                    else -> p.warning
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.White)
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(tint.copy(alpha = 0.10f))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Shield,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "فضای تور • $label",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tint,
+                    )
+                }
+            }
+
+            if (showFind) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.White)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    KavehTextField(
+                        value = findText,
+                        onValueChange = {
+                            findText = it
+                            tabs.findInPage(it)
+                        },
+                        placeholder = "جست‌وجو در صفحه",
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { tabs.findInPage(findText) }),
+                        leadingIcon = Icons.Outlined.FindInPage,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    ChromeIconButton(
+                        icon = Icons.Outlined.ExpandLess,
+                        contentDescription = "قبلی",
+                        onClick = { tabs.findNext(false) },
+                    )
+                    ChromeIconButton(
+                        icon = Icons.Outlined.ExpandMore,
+                        contentDescription = "بعدی",
+                        onClick = { tabs.findNext(true) },
+                    )
+                    ChromeIconButton(
+                        icon = Icons.Outlined.Close,
+                        contentDescription = "بستن",
+                        onClick = {
+                            showFind = false
+                            tabs.clearFind()
                         },
                     )
-                } else {
-                    Text(
-                        text = tab?.url?.takeIf { it.isNotBlank() } ?: "صفحهٔ جدید",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = p.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                }
+            }
+
+            // ---------------------------------------------------------------- page area
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(Color.White),
+            ) {
+                val liveTab = tabs.activeTab
+                if (liveTab != null) {
+                    key(liveTab.id) {
+                        AndroidView(
+                            factory = { liveTab.webView },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.White),
+                        )
+                    }
+                }
+
+                val error = tabs.pageError
+                if (error != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFF202124).copy(alpha = 0.28f))
+                            .padding(20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        GlassCard(strong = true, modifier = Modifier.fillMaxWidth(), radius = 22.dp) {
+                            Text(
+                                text = "بارگذاری ممکن نشد",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = p.text,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = error,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.textMuted,
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PillButton(
+                                    text = "تلاش دوباره",
+                                    onClick = {
+                                        if (tor.isBlocking) {
+                                            toast("ابتدا فضای تور را روشن کنید.")
+                                        } else {
+                                            tabs.reload()
+                                        }
+                                    },
+                                )
+                                if (tor.unlocked) {
+                                    PillButton(
+                                        text = "فضای تور",
+                                        filled = false,
+                                        onClick = { nav.go(KavehScreen.TOR_SPACE) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------------------------------------------------------------- bottom bar
+            if (showBottomBar) {
+                HorizontalDivider(color = Color(0xFFE8EAED), thickness = 1.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.White)
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ChromeBottomButton(
+                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        label = "بازگشت",
+                        enabled = tabs.canGoBack(),
+                        onClick = { tabs.goBack() },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ChromeBottomButton(
+                        icon = Icons.AutoMirrored.Outlined.ArrowForward,
+                        label = "جلو",
+                        enabled = tabs.canGoForward(),
+                        onClick = { tabs.goForward() },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ChromeBottomButton(
+                        icon = Icons.Outlined.Home,
+                        label = "خانه",
+                        enabled = true,
+                        onClick = { nav.home() },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ChromeBottomButton(
+                        icon = Icons.Outlined.Tab,
+                        label = "${tabs.tabs.size} تب",
+                        enabled = true,
+                        onClick = { nav.go(KavehScreen.TABS) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ChromeBottomButton(
+                        icon = Icons.Outlined.MoreVert,
+                        label = "منو",
+                        enabled = true,
+                        onClick = { showMenu = true },
                         modifier = Modifier.weight(1f),
                     )
                 }
             }
-
-            Spacer(Modifier.width(6.dp))
-            IconCircleButton(
-                icon = if (tabs.progress in 1..98) Icons.Outlined.Close else Icons.Outlined.Refresh,
-                contentDescription = "بارگذاری مجدد",
-                onClick = { if (tabs.progress in 1..98) tabs.stopLoading() else tabs.reload() },
-            )
-            Spacer(Modifier.width(6.dp))
-            IconCircleButton(
-                icon = Icons.Outlined.Menu,
-                contentDescription = "منو",
-                onClick = { showMenu = true },
-            )
         }
 
-        if (editing) {
-            LaunchedEffect(Unit) {
-                runCatching { focusRequester.requestFocus() }
-            }
-        }
-
-        if (tabs.progress in 1..98) {
-            LinearProgressIndicator(
-                progress = { tabs.progress / 100f },
+        // ---------------------------------------------------------------- menu overlay
+        if (showMenu) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp),
-                color = p.accent,
-                trackColor = Color.Transparent,
-            )
-        }
-
-        if (tor.isArmed) {
-            val label = when (tor.power) {
-                TorPower.OFF -> "خاموش"
-                TorPower.CONNECTING -> "در حال اتصال…"
-                TorPower.CONNECTED -> "متصل"
-                TorPower.ERROR -> "خطا — بارگذاری مسدود است"
-            }
-            val tint = when (tor.power) {
-                TorPower.CONNECTED -> p.accent
-                TorPower.ERROR -> p.danger
-                else -> p.warning
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(tint.copy(alpha = 0.14f))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxSize()
+                    .background(Color(0xFF202124).copy(alpha = 0.32f))
+                    .clickable(interactionSource = interaction, indication = null) { showMenu = false },
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Shield,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "فضای تور • $label",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tint,
-                )
-            }
-        }
-
-        if (showFind) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                KavehTextField(
-                    value = findText,
-                    onValueChange = {
-                        findText = it
-                        tabs.findInPage(it)
-                    },
-                    placeholder = "جست‌وجو در صفحه",
-                    modifier = Modifier.weight(1f),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { tabs.findInPage(findText) }),
-                    leadingIcon = Icons.Outlined.FindInPage,
-                )
-                Spacer(Modifier.width(4.dp))
-                IconCircleButton(
-                    icon = Icons.Outlined.ExpandLess,
-                    contentDescription = "قبلی",
-                    onClick = { tabs.findNext(false) },
-                )
-                Spacer(Modifier.width(4.dp))
-                IconCircleButton(
-                    icon = Icons.Outlined.ExpandMore,
-                    contentDescription = "بعدی",
-                    onClick = { tabs.findNext(true) },
-                )
-                Spacer(Modifier.width(4.dp))
-                IconCircleButton(
-                    icon = Icons.Outlined.Close,
-                    contentDescription = "بستن",
-                    onClick = {
-                        showFind = false
-                        tabs.clearFind()
-                    },
-                )
-            }
-        }
-
-        // ---------------------------------------------------------------- page area
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val liveTab = tabs.activeTab
-            if (liveTab != null) {
-                key(liveTab.id) {
-                    AndroidView(
-                        factory = { liveTab.webView },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.White),
-                    )
-                }
-            }
-
-            val error = tabs.pageError
-            if (error != null) {
-                Box(
+                val host = tabs.activeTab?.url?.let { UrlUtils.hostOf(it) }
+                val bookmarked = tabs.activeTab?.url?.let { store.isBookmarked(it) } == true
+                GlassCard(
+                    strong = true,
+                    radius = 24.dp,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.55f))
-                        .padding(20.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    GlassCard(strong = true, modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "بارگذاری ممکن نشد",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = p.text,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = error,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.textMuted,
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PillButton(
-                                text = "تلاش دوباره",
-                                onClick = {
-                                    if (tor.isBlocking) {
-                                        toast("ابتدا فضای تور را روشن کنید.")
-                                    } else {
-                                        tabs.reload()
-                                    }
-                                },
-                            )
-                            if (tor.unlocked) {
-                                PillButton(
-                                    text = "فضای تور",
-                                    filled = false,
-                                    onClick = { nav.go(KavehScreen.TOR_SPACE) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // ---------------------------------------------------------------- bottom bar
-        if (App.theme.config.showBottomBar) {
-            val barShape = RoundedCornerShape(26.dp)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                    .clip(barShape)
-                    .background(p.glass)
-                    .border(1.dp, p.border, barShape)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BrowserBarButton(
-                    icon = Icons.Outlined.Home,
-                    label = "خانه",
-                    enabled = true,
-                    onClick = { nav.home() },
-                    modifier = Modifier.weight(1f),
-                )
-                BrowserBarButton(
-                    icon = Icons.Outlined.Tab,
-                    label = "تب‌ها (${tabs.tabs.size})",
-                    enabled = true,
-                    onClick = { nav.go(KavehScreen.TABS) },
-                    modifier = Modifier.weight(1f),
-                )
-                BrowserBarButton(
-                    icon = Icons.Outlined.Menu,
-                    label = "منو",
-                    enabled = true,
-                    onClick = { showMenu = true },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-
-    // ---------------------------------------------------------------- menu overlay
-    if (showMenu) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.45f))
-                .clickable(interactionSource = interaction, indication = null) { showMenu = false },
-        ) {
-            val host = tabs.activeTab?.url?.let { UrlUtils.hostOf(it) }
-            val bookmarked = tabs.activeTab?.url?.let { store.isBookmarked(it) } == true
-            GlassCard(
-                strong = true,
-                radius = 26.dp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(10.dp),
-                contentPadding = PaddingValues(10.dp),
-            ) {
-                Column(
-                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .navigationBarsPadding()
+                        .padding(10.dp),
+                    contentPadding = PaddingValues(10.dp),
                 ) {
-                    if (host != null) {
-                        Text(
-                            text = host,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = p.accent,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(top = 2.dp, bottom = 8.dp)
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(p.border),
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(interactionSource = interaction, indication = null) {}
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        if (host != null) {
+                            Text(
+                                text = host,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = p.accent,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        MenuItem(
+                            icon = Icons.Outlined.Add,
+                            title = "تب جدید",
+                            onClick = {
+                                showMenu = false
+                                tabs.newTab()
+                            },
                         )
-                    }
-                    MenuItem(
-                        icon = Icons.Outlined.Add,
-                        title = "تب جدید",
-                        onClick = {
-                            showMenu = false
-                            tabs.newTab()
-                        },
-                    )
-                    MenuItem(
-                        icon = Icons.Outlined.Lock,
-                        title = "تب ناشناس جدید",
-                        subtitle = "تاریخچه ذخیره نمی‌شود؛ کوکی‌ها فقط تا بستن تب",
-                        onClick = {
-                            showMenu = false
-                            tabs.newTab(null, isPrivate = true)
-                        },
-                    )
-                    MenuItem(
-                        icon = Icons.Outlined.Tab,
-                        title = "همهٔ تب‌ها",
-                        onClick = {
-                            showMenu = false
-                            nav.go(KavehScreen.TABS)
-                        },
-                    )
-                    MenuItem(
-                        icon = if (bookmarked) Icons.Outlined.Star else Icons.Outlined.StarBorder,
-                        title = if (bookmarked) "حذف از بوکمارک‌ها" else "افزودن به بوکمارک‌ها",
-                        onClick = {
-                            val tab = tabs.activeTab
-                            if (tab != null && tab.url.isNotBlank()) {
-                                if (bookmarked) {
-                                    store.removeBookmark(tab.url)
-                                    toast("از بوکمارک‌ها حذف شد.")
-                                } else {
-                                    store.addBookmark(tab.title, tab.url)
-                                    toast("به بوکمارک‌ها اضافه شد.")
+                        MenuItem(
+                            icon = Icons.Outlined.Lock,
+                            title = "تب ناشناس جدید",
+                            subtitle = "تاریخچه ذخیره نمی‌شود؛ کوکی‌ها فقط تا بستن تب",
+                            onClick = {
+                                showMenu = false
+                                tabs.newTab(null, isPrivate = true)
+                            },
+                        )
+                        MenuItem(
+                            icon = Icons.Outlined.Tab,
+                            title = "همهٔ تب‌ها",
+                            onClick = {
+                                showMenu = false
+                                nav.go(KavehScreen.TABS)
+                            },
+                        )
+                        MenuItem(
+                            icon = if (bookmarked) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                            title = if (bookmarked) "حذف از بوکمارک‌ها" else "افزودن به بوکمارک‌ها",
+                            onClick = {
+                                val current = tabs.activeTab
+                                if (current != null && current.url.isNotBlank()) {
+                                    if (bookmarked) {
+                                        store.removeBookmark(current.url)
+                                        toast("از بوکمارک‌ها حذف شد.")
+                                    } else {
+                                        store.addBookmark(current.title, current.url)
+                                        toast("به بوکمارک‌ها اضافه شد.")
+                                    }
                                 }
-                            }
-                            showMenu = false
-                        },
-                    )
-                    MenuItem(
-                        icon = Icons.Outlined.FindInPage,
-                        title = "جست‌وجو در صفحه",
-                        onClick = {
-                            showMenu = false
-                            showFind = true
-                        },
-                    )
-                    MenuItem(
-                        icon = Icons.Outlined.Article,
-                        title = "حالت مطالعه",
-                        subtitle = "نمایش تمیز متن صفحه",
-                        onClick = {
-                            showMenu = false
-                            openReader()
-                        },
-                    )
-                    MenuItem(
-                        icon = Icons.Outlined.AutoAwesome,
-                        title = "هوش کاوه",
-                        subtitle = if (App.entitlement.has(Feature.AI_SUMMARY)) {
-                            "خلاصه و پرسش هوشمند"
-                        } else {
-                            "در پلن کاوه پلاس"
-                        },
-                        onClick = {
-                            showMenu = false
-                            nav.go(KavehScreen.AI)
-                        },
-                    )
-                    MenuItem(
-                        icon = Icons.Outlined.Share,
-                        title = "اشتراک‌گذاری نشانی",
-                        onClick = {
-                            showMenu = false
-                            shareCurrent()
-                        },
-                    )
-                    MenuItem(
-                        icon = Icons.Outlined.PhotoCamera,
-                        title = "اسکرین‌شات",
-                        onClick = {
-                            showMenu = false
-                            screenshot()
-                        },
-                    )
+                                showMenu = false
+                            },
+                        )
+                        MenuItem(
+                            icon = Icons.Outlined.FindInPage,
+                            title = "جست‌وجو در صفحه",
+                            onClick = {
+                                showMenu = false
+                                showFind = true
+                            },
+                        )
+                        MenuItem(
+                            icon = Icons.Outlined.Article,
+                            title = "حالت مطالعه",
+                            subtitle = "نمایش تمیز متن صفحه",
+                            onClick = {
+                                showMenu = false
+                                openReader()
+                            },
+                        )
+                        MenuItem(
+                            icon = Icons.Outlined.AutoAwesome,
+                            title = "هوش کاوه",
+                            subtitle = if (App.entitlement.has(Feature.AI_SUMMARY)) {
+                                "خلاصه و پرسش هوشمند"
+                            } else {
+                                "در پلن کاوه پلاس"
+                            },
+                            onClick = {
+                                showMenu = false
+                                nav.go(KavehScreen.AI)
+                            },
+                        )
+                        MenuItem(
+                            icon = Icons.Outlined.Share,
+                            title = "اشتراک‌گذاری نشانی",
+                            onClick = {
+                                showMenu = false
+                                shareCurrent()
+                            },
+                        )
+                        MenuItem(
+                            icon = Icons.Outlined.PhotoCamera,
+                            title = "اسکرین‌شات",
+                            onClick = {
+                                showMenu = false
+                                screenshot()
+                            },
+                        )
 
-                    Spacer(Modifier.height(4.dp))
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Spacer(Modifier.height(4.dp))
+                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
                             SwitchRow(
                                 title = "مسدودسازی تبلیغات",
                                 checked = store.adBlockEnabled,
                                 onCheckedChange = { store.updateAdBlockEnabled(it) },
                             )
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-                        Column(modifier = Modifier.weight(1f)) {
                             SwitchRow(
                                 title = "حالت دسکتاپ",
                                 checked = store.desktopMode,
@@ -636,10 +716,6 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
                                     tabs.applySettingsToAll()
                                 },
                             )
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-                        Column(modifier = Modifier.weight(1f)) {
                             SwitchRow(
                                 title = "کاهش مصرف داده",
                                 subtitle = "تصاویر خودکار بارگذاری نمی‌شوند",
@@ -650,147 +726,176 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
                                 },
                             )
                         }
-                    }
 
-                    if (tor.unlocked) {
+                        if (tor.unlocked) {
+                            MenuItem(
+                                icon = Icons.Outlined.Shield,
+                                title = "فضای تور",
+                                onClick = {
+                                    showMenu = false
+                                    nav.go(KavehScreen.TOR_SPACE)
+                                },
+                            )
+                        }
                         MenuItem(
-                            icon = Icons.Outlined.Shield,
-                            title = "فضای تور",
+                            icon = Icons.Outlined.SupportAgent,
+                            title = "پشتیبانی",
+                            subtitle = Support.EMAIL,
                             onClick = {
                                 showMenu = false
-                                nav.go(KavehScreen.TOR_SPACE)
+                                openSupport()
                             },
                         )
-                    }
-                    MenuItem(
-                        icon = Icons.Outlined.Settings,
-                        title = "تنظیمات",
-                        onClick = {
-                            showMenu = false
-                            nav.go(KavehScreen.SETTINGS)
-                        },
-                    )
-                }
-            }
-        }
-    }
-
-    // ---------------------------------------------------------------- reader overlay
-    if (readerLoading || readerTitle != null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(p.bgBase.copy(alpha = 0.98f))
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .clickable(interactionSource = interaction, indication = null) {},
-        ) {
-            if (readerLoading) {
-                Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CircularProgressIndicator(color = p.accent)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = "در حال آماده‌سازی متن…",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = p.textMuted,
-                    )
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconCircleButton(
-                            icon = Icons.Outlined.Close,
-                            contentDescription = "بستن حالت مطالعه",
+                        MenuItem(
+                            icon = Icons.Outlined.Settings,
+                            title = "تنظیمات",
                             onClick = {
-                                readerTitle = null
-                                readerText = ""
+                                showMenu = false
+                                nav.go(KavehScreen.SETTINGS)
                             },
                         )
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = readerTitle ?: "حالت مطالعه",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = p.text,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                    }
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- reader overlay
+        if (readerLoading || readerTitle != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(p.bgBase)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .clickable(interactionSource = interaction, indication = null) {},
+            ) {
+                if (readerLoading) {
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CircularProgressIndicator(color = p.accent)
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = "در حال آماده‌سازی متن…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.textMuted,
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ChromeIconButton(
+                                icon = Icons.Outlined.Close,
+                                contentDescription = "بستن حالت مطالعه",
+                                onClick = {
+                                    readerTitle = null
+                                    readerText = ""
+                                },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = readerTitle ?: "حالت مطالعه",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = p.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "حالت مطالعه",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = p.accent,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ChromeIconButton(
+                                icon = Icons.Outlined.Remove,
+                                contentDescription = "کوچک‌تر",
+                                onClick = { readerFont = (readerFont - 1f).coerceIn(13f, 26f) },
                             )
                             Text(
-                                text = "حالت مطالعه",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = p.accent,
+                                text = "${readerFont.toInt()}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = p.textMuted,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                            ChromeIconButton(
+                                icon = Icons.Outlined.Add,
+                                contentDescription = "بزرگ‌تر",
+                                onClick = { readerFont = (readerFont + 1f).coerceIn(13f, 26f) },
+                            )
+                            Spacer(Modifier.weight(1f))
+                            ChromeIconButton(
+                                icon = Icons.Outlined.ContentCopy,
+                                contentDescription = "کپی متن",
+                                onClick = { copyReaderText() },
                             )
                         }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconCircleButton(
-                            icon = Icons.Outlined.Remove,
-                            contentDescription = "کوچک‌تر",
-                            size = 36.dp,
-                            onClick = { readerFont = (readerFont - 1f).coerceIn(13f, 26f) },
-                        )
-                        Text(
-                            text = "${readerFont.toInt()}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = p.textMuted,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
-                        IconCircleButton(
-                            icon = Icons.Outlined.Add,
-                            contentDescription = "بزرگ‌تر",
-                            size = 36.dp,
-                            onClick = { readerFont = (readerFont + 1f).coerceIn(13f, 26f) },
-                        )
-                        Spacer(Modifier.weight(1f))
-                        IconCircleButton(
-                            icon = Icons.Outlined.ContentCopy,
-                            contentDescription = "کپی متن",
-                            size = 36.dp,
-                            onClick = { copyReaderText() },
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    GlassCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        radius = 22.dp,
-                        contentPadding = PaddingValues(16.dp),
-                    ) {
-                        Column(
+                        Spacer(Modifier.height(10.dp))
+                        GlassCard(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(bottom = 20.dp),
+                                .fillMaxWidth()
+                                .weight(1f),
+                            radius = 22.dp,
+                            strong = true,
+                            contentPadding = PaddingValues(16.dp),
                         ) {
-                            Text(
-                                text = readerText,
-                                style = TextStyle(
-                                    color = p.text,
-                                    fontSize = readerFont.sp,
-                                    lineHeight = (readerFont * 1.9f).sp,
-                                ),
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(bottom = 20.dp),
+                            ) {
+                                Text(
+                                    text = readerText,
+                                    style = TextStyle(
+                                        color = p.text,
+                                        fontSize = readerFont.sp,
+                                        lineHeight = (readerFont * 1.9f).sp,
+                                    ),
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-    }
     }
 }
 
 @Composable
-private fun BrowserBarButton(
+private fun ChromeIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val p = LocalKavehPalette.current
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(RoundedCornerShape(50))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = p.text,
+            modifier = Modifier.size(23.dp),
+        )
+    }
+}
+
+@Composable
+private fun ChromeBottomButton(
     icon: ImageVector,
     label: String,
     enabled: Boolean,
@@ -798,9 +903,10 @@ private fun BrowserBarButton(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalKavehPalette.current
+    val tint = if (enabled) p.text else p.textMuted.copy(alpha = 0.35f)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled) { onClick() }
             .padding(vertical = 6.dp),
         contentAlignment = Alignment.Center,
@@ -809,14 +915,14 @@ private fun BrowserBarButton(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (enabled) p.text else p.textMuted.copy(alpha = 0.35f),
+                tint = tint,
                 modifier = Modifier.size(22.dp),
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (enabled) p.textMuted else p.textMuted.copy(alpha = 0.35f),
+                color = if (enabled) p.textMuted else tint,
                 maxLines = 1,
             )
         }

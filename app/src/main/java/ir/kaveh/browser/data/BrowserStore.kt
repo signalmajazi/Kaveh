@@ -28,8 +28,11 @@ class BrowserStore(context: Context) {
     val history = mutableStateListOf<HistoryEntry>()
     val quickLinks = mutableStateListOf<QuickLink>()
     val downloads = mutableStateListOf<DownloadItem>()
+    val customEngines = mutableStateListOf<SearchEngine>()
 
     var searchEngineId by mutableStateOf(prefs.getString(KEY_SEARCH_ENGINE, "google") ?: "google")
+        private set
+    var adsEnabled by mutableStateOf(prefs.getBoolean(KEY_ADS_ENABLED, false))
         private set
     var adBlockEnabled by mutableStateOf(prefs.getBoolean(KEY_ADBLOCK, true))
         private set
@@ -126,7 +129,9 @@ class BrowserStore(context: Context) {
         history.clear()
         quickLinks.clear()
         downloads.clear()
+        customEngines.clear()
         searchEngineId = prefs.getString(KEY_SEARCH_ENGINE, "google") ?: "google"
+        adsEnabled = prefs.getBoolean(KEY_ADS_ENABLED, false)
         adBlockEnabled = prefs.getBoolean(KEY_ADBLOCK, true)
         saveHistory = prefs.getBoolean(KEY_SAVE_HISTORY, true)
         clearOnExit = prefs.getBoolean(KEY_CLEAR_ON_EXIT, false)
@@ -225,15 +230,42 @@ class BrowserStore(context: Context) {
 
     // ---------------------------------------------------------------- search engine
 
+    fun allEngines(): List<SearchEngine> = SEARCH_ENGINES + customEngines
+
     fun searchEngine(): SearchEngine =
-        SEARCH_ENGINES.firstOrNull { it.id == searchEngineId } ?: SEARCH_ENGINES.first()
+        allEngines().firstOrNull { it.id == searchEngineId } ?: SEARCH_ENGINES.first()
 
     fun setSearchEngine(id: String) {
+        if (allEngines().none { it.id == id }) return
         searchEngineId = id
         prefs.edit().putString(KEY_SEARCH_ENGINE, id).apply()
     }
 
+    /** Adds a user-defined search engine and selects it. Returns null if the template is invalid. */
+    fun addCustomSearchEngine(name: String, template: String): SearchEngine? {
+        val id = "custom-${System.currentTimeMillis()}"
+        val engine = CustomSearchEngines.build(id, name, template) ?: return null
+        customEngines.add(engine)
+        persistCustomEngines()
+        setSearchEngine(id)
+        return engine
+    }
+
+    fun removeCustomSearchEngine(id: String) {
+        if (customEngines.none { it.id == id }) return
+        customEngines.removeAll { it.id == id }
+        persistCustomEngines()
+        if (searchEngineId == id) {
+            setSearchEngine(SEARCH_ENGINES.first().id)
+        }
+    }
+
     // ---------------------------------------------------------------- settings toggles
+
+    fun updateAdsEnabled(value: Boolean) {
+        adsEnabled = value
+        prefs.edit().putBoolean(KEY_ADS_ENABLED, value).apply()
+    }
 
     fun updateAdBlockEnabled(value: Boolean) {
         adBlockEnabled = value
@@ -379,6 +411,38 @@ class BrowserStore(context: Context) {
                 )
             }
         }
+        runCatching {
+            customEngines.clear()
+            val arr = JSONArray(prefs.getString(KEY_CUSTOM_ENGINES, "[]"))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val searchUrl = o.optString("searchUrl")
+                if (searchUrl.contains("%s")) {
+                    customEngines.add(
+                        SearchEngine(
+                            o.optString("id").ifBlank { "custom-$i" },
+                            o.optString("name").ifBlank { "موتور سفارشی" },
+                            searchUrl,
+                            o.optString("homeUrl"),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun persistCustomEngines() {
+        val arr = JSONArray()
+        customEngines.forEach {
+            arr.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("name", it.name)
+                    .put("searchUrl", it.searchUrl)
+                    .put("homeUrl", it.homeUrl),
+            )
+        }
+        prefs.edit().putString(KEY_CUSTOM_ENGINES, arr.toString()).apply()
     }
 
     private fun persistBookmarks() {
@@ -439,6 +503,8 @@ class BrowserStore(context: Context) {
         const val KEY_PROFILES = "profiles_json"
         const val KEY_ACTIVE_PROFILE = "active_profile"
         const val KEY_SEARCH_ENGINE = "search_engine"
+        const val KEY_CUSTOM_ENGINES = "custom_search_engines_json"
+        const val KEY_ADS_ENABLED = "ads_enabled"
         const val KEY_ADBLOCK = "adblock"
         const val KEY_SAVE_HISTORY = "save_history"
         const val KEY_CLEAR_ON_EXIT = "clear_on_exit"

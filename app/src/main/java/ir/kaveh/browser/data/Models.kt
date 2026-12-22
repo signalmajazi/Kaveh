@@ -45,3 +45,52 @@ val SEARCH_ENGINES: List<SearchEngine> = listOf(
     SearchEngine("bing", "بینگ", "https://www.bing.com/search?q=%s", "https://www.bing.com"),
     SearchEngine("yandex", "یاندکس", "https://yandex.com/search/?text=%s", "https://yandex.com"),
 )
+
+/**
+ * Helpers for user-defined search engines. The template is the search URL with a `%s` (or
+ * `{query}`) placeholder where the encoded query is inserted. Pure JVM code so it is unit-testable.
+ */
+object CustomSearchEngines {
+
+    /** Normalizes a user-entered search URL template, or returns null if it is not usable. */
+    fun normalizeTemplate(raw: String): String? {
+        var template = raw.trim()
+        if (template.isEmpty()) return null
+        if (!template.startsWith("http://", ignoreCase = true) &&
+            !template.startsWith("https://", ignoreCase = true)
+        ) {
+            template = "https://$template"
+        }
+        template = template.replace("{query}", "%s").replace("{q}", "%s")
+        if (!template.contains("%s")) {
+            template = when {
+                template.endsWith("=") -> "${template}%s"
+                template.endsWith("?") || template.endsWith("&") -> "${template}q=%s"
+                template.contains("?") -> "$template&q=%s"
+                else -> "$template?q=%s"
+            }
+        }
+        val sample = template.replace("%s", "kaveh")
+        val uri = runCatching { java.net.URI(sample) }.getOrNull() ?: return null
+        val host = uri.host?.trim().orEmpty()
+        if (host.isEmpty() || !host.contains(".")) return null
+        return template
+    }
+
+    /** Builds a [SearchEngine] from user input, or null when the name/template is invalid. */
+    fun build(id: String, name: String, rawTemplate: String): SearchEngine? {
+        val template = normalizeTemplate(rawTemplate) ?: return null
+        val sample = template.replace("%s", "kaveh")
+        val uri = runCatching { java.net.URI(sample) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase().orEmpty()
+        if (host.isEmpty()) return null
+        val scheme = uri.scheme ?: "https"
+        val cleanName = name.trim().ifBlank { host }
+        return SearchEngine(
+            id = id,
+            name = cleanName,
+            searchUrl = template,
+            homeUrl = "$scheme://$host",
+        )
+    }
+}
