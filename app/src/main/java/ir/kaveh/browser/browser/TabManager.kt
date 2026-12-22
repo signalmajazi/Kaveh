@@ -52,7 +52,21 @@ class BrowserTab(
     var title by mutableStateOf("")
     var url by mutableStateOf("")
     var isTorSpace by mutableStateOf(false)
+    /** Tab group this tab belongs to, or null when the tab is ungrouped. */
+    var groupId by mutableStateOf<String?>(null)
+    /** Parent tab when this tab is nested inside another tab, or null for a top-level tab. */
+    var parentId by mutableStateOf<String?>(null)
+    /** True while the local Chrome-like new tab / search page is shown instead of a WebView page. */
+    var isNewTabPage by mutableStateOf(false)
 }
+
+/** Chrome-like tab group: a named, colored and collapsible container for tabs. */
+data class TabGroup(
+    val id: String,
+    val name: String,
+    val colorIndex: Int = 0,
+    val collapsed: Boolean = false,
+)
 
 /**
  * Owns WebView instances and tab state. One shared [WebView] engine per tab; tabs stay alive
@@ -61,6 +75,8 @@ class BrowserTab(
 class TabManager(private val activity: Activity) {
 
     val tabs = mutableStateListOf<BrowserTab>()
+
+    val groups = mutableStateListOf<TabGroup>()
 
     var activeTabId by mutableStateOf<String?>(null)
         private set
@@ -72,6 +88,7 @@ class TabManager(private val activity: Activity) {
     var blockedAds by mutableStateOf(0)
 
     private var counter = 0
+    private var groupCounter = 0
     private val defaultUserAgent: String = WebSettings.getDefaultUserAgent(activity)
 
     val activeTab: BrowserTab?
@@ -80,7 +97,13 @@ class TabManager(private val activity: Activity) {
     // ------------------------------------------------------------------ tab lifecycle
 
     @SuppressLint("SetJavaScriptEnabled")
-    fun newTab(url: String? = null, isPrivate: Boolean = false, select: Boolean = true): BrowserTab {
+    fun newTab(
+        url: String? = null,
+        isPrivate: Boolean = false,
+        select: Boolean = true,
+        groupId: String? = null,
+        parentId: String? = null,
+    ): BrowserTab {
         val id = "tab-${++counter}"
         // Always give WebView a light-mode context so pages (Google/Bing/etc.) request their light
         // theme via prefers-color-scheme instead of turning black on phones using night mode.
@@ -97,22 +120,37 @@ class TabManager(private val activity: Activity) {
         webView.setBackgroundColor(Color.WHITE)
         val tab = BrowserTab(id, isPrivate, webView)
         tab.isTorSpace = App.tor.isArmed
+        val parent = parentId?.let { pid -> tabs.firstOrNull { it.id == pid } }
+        val resolvedGroup = groupId ?: parent?.groupId
+        if (resolvedGroup != null && groups.any { it.id == resolvedGroup }) {
+            tab.groupId = resolvedGroup
+            setGroupCollapsed(resolvedGroup, false)
+        }
+        if (parent != null) {
+            tab.parentId = parent.id
+        }
         configure(webView, tab)
         tabs.add(tab)
         if (select) {
             activeTabId = id
             pageError = null
+            progress = 100
         }
         if (App.tor.isBlocking) {
             // Fail closed: never start a direct request while the Tor space is not connected.
             pageError = "فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد."
             applyPagePolicy(webView, "")
+        } else if (url.isNullOrBlank()) {
+            // New tabs open the built-in Chrome-like search page instead of an external site.
+            tab.isNewTabPage = true
+            applyPagePolicy(webView, "")
         } else {
-            val target = if (url.isNullOrBlank()) App.store.searchEngine().homeUrl else url
+            val target = url
             if (App.parental.isBlocked(target)) {
                 pageError = "این نشانی توسط کنترل والدین مسدود شده است."
                 applyPagePolicy(webView, "")
             } else {
+                tab.isNewTabPage = false
                 applyPagePolicy(webView, target)
                 webView.loadUrl(target)
             }
@@ -120,19 +158,33 @@ class TabManager(private val activity: Activity) {
         return tab
     }
 
+    /** Opens [url] as a child tab nested under [parentId] (and inherits the parent's group). */
+    fun openChildTab(url: String, parentId: String? = activeTabId): BrowserTab {
+        val parent = parentId?.let { pid -> tabs.firstOrNull { it.id == pid } }
+        return newTab(url = url, groupId = parent?.groupId, parentId = parent?.id)
+    }
+
     fun selectTab(id: String) {
-        if (tabs.any { it.id == id }) {
-            activeTabId = id
-            pageError = null
-            progress = 100
-        }
+        val tab = tabs.firstOrNull { it.id == id } ?: return
+        tab.groupId?.let { gid -> setGroupCollapsed(gid, false) }
+        activeTabId = id
+        pageError = null
+        progress = 100
     }
 
     fun closeTab(id: String) {
         val tab = tabs.firstOrNull { it.id == id } ?: return
+        val groupId = tab.groupId
+        // Promote nested children to the closed tab's parent so they are not orphaned.
+        tabs.forEach { child ->
+            if (child.parentId == tab.id) child.parentId = tab.parentId
+        }
         detachAndDestroy(tab)
         if (tab.isPrivate) clearPrivateArtifacts()
         tabs.remove(tab)
+        if (groupId != null && tabs.none { it.groupId == groupId }) {
+            groups.removeAll { it.id == groupId }
+        }
         if (activeTabId == id) activeTabId = tabs.lastOrNull()?.id
         if (tabs.isEmpty()) {
             activeTabId = null
@@ -144,9 +196,124 @@ class TabManager(private val activity: Activity) {
     fun closeAll() {
         tabs.toList().forEach { detachAndDestroy(it) }
         tabs.clear()
+        groups.clear()
         activeTabId = null
         progress = 0
         pageError = null
+    }
+
+    // ------------------------------------------------------------------ tab groups & nesting
+
+    fun groupOf(tab: BrowserTab): TabGroup? =
+        tab.groupId?.let { gid -> groups.firstOrNull { it.id == gid } }
+
+    fun tabsInGroup(groupId: String): List<BrowserTab> = tabs.filter { it.groupId == groupId }
+
+    fun createGroup(
+        name: String,
+        colorIndex: Int = 0,
+        tabIds: List<String> = emptyList(),
+    ): TabGroup {
+        val id = "g-${++groupCounter}"
+        val cleanName = name.trim().ifBlank { "گروه ${groups.size + 1}" }
+        val group = TabGroup(id, cleanName, ((colorIndex % GROUP_COLORS) + GROUP_COLORS) % GROUP_COLORS)
+        groups.add(group)
+        tabIds.forEach { tid ->
+            val tab = tabs.firstOrNull { it.id == tid } ?: return@forEach
+            tab.groupId = id
+            if (tab.parentId != null && tabs.none { it.id == tab.parentId && it.groupId == id }) {
+                tab.parentId = null
+            }
+        }
+        return group
+    }
+
+    fun addTabToGroup(tabId: String, groupId: String) {
+        val tab = tabs.firstOrNull { it.id == tabId } ?: return
+        val group = groups.firstOrNull { it.id == groupId } ?: return
+        if (tab.parentId != null && tabs.none { it.id == tab.parentId && it.groupId == group.id }) {
+            tab.parentId = null
+        }
+        tab.groupId = groupId
+        setGroupCollapsed(groupId, false)
+    }
+
+    fun removeTabFromGroup(tabId: String) {
+        val tab = tabs.firstOrNull { it.id == tabId } ?: return
+        val groupId = tab.groupId ?: return
+        tabs.forEach { child ->
+            if (child.parentId == tab.id) child.parentId = null
+        }
+        tab.parentId = null
+        tab.groupId = null
+        if (tabs.none { it.groupId == groupId }) {
+            groups.removeAll { it.id == groupId }
+        }
+    }
+
+    fun setTabParent(tabId: String, parentId: String?) {
+        val tab = tabs.firstOrNull { it.id == tabId } ?: return
+        val parent = parentId?.let { pid -> tabs.firstOrNull { it.id == pid } }
+        if (parent == null || parent.id == tab.id) {
+            tab.parentId = null
+            return
+        }
+        // Never create a cycle: the new parent must not be a descendant of this tab.
+        var cursor: BrowserTab? = parent
+        var guard = 0
+        while (cursor != null && guard < 64) {
+            if (cursor.id == tab.id) return
+            cursor = cursor.parentId?.let { pid -> tabs.firstOrNull { it.id == pid } }
+            guard += 1
+        }
+        tab.parentId = parent.id
+        // A nested tab always lives in its parent's group (or stays ungrouped with it).
+        tab.groupId = parent.groupId
+    }
+
+    fun renameGroup(groupId: String, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val index = groups.indexOfFirst { it.id == groupId }
+        if (index < 0) return
+        groups[index] = groups[index].copy(name = clean)
+    }
+
+    fun setGroupColor(groupId: String, colorIndex: Int) {
+        val index = groups.indexOfFirst { it.id == groupId }
+        if (index < 0) return
+        val safe = ((colorIndex % GROUP_COLORS) + GROUP_COLORS) % GROUP_COLORS
+        groups[index] = groups[index].copy(colorIndex = safe)
+    }
+
+    fun setGroupCollapsed(groupId: String, collapsed: Boolean) {
+        val index = groups.indexOfFirst { it.id == groupId }
+        if (index < 0) return
+        if (groups[index].collapsed == collapsed) return
+        groups[index] = groups[index].copy(collapsed = collapsed)
+    }
+
+    fun toggleGroupCollapsed(groupId: String) {
+        val group = groups.firstOrNull { it.id == groupId } ?: return
+        setGroupCollapsed(groupId, !group.collapsed)
+    }
+
+    /** Dissolves a group while keeping its tabs open and ungrouped. */
+    fun ungroup(groupId: String) {
+        tabs.forEach { tab ->
+            if (tab.groupId == groupId) {
+                tab.groupId = null
+                tab.parentId = null
+            }
+        }
+        groups.removeAll { it.id == groupId }
+    }
+
+    /** Closes all tabs of a group and removes the group itself. */
+    fun closeGroup(groupId: String) {
+        val ids = tabs.filter { it.groupId == groupId }.map { it.id }
+        ids.forEach { closeTab(it) }
+        groups.removeAll { it.id == groupId }
     }
 
     /** Used when the Tor space is switched off: close its tabs and wipe browsing state. */
@@ -166,7 +333,7 @@ class TabManager(private val activity: Activity) {
 
     // ------------------------------------------------------------------ navigation
 
-    fun navigate(input: String) {
+    fun navigate(input: String, tabId: String? = null) {
         val text = input.trim()
         if (text.isEmpty()) return
         if (App.tor.isBlocking) {
@@ -183,12 +350,17 @@ class TabManager(private val activity: Activity) {
             pageError = "این نشانی توسط کنترل والدین مسدود شده است."
             return
         }
-        val tab = activeTab
+        val tab = tabId?.let { tid -> tabs.firstOrNull { it.id == tid } } ?: activeTab
         if (tab == null) {
             newTab(url)
             return
         }
+        if (tab.id != activeTabId) selectTab(tab.id)
         pageError = null
+        tab.isNewTabPage = false
+        tab.title = ""
+        tab.url = url
+        progress = 30
         applyPagePolicy(tab.webView, url)
         tab.webView.loadUrl(url)
     }
@@ -432,6 +604,7 @@ class TabManager(private val activity: Activity) {
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 tab.url = url ?: tab.url
+                tab.isNewTabPage = false
                 if (tab.id == activeTabId) pageError = null
                 applyPagePolicy(view, url ?: "")
             }
@@ -522,8 +695,10 @@ class TabManager(private val activity: Activity) {
         Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
     }
 
-    private companion object {
-        const val DESKTOP_UA =
+    companion object {
+        const val GROUP_COLORS = 8
+
+        private const val DESKTOP_UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
                 "Chrome/126.0.0.0 Safari/537.36"
     }

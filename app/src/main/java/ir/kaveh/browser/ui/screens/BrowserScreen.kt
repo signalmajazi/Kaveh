@@ -34,7 +34,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -43,7 +42,9 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FindInPage
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.SubdirectoryArrowLeft
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MoreVert
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
@@ -74,6 +76,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -124,6 +127,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
     var editing by remember { mutableStateOf(false) }
     var address by remember { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
+    var showGroupPicker by remember { mutableStateOf(false) }
     var showFind by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
     var readerLoading by remember { mutableStateOf(false) }
@@ -166,7 +170,8 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
     }
 
     fun startEditing() {
-        address = tabs.activeTab?.url ?: ""
+        val current = tabs.activeTab
+        address = if (current == null || current.isNewTabPage) "" else current.url
         editing = true
     }
 
@@ -265,11 +270,20 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val secure = tabs.activeTab?.url?.startsWith("https://", ignoreCase = true) == true
+                    val newTabPage = tab?.isNewTabPage == true || tab?.url.isNullOrBlank()
+                    val secure = tab?.url?.startsWith("https://", ignoreCase = true) == true
                     Icon(
-                        imageVector = if (secure) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                        imageVector = when {
+                            newTabPage -> Icons.Outlined.Search
+                            secure -> Icons.Outlined.Lock
+                            else -> Icons.Outlined.LockOpen
+                        },
                         contentDescription = null,
-                        tint = if (secure) p.success else p.textMuted,
+                        tint = when {
+                            newTabPage -> p.accent
+                            secure -> p.success
+                            else -> p.textMuted
+                        },
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -316,9 +330,13 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         }
                     } else {
                         Text(
-                            text = tab?.url?.takeIf { it.isNotBlank() } ?: "صفحهٔ جدید",
+                            text = if (newTabPage) {
+                                "جست‌وجو یا تایپ نشانی اینترنتی"
+                            } else {
+                                tab?.url?.takeIf { it.isNotBlank() } ?: "صفحهٔ جدید"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = p.text,
+                            color = if (newTabPage) p.textMuted else p.text,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -460,17 +478,30 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .clipToBounds()
                     .background(Color.White),
             ) {
                 val liveTab = tabs.activeTab
                 if (liveTab != null) {
-                    key(liveTab.id) {
-                        AndroidView(
-                            factory = { liveTab.webView },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.White),
+                    val showsStartPage = liveTab.isNewTabPage || liveTab.url.isBlank()
+                    if (showsStartPage) {
+                        // Built-in Chrome-like search page for new tabs instead of a blank WebView.
+                        ChromeStartPage(
+                            nav = nav,
+                            onOpenUrl = { url ->
+                                tabs.navigate(url, liveTab.id)
+                            },
+                            modifier = Modifier.fillMaxSize(),
                         )
+                    } else {
+                        key(liveTab.id) {
+                            AndroidView(
+                                factory = { liveTab.webView },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.White),
+                            )
+                        }
                     }
                 }
 
@@ -531,20 +562,6 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         .padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ChromeBottomButton(
-                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                        label = "بازگشت",
-                        enabled = tabs.canGoBack(),
-                        onClick = { tabs.goBack() },
-                        modifier = Modifier.weight(1f),
-                    )
-                    ChromeBottomButton(
-                        icon = Icons.AutoMirrored.Outlined.ArrowForward,
-                        label = "جلو",
-                        enabled = tabs.canGoForward(),
-                        onClick = { tabs.goForward() },
-                        modifier = Modifier.weight(1f),
-                    )
                     ChromeBottomButton(
                         icon = Icons.Outlined.Home,
                         label = "خانه",
@@ -627,6 +644,31 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             onClick = {
                                 showMenu = false
                                 tabs.newTab(null, isPrivate = true)
+                            },
+                        )
+                        MenuItem(
+                            icon = Icons.Outlined.SubdirectoryArrowLeft,
+                            title = "تب داخلی جدید",
+                            subtitle = "این صفحه به‌صورت تب تودرتو زیر همین تب باز می‌شود",
+                            onClick = {
+                                showMenu = false
+                                val current = tabs.activeTab
+                                if (current != null) {
+                                    val child = tabs.openChildTab(
+                                        if (current.isNewTabPage) "" else current.url,
+                                        current.id,
+                                    )
+                                    tabs.selectTab(child.id)
+                                }
+                            },
+                        )
+                        MenuItem(
+                            icon = Icons.Outlined.Folder,
+                            title = "افزودن به گروه…",
+                            subtitle = "گروه‌بندی رنگی و قابل جمع‌شدن تب‌ها",
+                            onClick = {
+                                showMenu = false
+                                if (tabs.activeTab != null) showGroupPicker = true
                             },
                         )
                         MenuItem(
@@ -756,6 +798,20 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         )
                     }
                 }
+            }
+        }
+
+        // ---------------------------------------------------------------- group picker
+        if (showGroupPicker) {
+            val current = tabs.activeTab
+            if (current != null) {
+                GroupPickerDialog(
+                    tabId = current.id,
+                    tabs = tabs,
+                    onDismiss = { showGroupPicker = false },
+                )
+            } else {
+                showGroupPicker = false
             }
         }
 

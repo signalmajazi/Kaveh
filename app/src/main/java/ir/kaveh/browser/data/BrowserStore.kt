@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import ir.kaveh.browser.security.PinHasher
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -44,6 +45,14 @@ class BrowserStore(context: Context) {
         private set
     var desktopMode by mutableStateOf(prefs.getBoolean(KEY_DESKTOP_MODE, false))
         private set
+    var lockEnabled by mutableStateOf(prefs.getBoolean(KEY_LOCK_ENABLED, false))
+        private set
+    var biometricEnabled by mutableStateOf(prefs.getBoolean(KEY_BIOMETRIC_ENABLED, false))
+        private set
+    var lockPrivateTabs by mutableStateOf(prefs.getBoolean(KEY_LOCK_PRIVATE_TABS, false))
+        private set
+    private var pinSalt: String = prefs.getString(KEY_PIN_SALT, "") ?: ""
+    private var pinHash: String = prefs.getString(KEY_PIN_HASH, "") ?: ""
 
     init {
         loadProfiles()
@@ -137,6 +146,11 @@ class BrowserStore(context: Context) {
         clearOnExit = prefs.getBoolean(KEY_CLEAR_ON_EXIT, false)
         dataSaver = prefs.getBoolean(KEY_DATA_SAVER, false)
         desktopMode = prefs.getBoolean(KEY_DESKTOP_MODE, false)
+        lockEnabled = prefs.getBoolean(KEY_LOCK_ENABLED, false)
+        biometricEnabled = prefs.getBoolean(KEY_BIOMETRIC_ENABLED, false)
+        lockPrivateTabs = prefs.getBoolean(KEY_LOCK_PRIVATE_TABS, false)
+        pinSalt = prefs.getString(KEY_PIN_SALT, "") ?: ""
+        pinHash = prefs.getString(KEY_PIN_HASH, "") ?: ""
         loadAll()
     }
 
@@ -290,6 +304,63 @@ class BrowserStore(context: Context) {
     fun updateDesktopMode(value: Boolean) {
         desktopMode = value
         prefs.edit().putBoolean(KEY_DESKTOP_MODE, value).apply()
+    }
+
+    // ---------------------------------------------------------------- app lock (PIN + fingerprint)
+
+    /** Saves a new PIN (hashed with a fresh salt) and enables the lock. */
+    fun setPin(pin: String) {
+        val clean = PinHasher.normalizeOrNull(pin) ?: return
+        pinSalt = PinHasher.generateSalt()
+        pinHash = PinHasher.hash(clean, pinSalt)
+        lockEnabled = true
+        prefs.edit()
+            .putString(KEY_PIN_SALT, pinSalt)
+            .putString(KEY_PIN_HASH, pinHash)
+            .putBoolean(KEY_LOCK_ENABLED, true)
+            .apply()
+    }
+
+    fun verifyPin(pin: String): Boolean {
+        if (!lockEnabled) return true
+        return PinHasher.verify(pin, pinSalt, pinHash)
+    }
+
+    /** Changes the PIN after checking the current one. */
+    fun changePin(currentPin: String, newPin: String): Boolean {
+        if (!verifyPin(currentPin)) return false
+        val clean = PinHasher.normalizeOrNull(newPin) ?: return false
+        setPin(clean)
+        return true
+    }
+
+    /** Turns the lock off after checking the current PIN. */
+    fun disableLock(currentPin: String): Boolean {
+        if (!verifyPin(currentPin)) return false
+        lockEnabled = false
+        biometricEnabled = false
+        lockPrivateTabs = false
+        pinSalt = ""
+        pinHash = ""
+        prefs.edit()
+            .putString(KEY_PIN_SALT, "")
+            .putString(KEY_PIN_HASH, "")
+            .putBoolean(KEY_LOCK_ENABLED, false)
+            .putBoolean(KEY_BIOMETRIC_ENABLED, false)
+            .putBoolean(KEY_LOCK_PRIVATE_TABS, false)
+            .apply()
+        return true
+    }
+
+    fun updateBiometricEnabled(value: Boolean) {
+        if (value && !lockEnabled) return
+        biometricEnabled = value
+        prefs.edit().putBoolean(KEY_BIOMETRIC_ENABLED, value).apply()
+    }
+
+    fun updateLockPrivateTabs(value: Boolean) {
+        lockPrivateTabs = value && lockEnabled
+        prefs.edit().putBoolean(KEY_LOCK_PRIVATE_TABS, lockPrivateTabs).apply()
     }
 
     // ---------------------------------------------------------------- bookmarks
@@ -510,6 +581,11 @@ class BrowserStore(context: Context) {
         const val KEY_CLEAR_ON_EXIT = "clear_on_exit"
         const val KEY_DATA_SAVER = "data_saver"
         const val KEY_DESKTOP_MODE = "desktop_mode"
+        const val KEY_LOCK_ENABLED = "lock_enabled"
+        const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
+        const val KEY_LOCK_PRIVATE_TABS = "lock_private_tabs"
+        const val KEY_PIN_SALT = "pin_salt"
+        const val KEY_PIN_HASH = "pin_hash"
         const val KEY_BOOKMARKS = "bookmarks_json"
         const val KEY_HISTORY = "history_json"
         const val KEY_QUICK_LINKS = "quick_links_json"

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -30,8 +31,10 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
@@ -53,13 +56,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import ir.kaveh.browser.App
 import ir.kaveh.browser.BuildConfig
 import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.browser.UrlUtils
 import ir.kaveh.browser.data.SearchEngine
+import ir.kaveh.browser.security.AppLockState
+import ir.kaveh.browser.security.BiometricAuth
+import ir.kaveh.browser.security.PinHasher
 import ir.kaveh.browser.tor.TorPower
 import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
@@ -86,6 +94,22 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
     var engineName by remember { mutableStateOf("") }
     var engineTemplate by remember { mutableStateOf("") }
     var engineError by remember { mutableStateOf<String?>(null) }
+
+    // Lock & security dialog state: null = closed, "set" | "change" | "disable"
+    var pinMode by remember { mutableStateOf<String?>(null) }
+    var pinCurrent by remember { mutableStateOf("") }
+    var pinNew by remember { mutableStateOf("") }
+    var pinConfirm by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf<String?>(null) }
+    val canBiometric = remember { BiometricAuth.canAuthenticate(context) }
+
+    fun openPinDialog(mode: String) {
+        pinCurrent = ""
+        pinNew = ""
+        pinConfirm = ""
+        pinError = null
+        pinMode = mode
+    }
 
     fun openSupport() {
         if (!Support.openEmail(context)) {
@@ -309,6 +333,82 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         },
                     )
                 }
+
+                // ------------------------------------------------------------ lock & security
+                SectionTitle(text = "قفل و امنیت")
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    radius = 22.dp,
+                    strong = true,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                ) {
+                    if (!store.lockEnabled) {
+                        ActionRow(
+                            icon = Icons.Outlined.Lock,
+                            title = "تنظیم رمز عبور",
+                            subtitle = "قفل برنامه با رمز عددی ۴ تا ۸ رقمی، همراه با اثر انگشت",
+                            onClick = { openPinDialog("set") },
+                        )
+                    } else {
+                        SwitchRow(
+                            title = "باز کردن با اثر انگشت",
+                            subtitle = if (canBiometric) {
+                                "با حسگر اثر انگشت دستگاه قفل را باز کنید"
+                            } else {
+                                "اثر انگشت روی این دستگاه در دسترس نیست"
+                            },
+                            checked = store.biometricEnabled,
+                            onCheckedChange = { value ->
+                                if (value) {
+                                    if (!canBiometric) {
+                                        Toast.makeText(
+                                            context,
+                                            "اثر انگشت روی این دستگاه در دسترس نیست؛ از رمز استفاده کنید.",
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    } else {
+                                        store.updateBiometricEnabled(true)
+                                        Toast.makeText(context, "ورود با اثر انگشت فعال شد.", Toast.LENGTH_SHORT).show()
+                                    }
+                                } else {
+                                    store.updateBiometricEnabled(false)
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                        SwitchRow(
+                            title = "قفل تب‌های ناشناس",
+                            subtitle = "برای دیدن تب ناشناس، رمز یا اثر انگشت پرسیده می‌شود",
+                            checked = store.lockPrivateTabs,
+                            onCheckedChange = { value ->
+                                AppLockState.resetPrivate()
+                                store.updateLockPrivateTabs(value)
+                            },
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                        ActionRow(
+                            icon = Icons.Outlined.Lock,
+                            title = "تغییر رمز",
+                            subtitle = "رمز فعلی و سپس رمز جدید",
+                            onClick = { openPinDialog("change") },
+                        )
+                        ActionRow(
+                            icon = Icons.Outlined.LockOpen,
+                            title = "غیرفعال‌سازی قفل",
+                            subtitle = "برای غیرفعال‌سازی، رمز فعلی پرسیده می‌شود",
+                            tint = p.danger,
+                            onClick = { openPinDialog("disable") },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "رمز فقط به‌صورت هش PBKDF2 روی همین دستگاه ذخیره می‌شود و پس از رفتن " +
+                        "برنامه به پس‌زمینه دوباره قفل فعال می‌شود.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textMuted,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                )
 
                 // ------------------------------------------------------------ personalization
                 SectionTitle(text = "شخصی‌سازی")
@@ -576,6 +676,156 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                 }
 
                 Spacer(Modifier.height(24.dp))
+            }
+        }
+
+        // ---------------------------------------------------------------- PIN dialog
+        pinMode?.let { mode ->
+            Dialog(onDismissRequest = { pinMode = null }) {
+                val cardShape = RoundedCornerShape(24.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(p.glassStrong)
+                        .padding(18.dp),
+                ) {
+                    val title = when (mode) {
+                        "set" -> "تنظیم رمز عبور"
+                        "change" -> "تغییر رمز عبور"
+                        else -> "غیرفعال‌سازی قفل"
+                    }
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = p.text,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "رمز عددی ${PinHasher.MIN_LENGTH} تا ${PinHasher.MAX_LENGTH} رقمی وارد کنید.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textMuted,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                    if (mode == "change" || mode == "disable") {
+                        KavehTextField(
+                            value = pinCurrent,
+                            onValueChange = {
+                                pinCurrent = it
+                                pinError = null
+                            },
+                            placeholder = "رمز فعلی",
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = numberKeyboard,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (mode != "disable") {
+                        KavehTextField(
+                            value = pinNew,
+                            onValueChange = {
+                                pinNew = it
+                                pinError = null
+                            },
+                            placeholder = "رمز جدید",
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = numberKeyboard,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        KavehTextField(
+                            value = pinConfirm,
+                            onValueChange = {
+                                pinConfirm = it
+                                pinError = null
+                            },
+                            placeholder = "تکرار رمز جدید",
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = numberKeyboard,
+                        )
+                    }
+                    val message = pinError
+                    if (message != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.danger,
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PillButton(
+                            text = when (mode) {
+                                "set" -> "فعال‌سازی قفل"
+                                "change" -> "تغییر رمز"
+                                else -> "غیرفعال‌سازی"
+                            },
+                            onClick = {
+                                when (mode) {
+                                    "set", "change" -> {
+                                        val cleanNew = PinHasher.normalizeOrNull(pinNew)
+                                        when {
+                                            cleanNew == null -> {
+                                                pinError = "رمز باید بین ${PinHasher.MIN_LENGTH} تا " +
+                                                    "${PinHasher.MAX_LENGTH} رقم باشد."
+                                            }
+                                            cleanNew != PinHasher.normalizeOrNull(pinConfirm) -> {
+                                                pinError = "تکرار رمز با رمز جدید یکسان نیست."
+                                            }
+                                            mode == "set" -> {
+                                                store.setPin(cleanNew)
+                                                AppLockState.unlock()
+                                                pinMode = null
+                                                Toast.makeText(
+                                                    context,
+                                                    "قفل فعال شد. رمز ذخیره شد.",
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
+                                            else -> {
+                                                if (store.changePin(pinCurrent, cleanNew)) {
+                                                    AppLockState.unlock()
+                                                    pinMode = null
+                                                    Toast.makeText(
+                                                        context,
+                                                        "رمز تغییر کرد.",
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                } else {
+                                                    pinError = "رمز فعلی نادرست است."
+                                                }
+                                            }
+                                        }
+                                    }
+                                    else -> {
+                                        if (store.disableLock(pinCurrent)) {
+                                            AppLockState.lock()
+                                            pinMode = null
+                                            Toast.makeText(
+                                                context,
+                                                "قفل غیرفعال شد.",
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        } else {
+                                            pinError = "رمز فعلی نادرست است."
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                        PillButton(
+                            text = "انصراف",
+                            filled = false,
+                            onClick = { pinMode = null },
+                        )
+                    }
+                }
             }
         }
     }

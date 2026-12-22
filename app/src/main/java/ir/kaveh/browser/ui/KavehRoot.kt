@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -12,16 +14,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import ir.kaveh.browser.App
 import ir.kaveh.browser.browser.TabManager
+import ir.kaveh.browser.security.AppLockState
 import ir.kaveh.browser.ui.screens.AiScreen
 import ir.kaveh.browser.ui.screens.BookmarksScreen
 import ir.kaveh.browser.ui.screens.BrowserScreen
 import ir.kaveh.browser.ui.screens.DownloadsScreen
 import ir.kaveh.browser.ui.screens.HistoryScreen
 import ir.kaveh.browser.ui.screens.HomeScreen
+import ir.kaveh.browser.ui.screens.LockScreen
 import ir.kaveh.browser.ui.screens.ParentalScreen
 import ir.kaveh.browser.ui.screens.ProfilesScreen
 import ir.kaveh.browser.ui.screens.SettingsScreen
@@ -89,11 +97,47 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
     val config = App.theme.config
     KavehTheme(config) {
         val nav = remember { NavState() }
+        val store = App.store
         val palette = LocalKavehPalette.current
         val view = LocalView.current
-        val lightBars = when (nav.current) {
-            // Home and the browser/search pages always use the light Chrome-like palette.
-            KavehScreen.HOME, KavehScreen.BROWSER -> true
+        val fragmentActivity = activity as? FragmentActivity
+
+        // Re-lock the app whenever it leaves the foreground (but not on rotation, which the
+        // activity handles itself through configChanges).
+        val lifecycleOwner = LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner, store.lockEnabled) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP && store.lockEnabled &&
+                    !activity.isChangingConfigurations
+                ) {
+                    AppLockState.lock()
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+
+        val appLocked = store.lockEnabled && !AppLockState.unlocked
+        val activeIsPrivate = tabs.activeTab?.isPrivate == true
+
+        // Leaving the private tab re-arms the private-tab lock for the next visit.
+        LaunchedEffect(tabs.activeTabId) {
+            if (tabs.activeTab?.isPrivate != true) {
+                AppLockState.resetPrivate()
+            }
+        }
+
+        val privateLocked = !appLocked && store.lockPrivateTabs && activeIsPrivate &&
+            !AppLockState.privateUnlocked &&
+            (nav.current == KavehScreen.BROWSER || nav.current == KavehScreen.TABS)
+
+        // Home, the browser and the tab switcher always use the light Chrome-like palette;
+        // Chrome-style pages keep dark status-bar icons.
+        val lightBars = when {
+            appLocked || privateLocked -> true
+            nav.current == KavehScreen.HOME ||
+                nav.current == KavehScreen.BROWSER ||
+                nav.current == KavehScreen.TABS -> true
             else -> !palette.dark
         }
         SideEffect {
@@ -102,28 +146,50 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
             controller.isAppearanceLightNavigationBars = lightBars
         }
 
-        BackHandler(enabled = nav.stack.isNotEmpty()) {
+        BackHandler(enabled = nav.stack.isNotEmpty() && !appLocked && !privateLocked) {
             nav.back()
         }
 
         Box(modifier = Modifier.fillMaxSize()) {
             KavehBackground(config)
-            when (nav.current) {
-                KavehScreen.HOME -> HomeScreen(nav = nav, tabs = tabs)
-                KavehScreen.BROWSER -> BrowserScreen(activity = activity, nav = nav, tabs = tabs)
-                KavehScreen.TABS -> TabsScreen(nav = nav, tabs = tabs)
-                KavehScreen.BOOKMARKS -> BookmarksScreen(nav = nav, tabs = tabs)
-                KavehScreen.HISTORY -> HistoryScreen(nav = nav, tabs = tabs)
-                KavehScreen.DOWNLOADS -> DownloadsScreen(nav = nav)
-                KavehScreen.SETTINGS -> SettingsScreen(nav = nav, tabs = tabs)
-                KavehScreen.APPEARANCE -> ThemeStudioScreen(nav = nav)
-                KavehScreen.SUBSCRIPTION -> SubscriptionScreen(nav = nav)
-                KavehScreen.TOR_GATE -> TorGateScreen(nav = nav)
-                KavehScreen.TOR_SPACE -> TorSpaceScreen(nav = nav)
-                KavehScreen.AI -> AiScreen(nav = nav, tabs = tabs)
-                KavehScreen.PARENTAL -> ParentalScreen(nav = nav)
-                KavehScreen.SYNC -> SyncScreen(nav = nav)
-                KavehScreen.PROFILES -> ProfilesScreen(nav = nav, tabs = tabs)
+            when {
+                appLocked -> {
+                    LockScreen(
+                        activity = fragmentActivity,
+                        onUnlocked = {
+                            AppLockState.unlock()
+                            if (store.lockPrivateTabs && activeIsPrivate) {
+                                AppLockState.unlockPrivate()
+                            }
+                        },
+                    )
+                }
+                privateLocked -> {
+                    LockScreen(
+                        activity = fragmentActivity,
+                        title = "تب ناشناس قفل است",
+                        subtitle = "برای دیدن تب‌های ناشناس، رمز یا اثر انگشت را وارد کنید.",
+                        allowBiometric = store.biometricEnabled,
+                        onUnlocked = { AppLockState.unlockPrivate() },
+                    )
+                }
+                else -> when (nav.current) {
+                    KavehScreen.HOME -> HomeScreen(nav = nav, tabs = tabs)
+                    KavehScreen.BROWSER -> BrowserScreen(activity = activity, nav = nav, tabs = tabs)
+                    KavehScreen.TABS -> TabsScreen(nav = nav, tabs = tabs)
+                    KavehScreen.BOOKMARKS -> BookmarksScreen(nav = nav, tabs = tabs)
+                    KavehScreen.HISTORY -> HistoryScreen(nav = nav, tabs = tabs)
+                    KavehScreen.DOWNLOADS -> DownloadsScreen(nav = nav)
+                    KavehScreen.SETTINGS -> SettingsScreen(nav = nav, tabs = tabs)
+                    KavehScreen.APPEARANCE -> ThemeStudioScreen(nav = nav)
+                    KavehScreen.SUBSCRIPTION -> SubscriptionScreen(nav = nav)
+                    KavehScreen.TOR_GATE -> TorGateScreen(nav = nav)
+                    KavehScreen.TOR_SPACE -> TorSpaceScreen(nav = nav)
+                    KavehScreen.AI -> AiScreen(nav = nav, tabs = tabs)
+                    KavehScreen.PARENTAL -> ParentalScreen(nav = nav)
+                    KavehScreen.SYNC -> SyncScreen(nav = nav)
+                    KavehScreen.PROFILES -> ProfilesScreen(nav = nav, tabs = tabs)
+                }
             }
         }
     }

@@ -35,8 +35,8 @@ android {
         applicationId = "ir.kaveh.bor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
 
         buildConfigField("String", "BILLING_BASE_URL", quoted(billingBaseUrl.trim()))
         buildConfigField("String", "AD_SLOT_ID", quoted(adSlotId.trim()))
@@ -104,6 +104,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.webkit)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
