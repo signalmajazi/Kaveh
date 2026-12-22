@@ -85,6 +85,12 @@ private val DefaultPalette = KavehPalette(
 val LocalKavehPalette = compositionLocalOf { DefaultPalette }
 
 /**
+ * Kaveh's single, flat brand color (one green tone, no gradient) used for the «کاوه» wordmark
+ * and the Kaveh logo badge everywhere in the app.
+ */
+val KavehBrandColor = Color(0xFF0D8A7A)
+
+/**
  * Kaveh's own light palette (warm paper + deep teal) used for the home/search page and the
  * browser chrome. It stays light even when the user chose a dark theme for the rest of the app,
  * so search results and the address bar never turn black and unreadable.

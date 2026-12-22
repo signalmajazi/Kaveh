@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ir.kaveh.browser.BuildConfig
+import ir.kaveh.browser.ui.theme.KavehBrandColor
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 
 @Composable
@@ -486,14 +487,14 @@ fun KavehLogo(size: Dp = 44.dp) {
         modifier = Modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.32f))
-            .background(Brush.linearGradient(listOf(p.accent, p.accent2))),
+            .background(KavehBrandColor),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = "ک",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = p.onAccent,
+            color = Color.White,
         )
     }
 }

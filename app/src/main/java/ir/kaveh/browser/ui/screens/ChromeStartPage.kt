@@ -82,6 +82,7 @@ import ir.kaveh.browser.ui.components.KavehLogo
 import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
+import ir.kaveh.browser.ui.theme.KavehBrandColor
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.ui.theme.ThemeCatalog
 import ir.kaveh.browser.ui.theme.kavehFontFamily
@@ -589,12 +590,6 @@ fun ChromeStartPage(
 
 @Composable
 private fun KavehWordmark() {
-    val colors = listOf(
-        Color(0xFF0D8A7A),
-        Color(0xFF0B4F49),
-        Color(0xFF245E9E),
-        Color(0xFFB86E00),
-    )
     Box(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
@@ -602,7 +597,8 @@ private fun KavehWordmark() {
         Text(
             text = "کاوه",
             style = TextStyle(
-                brush = Brush.horizontalGradient(colors),
+                // One flat brand color only (no gradient) as requested for the Kaveh wordmark.
+                color = KavehBrandColor,
                 fontSize = 44.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = kavehFontFamily(),

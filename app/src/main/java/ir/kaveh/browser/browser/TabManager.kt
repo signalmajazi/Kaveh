@@ -15,6 +15,8 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -530,6 +532,13 @@ class TabManager(private val activity: Activity) {
     fun applyPagePolicy(webView: WebView, url: String) {
         val s = webView.settings
         s.userAgentString = if (App.store.desktopMode) DESKTOP_UA else defaultUserAgent
+        // Privacy: reject third-party cookies when the user enabled cross-site tracking protection.
+        runCatching {
+            CookieManager.getInstance()
+                .setAcceptThirdPartyCookies(webView, !App.store.blockThirdPartyCookies)
+        }
+        // Dark pages: let WebView darken light sites when the user enabled dark pages.
+        applyDarkPages(webView)
         if (App.tor.isArmed) {
             when (App.tor.securityLevel) {
                 TorSecurityLevel.STANDARD -> {
@@ -551,8 +560,27 @@ class TabManager(private val activity: Activity) {
         }
     }
 
+    private fun applyDarkPages(webView: WebView) {
+        val enabled = App.store.darkPages
+        runCatching {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, enabled)
+            }
+        }
+        runCatching {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+                WebSettingsCompat.setForceDark(
+                    webView.settings,
+                    if (enabled) WebSettingsCompat.FORCE_DARK_ON else WebSettingsCompat.FORCE_DARK_OFF,
+                )
+            }
+        }
+    }
+
     fun applySettingsToAll() {
-        tabs.forEach { applyPagePolicy(it.webView, it.url) }
+        tabs.forEach {
+            applyPagePolicy(it.webView, it.url)
+        }
         tabs.forEach { it.webView.reload() }
     }
 
@@ -573,6 +601,46 @@ class TabManager(private val activity: Activity) {
             CookieManager.getInstance().removeSessionCookies(null)
             CookieManager.getInstance().flush()
         }
+    }
+
+    // ------------------------------------------------------------------ save page as PDF
+
+    /**
+     * Opens the system print dialog for the active page. Android's print UI includes a
+     * "Save as PDF" printer, so the user can store the page as a PDF document. Returns false when
+     * there is no loaded page or the print service is unavailable.
+     */
+    fun printActivePage(): Boolean {
+        val tab = activeTab ?: return false
+        if (tab.isNewTabPage || tab.url.isBlank()) return false
+        return runCatching {
+            val printManager = activity.getSystemService(Context.PRINT_SERVICE) as PrintManager
+            val adapter = tab.webView.createPrintDocumentAdapter("Kaveh")
+            val attributes = PrintAttributes.Builder()
+                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                .build()
+            printManager.print("Kaveh", adapter, attributes)
+            true
+        }.getOrDefault(false)
+    }
+
+    // ------------------------------------------------------------------ tab utilities
+
+    /**
+     * Closes duplicate regular tabs (same URL, the first occurrence is kept). Private and Tor
+     * tabs are ignored so their isolated state is never touched. Returns how many were closed.
+     */
+    fun closeDuplicateTabs(): Int {
+        val seen = HashSet<String>()
+        val duplicates = ArrayList<String>()
+        tabs.forEach { tab ->
+            if (tab.isPrivate || tab.isTorSpace) return@forEach
+            val key = if (tab.isNewTabPage) "kaveh://newtab" else tab.url.trim()
+            if (key.isBlank()) return@forEach
+            if (!seen.add(key)) duplicates.add(tab.id)
+        }
+        duplicates.forEach { closeTab(it) }
+        return duplicates.size
     }
 
     // ------------------------------------------------------------------ find in page
@@ -701,16 +769,11 @@ class TabManager(private val activity: Activity) {
             userAgentString = defaultUserAgent
         }
 
-        // Keep pages light and Chrome-like: disable algorithmic darkening / force dark.
+        // Dark pages follow the user's setting (off by default so pages keep the light look).
+        applyDarkPages(webView)
         runCatching {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
-                WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, false)
-            }
-        }
-        runCatching {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
-                WebSettingsCompat.setForceDark(webView.settings, WebSettingsCompat.FORCE_DARK_OFF)
-            }
+            CookieManager.getInstance()
+                .setAcceptThirdPartyCookies(webView, !App.store.blockThirdPartyCookies)
         }
 
         webView.webViewClient = object : WebViewClient() {

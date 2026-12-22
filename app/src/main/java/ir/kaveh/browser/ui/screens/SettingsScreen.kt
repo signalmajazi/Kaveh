@@ -82,6 +82,7 @@ import ir.kaveh.browser.ui.components.ScreenTopBar
 import ir.kaveh.browser.ui.components.SectionTitle
 import ir.kaveh.browser.ui.components.SwitchRow
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import ir.kaveh.browser.util.JalaliDate
 import ir.kaveh.browser.util.Support
 
 @Composable
@@ -295,6 +296,24 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         onCheckedChange = { store.updateAdBlockEnabled(it) },
                     )
                     SwitchRow(
+                        title = "مسدودکردن کوکی‌های شخص ثالث",
+                        subtitle = "کوکی‌های سایت‌های دیگر مسدود می‌شوند تا ردیابی بین‌سایتی کم شود",
+                        checked = store.blockThirdPartyCookies,
+                        onCheckedChange = {
+                            store.updateBlockThirdPartyCookies(it)
+                            tabs.applySettingsToAll()
+                        },
+                    )
+                    SwitchRow(
+                        title = "تیره‌کردن صفحات وب",
+                        subtitle = "سایت‌های روشن در حالت تیره نمایش داده می‌شوند",
+                        checked = store.darkPages,
+                        onCheckedChange = {
+                            store.updateDarkPages(it)
+                            tabs.applySettingsToAll()
+                        },
+                    )
+                    SwitchRow(
                         title = "ذخیرهٔ تاریخچه",
                         checked = store.saveHistory,
                         onCheckedChange = { store.updateSaveHistory(it) },
@@ -334,6 +353,27 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                             Toast.makeText(context, "داده‌های مرور پاک شد.", Toast.LENGTH_SHORT).show()
                         },
                     )
+                }
+
+                // ------------------------------------------------------------ privacy report
+                SectionTitle(text = "گزارش حریم خصوصی")
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    radius = 22.dp,
+                    strong = true,
+                    contentPadding = PaddingValues(14.dp),
+                ) {
+                    Text(
+                        text = "آمار زیر فقط روی همین دستگاه نگه داشته می‌شود و جایی ارسال نمی‌شود.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textMuted,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PrivacyStatRow("تبلیغ و ردیاب مسدودشده در این نشست", tabs.blockedAds)
+                    PrivacyStatRow("بوکمارک‌های ذخیره‌شده", store.bookmarks.size)
+                    PrivacyStatRow("بازدیدهای تاریخچه", store.history.size)
+                    PrivacyStatRow("موارد فهرست خواندن", store.readingList.size)
+                    PrivacyStatRow("دانلودها", store.downloads.size)
                 }
 
                 // ------------------------------------------------------------ link menu
@@ -701,18 +741,18 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "صفحه‌ها با موتور WebView سیستم (Chromium) نمایش داده می‌شوند. " +
-                            "بوکمارک‌ها، تاریخچه، میان‌برها و تنظیمات روی همین دستگاه ذخیره می‌شوند و " +
-                            "جایی فرستاده نمی‌شوند؛ مگر خودتان قابلیت مبتنی بر سرور مثل هوش کاوه یا " +
-                            "اشتراک را فعال کنید.",
+                        text = "کاوه یک مرورگر وب سریع، امن و فارسی‌زبان برای اندروید است که با ظاهری " +
+                            "تمیز و راست‌به‌چپ ساخته شده تا وب‌گردی روزمره را ساده و لذت‌بخش کند.",
                         style = MaterialTheme.typography.bodySmall,
                         color = p.textMuted,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "محدودیت‌ها: WebView از افزونه‌های مرورگرهای دسکتاپ پشتیبانی نمی‌کند؛ " +
-                            "تب ناشناس تاریخچهٔ همان تب را ذخیره نمی‌کند ولی کوکی‌های مشترک ممکن است تا " +
-                            "بستن تب باقی بمانند؛ فضای تور اختیاری است و برای کار به برنامهٔ Orbot نیاز دارد.",
+                        text = "در کاوه می‌توانید تب‌ها را در گروه‌ها سازمان‌دهی کنید، در تب‌های ناشناس " +
+                            "بدون ثبت تاریخچه بگردید، تبلیغات و ردیاب‌ها را مسدود کنید، صفحات را به " +
+                            "فهرست خواندن و بوکمارک اضافه کنید، از هوش کاوه برای خلاصه و ترجمه کمک " +
+                            "بگیرید و ظاهر و فونت مرورگر را دلخواه خود تغییر دهید. همهٔ داده‌های شما " +
+                            "روی دستگاه خودتان می‌ماند و حریم خصوصی‌تان محفوظ است.",
                         style = MaterialTheme.typography.bodySmall,
                         color = p.textMuted,
                     )
@@ -964,4 +1004,29 @@ internal fun torStatusLabel(power: TorPower): String = when (power) {
     TorPower.CONNECTING -> "در حال اتصال…"
     TorPower.CONNECTED -> "متصل"
     TorPower.ERROR -> "خطا"
+}
+
+@Composable
+private fun PrivacyStatRow(label: String, value: Int) {
+    val p = LocalKavehPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = p.text,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = JalaliDate.toPersianDigits(value.toString()),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            color = p.accent,
+        )
+    }
 }

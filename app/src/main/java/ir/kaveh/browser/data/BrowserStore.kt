@@ -58,6 +58,10 @@ class BrowserStore(context: Context) {
         private set
     var linkMenuOpenInBackground by mutableStateOf(prefs.getBoolean(KEY_LINK_MENU_BACKGROUND, false))
         private set
+    var blockThirdPartyCookies by mutableStateOf(prefs.getBoolean(KEY_THIRD_PARTY_COOKIES, true))
+        private set
+    var darkPages by mutableStateOf(prefs.getBoolean(KEY_DARK_PAGES, false))
+        private set
     private var pinSalt: String = prefs.getString(KEY_PIN_SALT, "") ?: ""
     private var pinHash: String = prefs.getString(KEY_PIN_HASH, "") ?: ""
 
@@ -160,6 +164,8 @@ class BrowserStore(context: Context) {
         linkMenuPreview = prefs.getBoolean(KEY_LINK_MENU_PREVIEW, true)
         linkMenuImageActions = prefs.getBoolean(KEY_LINK_MENU_IMAGE, true)
         linkMenuOpenInBackground = prefs.getBoolean(KEY_LINK_MENU_BACKGROUND, false)
+        blockThirdPartyCookies = prefs.getBoolean(KEY_THIRD_PARTY_COOKIES, true)
+        darkPages = prefs.getBoolean(KEY_DARK_PAGES, false)
         pinSalt = prefs.getString(KEY_PIN_SALT, "") ?: ""
         pinHash = prefs.getString(KEY_PIN_HASH, "") ?: ""
         loadAll()
@@ -351,6 +357,18 @@ class BrowserStore(context: Context) {
     fun updateLinkMenuOpenInBackground(value: Boolean) {
         linkMenuOpenInBackground = value
         prefs.edit().putBoolean(KEY_LINK_MENU_BACKGROUND, value).apply()
+    }
+
+    /** When on, third-party cookies are rejected in every WebView (cross-site tracking protection). */
+    fun updateBlockThirdPartyCookies(value: Boolean) {
+        blockThirdPartyCookies = value
+        prefs.edit().putBoolean(KEY_THIRD_PARTY_COOKIES, value).apply()
+    }
+
+    /** When on, light web pages are rendered with the system's dark rendering. */
+    fun updateDarkPages(value: Boolean) {
+        darkPages = value
+        prefs.edit().putBoolean(KEY_DARK_PAGES, value).apply()
     }
 
     // ---------------------------------------------------------------- app lock (PIN + fingerprint)
@@ -680,6 +698,8 @@ class BrowserStore(context: Context) {
         const val KEY_LINK_MENU_PREVIEW = "link_menu_preview"
         const val KEY_LINK_MENU_IMAGE = "link_menu_image"
         const val KEY_LINK_MENU_BACKGROUND = "link_menu_background"
+        const val KEY_THIRD_PARTY_COOKIES = "block_third_party_cookies"
+        const val KEY_DARK_PAGES = "dark_pages"
         const val MAX_HISTORY = 300
         const val MAX_DOWNLOADS = 100
     }

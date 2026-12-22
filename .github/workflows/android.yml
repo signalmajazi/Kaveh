@@ -121,7 +121,7 @@ jobs:
           set -euo pipefail
           TAG="ci-latest"
           TITLE="کاوه — آخرین ساخت خودکار"
-          NOTES="آخرین APK ساخته‌شده توسط GitHub Actions از شاخهٔ main. فایل kaveh-debug.apk برای تست است و kaveh-release.apk نسخهٔ ریلیز است (تا وقتی کلید انتشار تنظیم نشود، با کلید دیباگ امضا می‌شود). نسخهٔ امضاشده با کلید ir.kaveh.bor در شاخهٔ apk-release قرار دارد: https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-0.6.0.apk"
+          NOTES="آخرین APK ساخته‌شده توسط GitHub Actions از شاخهٔ main. فایل kaveh-debug.apk برای تست است و kaveh-release.apk نسخهٔ ریلیز است (تا وقتی کلید انتشار تنظیم نشود، با کلید دیباگ امضا می‌شود). نسخهٔ امضاشده با کلید ir.kaveh.bor در شاخهٔ apk-release قرار دارد: https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-0.7.0.apk"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/kaveh-debug.apk dist/kaveh-release.apk --clobber
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --prerelease

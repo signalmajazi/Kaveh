@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
@@ -80,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.kaveh.browser.App
 import ir.kaveh.browser.R
 import ir.kaveh.browser.browser.BrowserTab
 import ir.kaveh.browser.browser.ClosedTab
@@ -91,6 +93,7 @@ import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
 import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
+import ir.kaveh.browser.ui.theme.KavehBrandColor
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.ui.theme.kavehFontFamily
 import ir.kaveh.browser.util.JalaliDate
@@ -136,6 +139,9 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
         tipDismissed = true
         runCatching { prefs.edit().putBoolean(KEY_TIPS_DISMISSED, true).apply() }
     }
+
+    fun isAddressable(tab: BrowserTab): Boolean =
+        !tab.isNewTabPage && tab.url.isNotBlank() && !tab.url.startsWith("about:")
 
     fun openBrowserOn(tab: BrowserTab) {
         tabs.capturePreview()
@@ -325,6 +331,67 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                 groupOptionsFor = group.id
             })
             if (tabs.tabs.isNotEmpty()) {
+                DialogActionRow(
+                    icon = Icons.Outlined.ContentCopy,
+                    title = "کپی نشانی همهٔ تب‌ها",
+                    onClick = {
+                        showTopMenu = false
+                        val urls = tabs.tabs.filter { isAddressable(it) }
+                        if (urls.isEmpty()) {
+                            Toast.makeText(context, "نشانی‌ای برای کپی وجود ندارد.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(
+                                ClipData.newPlainText("Kaveh tabs", urls.joinToString("\n") { it.url }),
+                            )
+                            Toast.makeText(
+                                context,
+                                "نشانی ${JalaliDate.toPersianDigits(urls.size.toString())} تب کپی شد.",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                )
+                DialogActionRow(
+                    icon = Icons.Outlined.BookmarkAdd,
+                    title = "بوکمارک‌کردن همهٔ تب‌ها",
+                    onClick = {
+                        showTopMenu = false
+                        var added = 0
+                        tabs.tabs.filter { isAddressable(it) }.forEach { tab ->
+                            if (!App.store.isBookmarked(tab.url)) {
+                                App.store.addBookmark(tab.title, tab.url)
+                                added += 1
+                            }
+                        }
+                        Toast.makeText(
+                            context,
+                            if (added > 0) {
+                                "${JalaliDate.toPersianDigits(added.toString())} تب به بوکمارک‌ها اضافه شد."
+                            } else {
+                                "همهٔ تب‌ها از قبل بوکمارک هستند."
+                            },
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                )
+                DialogActionRow(
+                    icon = Icons.Outlined.Close,
+                    title = "بستن تب‌های تکراری",
+                    onClick = {
+                        showTopMenu = false
+                        val closed = tabs.closeDuplicateTabs()
+                        Toast.makeText(
+                            context,
+                            if (closed > 0) {
+                                "${JalaliDate.toPersianDigits(closed.toString())} تب تکراری بسته شد."
+                            } else {
+                                "تب تکراری پیدا نشد."
+                            },
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                )
                 DialogActionRow(
                     icon = Icons.Outlined.Delete,
                     title = "بستن همهٔ تب‌ها",
@@ -868,14 +935,7 @@ private fun MiniNtpPreview() {
         Text(
             text = "کاوه",
             style = TextStyle(
-                brush = Brush.horizontalGradient(
-                    listOf(
-                        Color(0xFF4285F4),
-                        Color(0xFFEA4335),
-                        Color(0xFFFBBC05),
-                        Color(0xFF34A853),
-                    ),
-                ),
+                color = KavehBrandColor,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = kavehFontFamily(),

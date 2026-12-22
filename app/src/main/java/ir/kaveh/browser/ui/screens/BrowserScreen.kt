@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Settings
@@ -774,6 +775,17 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             onClick = {
                                 showMenu = false
                                 screenshot()
+                            },
+                        )
+                        MenuItem(
+                            icon = Icons.Outlined.Print,
+                            title = "ذخیرهٔ صفحه به PDF",
+                            subtitle = "در پنجرهٔ چاپ، «ذخیره به PDF» را انتخاب کنید",
+                            onClick = {
+                                showMenu = false
+                                if (!tabs.printActivePage()) {
+                                    toast("این صفحه را نمی‌توان به PDF ذخیره کرد.")
+                                }
                             },
                         )
 
