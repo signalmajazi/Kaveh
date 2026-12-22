@@ -9,7 +9,7 @@
 
 نسخهٔ آمادهٔ نصب — یک فایل واحد برای همهٔ معماری‌ها (arm64-v8a، armeabi-v7a، x86، x86_64) و گوشی‌های اندروید ۸ (API 26) به بالا، امضاشده با کلید `ir.kaveh.bor`:
 
-- [`Kaveh-0.3.0.apk`](https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-0.3.0.apk)
+- [`Kaveh-0.4.0.apk`](https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-0.4.0.apk)
 
 فایل APK را روی گوشی اندروید ۸ (API 26) یا بالاتر نصب کنید. برای نصب، اجازهٔ «نصب از منابع نامشخص» را برای مرورگر یا فایل‌منیجر فعال کنید.
 
