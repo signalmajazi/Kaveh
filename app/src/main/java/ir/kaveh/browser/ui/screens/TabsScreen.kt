@@ -304,26 +304,26 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
     // ---------------------------------------------------------------- dialogs
     if (showTopMenu) {
         ChromeDialogCard(title = "گزینه‌ها", onDismiss = { showTopMenu = false }) {
-            DialogActionRow(Icons.AutoMirrored.Outlined.ArrowBack, "بازگشت") {
+            DialogActionRow(Icons.AutoMirrored.Outlined.ArrowBack, "بازگشت", onClick = {
                 showTopMenu = false
                 if (!nav.back()) nav.home()
-            }
-            DialogActionRow(Icons.Outlined.Tab, "تب جدید") {
+            })
+            DialogActionRow(Icons.Outlined.Tab, "تب جدید", onClick = {
                 showTopMenu = false
                 openNewTab(isPrivate = false)
-            }
-            DialogActionRow(Icons.Outlined.Lock, "تب ناشناس") {
+            })
+            DialogActionRow(Icons.Outlined.Lock, "تب ناشناس", onClick = {
                 showTopMenu = false
                 openNewTab(isPrivate = true)
-            }
-            DialogActionRow(Icons.Outlined.Folder, "گروه جدید") {
+            })
+            DialogActionRow(Icons.Outlined.Folder, "گروه جدید", onClick = {
                 showTopMenu = false
                 val group = tabs.createGroup(
                     name = "گروه ${tabs.groups.size + 1}",
                     colorIndex = tabs.groups.size % TabGroupColors.size,
                 )
                 groupOptionsFor = group.id
-            }
+            })
             if (tabs.tabs.isNotEmpty()) {
                 DialogActionRow(
                     icon = Icons.Outlined.Delete,
@@ -1177,15 +1177,15 @@ private fun TabMenuDialog(
     ) {
         DialogActionRow(Icons.Outlined.OpenInNew, "باز کردن تب", onOpen)
         if (!tab.isNewTabPage && tab.url.isNotBlank()) {
-            DialogActionRow(Icons.Outlined.ContentCopy, "کپی نشانی") {
+            DialogActionRow(Icons.Outlined.ContentCopy, "کپی نشانی", onClick = {
                 runCatching {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     cm.setPrimaryClip(ClipData.newPlainText("نشانی", tab.url))
                     Toast.makeText(context, "نشانی کپی شد.", Toast.LENGTH_SHORT).show()
                 }
                 onDismiss()
-            }
-            DialogActionRow(Icons.Outlined.Share, "هم‌رسانی نشانی") {
+            })
+            DialogActionRow(Icons.Outlined.Share, "هم‌رسانی نشانی", onClick = {
                 runCatching {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -1194,7 +1194,7 @@ private fun TabMenuDialog(
                     context.startActivity(Intent.createChooser(send, "هم‌رسانی نشانی"))
                 }
                 onDismiss()
-            }
+            })
         }
         DialogActionRow(Icons.Outlined.SubdirectoryArrowLeft, "تب جدید داخل این تب", onNewChild)
         DialogActionRow(Icons.Outlined.Folder, "افزودن به گروه…", onGroup)

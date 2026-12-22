@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -320,7 +321,7 @@ private fun HomeBottomBar(
 }
 
 @Composable
-private fun BottomSlot(onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun RowScope.BottomSlot(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .weight(1f)
