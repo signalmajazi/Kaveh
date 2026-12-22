@@ -28,12 +28,12 @@
 
 یک فایل واحد برای همهٔ معماری‌ها (arm64-v8a، armeabi-v7a، x86، x86_64) و اندروید ۸ (API 26) به بالا:
 
-- لینک: `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.0.0.apk`
+- لینک: `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.1.0.apk`
 - شاخهٔ `apk-release` (اورفن؛ فقط APK و README)
-- ساخته‌شده از کامیت `9d52b0de1c2ba0b2bbbca6a3ba3a971e48087c55` شاخهٔ `main` (نسخهٔ 1.0.0، versionCode 10)
+- ساخته‌شده از کامیت `0085d2a82b10d253f4731726a0a76a8f812393b0` شاخهٔ `main` (نسخهٔ 1.1.0، versionCode 11)
 - امضا: APK Signature Scheme v2، RSA-4096، گواهی `CN=ir.kaveh.bor, O=Kaveh, C=IR`
 - اثر انگشت SHA-256 گواهی: `39:CB:2D:50:7A:FE:3C:E1:75:6A:62:F5:84:BE:0E:C9:D6:E2:55:6B:08:58:4B:AC:68:C0:6C:65:54:10:A2:8D`
-- SHA-256 فایل APK: `50403810d48ebeb47bd172be07d4fb24b791c892774ea6ae6db4db39057502bc`
+- SHA-256 فایل APK: `fd4998018b8299737ba437c78bdcdd0889c4a6028e7f9fc95cdfabe8f38d8956`
 
 تأیید: امضای v2 این فایل با کلید و گواهی بالا (RSA-4096/SHA-256)، هش محتوای طبق الگوریتم apksig و اثر انگشت گواهی بررسی شده و درست است. ورک‌فلوی `verify-apk.yml` هم APK منتشرشده را با `apksigner`، `aapt2` و `zipalign` بررسی می‌کند.
 

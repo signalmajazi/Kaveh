@@ -62,7 +62,7 @@ object PopularSites {
         PopularSite("snapp", "اسنپ", "Snapp", "https://snapp.ir", 0xFFE4F4EA, 0xFF2BB24C),
         PopularSite("hamrahman", "همراه من", "Hamrah-e Man", "https://my.mci.ir", 0xFFE8F1FC, 0xFF2D7FF0),
         PopularSite("varzesh3", "ورزش۳", "Varzesh3", "https://www.varzesh3.com", 0xFFE3F4F1, 0xFF1F9D8B),
-        PopularSite("bid", "بید", "Bid", "https://bid.ir", 0xFFFCF4DE, 0xFF7B4BC9),
+        PopularSite("balad", "بلد", "Balad", "https://balad.ir", 0xFFFCF4DE, 0xFF7B4BC9),
         PopularSite("dolateMan", "دولت من", "Dolat-e Man", "https://my.gov.ir", 0xFFE5F0FD, 0xFF2E7CD6),
         PopularSite("khabarfoori", "خبرفوری", "Khabarfoori", "https://khabarfoori.com", 0xFFE1F5EC, 0xFF169B62),
         PopularSite("cafevideo", "کافه ویدیو", "Cafe Video", "https://cafevideo.com", 0xFFFCE7EC, 0xFFD6335F),

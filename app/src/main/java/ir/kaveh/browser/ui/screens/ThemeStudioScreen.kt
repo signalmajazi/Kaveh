@@ -389,7 +389,7 @@ fun ThemeStudioScreen(nav: NavState) {
                     )
                     SwitchRow(
                         title = tr("نوار پایین مرورگر", "Browser bottom bar"),
-                        subtitle = tr("دکمه‌های قبلی، بعدی، خانه، تب‌ها و منو", "Back, forward, home, tabs and menu buttons"),
+                        subtitle = tr("دکمه‌های خانه، تب‌ها و منو", "Home, tabs and menu buttons"),
                         checked = config.showBottomBar,
                         onCheckedChange = { v ->
                             App.theme.update { it.copy(showBottomBar = v, presetId = "custom") }

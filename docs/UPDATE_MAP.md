@@ -23,11 +23,11 @@
 | بوکمارک/تاریخچه/خواندن | `ui/screens/LibraryScreens.kt`, `data/BrowserStore.kt` | — |
 | ستاره و هایلایت سایت | `data/BrowserStore.kt` (`siteRatings`, `highlightUrl`), `ui/screens/BrowserScreen.kt`, `ui/screens/TabsScreen.kt` | امتیاز ۱ تا ۵ در حافظهٔ مرورگر می‌ماند |
 | تنظیمات | `ui/screens/SettingsScreen.kt` | زبان، قفل، تبلیغات، موتور جست‌وجو، پشتیبانی (ایمیل پشت دکمه) |
-| ظاهر و تم | `ui/theme/KavehTheme.kt`, `ui/screens/ThemeStudioScreen.kt` | رنگ‌ها از پالت زندهٔ تم می‌آیند؛ هیچ پالت روشن ثابتی جایگزین نمی‌شود |
+| ظاهر و تم | `ui/theme/KavehTheme.kt`, `ui/theme/ThemeConfig.kt`, `ui/theme/KavehBackdrop.kt`, `ui/screens/ThemeStudioScreen.kt` | رنگ‌ها از پالت زندهٔ تم می‌آیند؛ صحنه‌های ترسیمی و سه عکس زمستانی داخلی (`bg_winter_*`) |
+| وب‌سایت‌های پربازدید | `ui/screens/PopularSitesScreen.kt`, `ui/KavehRoot.kt`, `ui/screens/ChromeStartPage.kt`, `ui/screens/HomeScreen.kt` | گرید چهارستونی سایت‌های ایرانی؛ `KavehScreen.POPULAR_SITES` |
 | زبان | `ui/i18n/Strings.kt`, `ui/KavehRoot.kt` (`key(language)`), `ui/theme/KavehTheme.kt` (`LayoutDirection`) | `tr("fa","en")` یک تابع معمولی است؛ با تغییر زبان کل درخت صفحه‌ها بازسازی می‌شود |
 | حساب، ایمیل و همگام‌سازی | `ui/screens/SyncScreen.kt`, `data/BrowserStore.kt` (`accountEmail`, `accountVerified`), `data/BackupCodec.kt` | ورود با ایمیل ← کد ۶ رقمی ← همگام‌سازی |
-| پنل مدیریت | `ui/screens/AdminPanelScreen.kt`, `data/BrowserStore.kt` (`adBanner*`, `ai*`), `ai/AiService.kt` | آمار، تبلیغات، هوش مصنوعی، کاربران؛ اتصال هاست در `docs/ADMIN_PANEL_API.md` |
-| هوش مصنوعی | `ui/screens/AiScreen.kt`, `ai/AiService.kt` | نشانی سرور از پنل مدیریت یا `AI_BASE_URL` ساخت |
+| هوش مصنوعی | `ui/screens/AiScreen.kt`, `ai/AiService.kt` | نشانی سرور از `AI_BASE_URL` ساخت |
 | پشتیبان | `data/BrowserStore.kt` (`backupJson`, `restoreBackupJson`), `ui/screens/SyncScreen.kt` | — |
 | تور | `ui/screens/TorScreens.kt`, `tor/*` | — |
 | کنترل والدین | `ui/screens/ParentalScreen.kt`, `parental/*` | — |
@@ -40,6 +40,7 @@
 | نسخه | حوزه‌ها | خلاصه |
 |---|---|---|
 | 0.7.0 | ظاهر و تم، تب‌ها، مستندات | وردمارک تک‌رنگ، دربارهٔ کاوه، PDF و تب‌های تودرتو |
+| 1.1.0 | ظاهر و تم، وب‌سایت‌های پربازدید، صفحهٔ اول و منو، تنظیمات، زبان، ساخت و انتشار | سه پس‌زمینهٔ عکسی زمستانی، استودیوی تم کامل، صفحهٔ وب‌سایت‌های پربازدید، حذف پنل مدیریت و کلید تبلیغات، غیرفعال‌سازی تور، تکمیل انگلیسی، نسخه 1.1.0 |
 | 1.0.0 | قفل و امنیت، شروع و جست‌وجو، صفحهٔ اول و منو، تب‌ها و گروه‌ها، دانلود و پخش، ستاره و هایلایت، تنظیمات، ظاهر و تم، زبان، حساب و همگام‌سازی، پنل مدیریت، مستندات | رمز با هر کاراکتر، صفحهٔ دانلود کامل با پخش، زبان انگلیسی، پارس‌گد، منوی برگشت‌پذیر، ستاره و اشتراک‌گذاری سایت، میان‌بر کشویی، هایلایت استوری، نوار گروه‌ها، ورود با ایمیل، پنل مدیریت، نقشهٔ بروزرسانی |
 
 ## چک‌لیست سریع هر بروزرسانی
