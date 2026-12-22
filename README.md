@@ -7,14 +7,13 @@
 
 ## دانلود و نصب
 
-آخرین APK ساخته‌شده توسط GitHub Actions از شاخهٔ `main`:
+نسخهٔ آمادهٔ نصب — یک فایل واحد برای همهٔ معماری‌ها (arm64-v8a، armeabi-v7a، x86، x86_64) و گوشی‌های اندروید ۸ (API 26) به بالا، امضاشده با کلید `ir.kaveh.bor`:
 
-- نسخهٔ تست (دیباگ): [`kaveh-debug.apk`](https://github.com/signalmajazi/Kaveh/releases/download/ci-latest/kaveh-debug.apk)
-- نسخهٔ ریلیز: [`kaveh-release.apk`](https://github.com/signalmajazi/Kaveh/releases/download/ci-latest/kaveh-release.apk)
+- [`Kaveh-0.2.0.apk`](https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-0.2.0.apk)
 
 فایل APK را روی گوشی اندروید ۸ (API 26) یا بالاتر نصب کنید. برای نصب، اجازهٔ «نصب از منابع نامشخص» را برای مرورگر یا فایل‌منیجر فعال کنید.
 
-> شناسهٔ برنامه `ir.kaveh.bor` است و کلید امضا هم به‌طور پیش‌فرض با نام مستعار `ir.kaveh.bor` ساخته می‌شود. نسخهٔ `debug` کنار نسخهٔ عادی نصب می‌شود (شناسهٔ `ir.kaveh.bor.debug`). نسخهٔ `release` تا وقتی کلید انتشار اختصاصی تنظیم نشود با کلید دیباگ امضا می‌شود و فقط برای تست است.
+> شناسهٔ برنامه `ir.kaveh.bor` است. APK این شاخه با APK Signature Scheme v2 و گواهی `CN=ir.kaveh.bor, O=Kaveh, C=IR` امضا شده است (اثر انگشت SHA-256 گواهی: `39:CB:2D:50:7A:FE:3C:E1:75:6A:62:F5:84:BE:0E:C9:D6:E2:55:6B:08:58:4B:AC:68:C0:6C:65:54:10:A2:8D`). نسخه‌های ساخت خودکار `ci-latest` تا وقتی Secretهای keystore تنظیم نشوند با کلید دیباگ امضا می‌شوند و فقط برای تست‌اند؛ نسخهٔ `debug` هم با شناسهٔ `ir.kaveh.bor.debug` جدا نصب می‌شود.
 
 ## امکانات
 

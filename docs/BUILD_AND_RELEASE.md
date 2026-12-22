@@ -24,11 +24,24 @@
 - `https://github.com/signalmajazi/Kaveh/releases/download/ci-latest/kaveh-debug.apk`
 - `https://github.com/signalmajazi/Kaveh/releases/download/ci-latest/kaveh-release.apk`
 
+### APK امضاشدهٔ منتشرشده
+
+یک فایل واحد برای همهٔ معماری‌ها (arm64-v8a، armeabi-v7a، x86، x86_64) و اندروید ۸ (API 26) به بالا:
+
+- لینک: `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-0.2.0.apk`
+- شاخهٔ `apk-release` (اورفن؛ فقط APK و README)
+- ساخته‌شده از کامیت `006fa057ed2ebb01a1ccd37ca5c1e8b2130b67b0` شاخهٔ `main` (نسخهٔ 0.2.0، versionCode 2)
+- امضا: APK Signature Scheme v2، RSA-4096، گواهی `CN=ir.kaveh.bor, O=Kaveh, C=IR`
+- اثر انگشت SHA-256 گواهی: `39:CB:2D:50:7A:FE:3C:E1:75:6A:62:F5:84:BE:0E:C9:D6:E2:55:6B:08:58:4B:AC:68:C0:6C:65:54:10:A2:8D`
+- SHA-256 فایل APK: `72cf8bab748ad74bc894256c43af62b90c7db685c6c4596c198ccc2565f6cca3`
+
+نکته: نسخه‌ای که قبلاً با کلید دیباگ (`CN=Android Debug`) نصب شده با این نسخه هم‌امضا نیست؛ برای نصب، ابتدا نسخهٔ قبلی را حذف کنید. کلید خصوصی این امضا در مخزن عمومی قرار ندارد.
+
 ### امضای نسخهٔ ریلیز
 
 شناسهٔ برنامه `ir.kaveh.bor` است (نسخهٔ دیباگ: `ir.kaveh.bor.debug`). namespace کد Kotlin همچنان `ir.kaveh.browser` است.
 
-اگر Secretهای زیر تنظیم نشوند، `app-release.apk` با کلید دیباگ امضا می‌شود (فقط برای تست). برای امضای واقعی:
+اگر Secretهای زیر تنظیم نشوند، `app-release.apk` با کلید دیباگ امضا می‌شود (فقط برای تست). برای اینکه ساخت‌های خودکار بعدی هم با همین امضا (`ir.kaveh.bor`) امضا شوند، همان keystore انتشار را در Secretها قرار دهید. برای ساخت کلید جدید:
 
 ```bash
 keytool -genkeypair -v -keystore kaveh-release.jks -alias ir.kaveh.bor \
