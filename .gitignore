@@ -1,0 +1,16 @@
+# Private / local workspace data (never publish)
+/uploads/
+/.noqte/
+/.idea/
+/.gradle/
+/build/
+/app/build/
+/local.properties
+*.iml
+*.keystore
+*.jks
+keystore.properties
+.env
+.DS_Store
+/tmp/
+node_modules/
