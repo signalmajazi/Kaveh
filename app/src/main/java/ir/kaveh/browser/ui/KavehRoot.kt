@@ -21,6 +21,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import ir.kaveh.browser.App
+import ir.kaveh.browser.browser.LinkTarget
 import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.security.AppLockState
 import ir.kaveh.browser.ui.screens.AiScreen
@@ -32,6 +33,7 @@ import ir.kaveh.browser.ui.screens.HomeScreen
 import ir.kaveh.browser.ui.screens.LockScreen
 import ir.kaveh.browser.ui.screens.ParentalScreen
 import ir.kaveh.browser.ui.screens.ProfilesScreen
+import ir.kaveh.browser.ui.screens.ReadingListScreen
 import ir.kaveh.browser.ui.screens.SettingsScreen
 import ir.kaveh.browser.ui.screens.SubscriptionScreen
 import ir.kaveh.browser.ui.screens.SyncScreen
@@ -50,6 +52,7 @@ enum class KavehScreen {
     BOOKMARKS,
     HISTORY,
     DOWNLOADS,
+    READING_LIST,
     SETTINGS,
     APPEARANCE,
     SUBSCRIPTION,
@@ -120,6 +123,20 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
         val appLocked = store.lockEnabled && !AppLockState.unlocked
         val activeIsPrivate = tabs.activeTab?.isPrivate == true
 
+        // Links sent to Kaveh from other apps (share sheet or "open with") are consumed here.
+        LaunchedEffect(tabs.pendingExternalLink) {
+            val incoming = tabs.consumeExternalLink() ?: return@LaunchedEffect
+            val (url, showMenu) = incoming
+            tabs.capturePreview()
+            if (showMenu) {
+                // Shared links show the action menu first so the user chooses where to open them.
+                tabs.showLinkMenu(LinkTarget(url = url, fromExternalApp = true))
+            } else {
+                tabs.newTab(url)
+            }
+            if (nav.current != KavehScreen.BROWSER) nav.go(KavehScreen.BROWSER)
+        }
+
         // Leaving the private tab re-arms the private-tab lock for the next visit.
         LaunchedEffect(tabs.activeTabId) {
             if (tabs.activeTab?.isPrivate != true) {
@@ -180,6 +197,7 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
                     KavehScreen.BOOKMARKS -> BookmarksScreen(nav = nav, tabs = tabs)
                     KavehScreen.HISTORY -> HistoryScreen(nav = nav, tabs = tabs)
                     KavehScreen.DOWNLOADS -> DownloadsScreen(nav = nav)
+                    KavehScreen.READING_LIST -> ReadingListScreen(nav = nav, tabs = tabs)
                     KavehScreen.SETTINGS -> SettingsScreen(nav = nav, tabs = tabs)
                     KavehScreen.APPEARANCE -> ThemeStudioScreen(nav = nav)
                     KavehScreen.SUBSCRIPTION -> SubscriptionScreen(nav = nav)

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Icon
@@ -73,6 +74,7 @@ import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
 import ir.kaveh.browser.ui.components.ActionRow
 import ir.kaveh.browser.ui.components.GlassCard
+import ir.kaveh.browser.ui.components.InfoNote
 import ir.kaveh.browser.ui.components.KavehLogo
 import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
@@ -334,6 +336,41 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     )
                 }
 
+                // ------------------------------------------------------------ link menu
+                SectionTitle(text = "منوی پیوند")
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    radius = 22.dp,
+                    strong = true,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                ) {
+                    InfoNote(
+                        text = "وقتی روی یک پیوند در صفحه نگه دارید، منوی اختصاصی کاوه باز می‌شود: " +
+                            "باز کردن در زبانهٔ جدید، ناشناس، گروه یا تودرتو، کپی نشانی و نوشتار، " +
+                            "دانلود، فهرست خواندن، بوکمارک و اشتراک‌گذاری. گزینه‌های زیر این منو را " +
+                            "شخصی‌سازی می‌کنند.",
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                    SwitchRow(
+                        title = "پیش‌نمایش صفحه در منو",
+                        subtitle = "عنوان و توضیح کوتاه صفحه پیش از باز شدن نمایش داده می‌شود",
+                        checked = store.linkMenuPreview,
+                        onCheckedChange = { store.updateLinkMenuPreview(it) },
+                    )
+                    SwitchRow(
+                        title = "گزینه‌های تصویر پیوند",
+                        subtitle = "ذخیره، کپی نشانی و باز کردن تصویری که پیوند روی آن است",
+                        checked = store.linkMenuImageActions,
+                        onCheckedChange = { store.updateLinkMenuImageActions(it) },
+                    )
+                    SwitchRow(
+                        title = "باز کردن در پس‌زمینه",
+                        subtitle = "پیوند بدون تغییر زبانهٔ فعلی در زبانهٔ تازه بارگذاری می‌شود",
+                        checked = store.linkMenuOpenInBackground,
+                        onCheckedChange = { store.updateLinkMenuOpenInBackground(it) },
+                    )
+                }
+
                 // ------------------------------------------------------------ lock & security
                 SectionTitle(text = "قفل و امنیت")
                 GlassCard(
@@ -441,6 +478,12 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         title = "دانلودها",
                         subtitle = "${store.downloads.size} فایل",
                         onClick = { nav.go(KavehScreen.DOWNLOADS) },
+                    )
+                    ActionRow(
+                        icon = Icons.Outlined.MenuBook,
+                        title = "فهرست خواندن",
+                        subtitle = "${store.readingList.size} مورد برای خواندن بعدی",
+                        onClick = { nav.go(KavehScreen.READING_LIST) },
                     )
                 }
 

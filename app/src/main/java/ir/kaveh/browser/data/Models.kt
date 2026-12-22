@@ -19,6 +19,12 @@ data class QuickLink(
     val colorIndex: Int = 0,
 )
 
+data class ReadingItem(
+    val title: String,
+    val url: String,
+    val addedAt: Long = System.currentTimeMillis(),
+)
+
 data class DownloadItem(
     val id: Long,
     val fileName: String,

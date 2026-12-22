@@ -29,6 +29,7 @@ class BrowserStore(context: Context) {
     val history = mutableStateListOf<HistoryEntry>()
     val quickLinks = mutableStateListOf<QuickLink>()
     val downloads = mutableStateListOf<DownloadItem>()
+    val readingList = mutableStateListOf<ReadingItem>()
     val customEngines = mutableStateListOf<SearchEngine>()
 
     var searchEngineId by mutableStateOf(prefs.getString(KEY_SEARCH_ENGINE, "google") ?: "google")
@@ -50,6 +51,12 @@ class BrowserStore(context: Context) {
     var biometricEnabled by mutableStateOf(prefs.getBoolean(KEY_BIOMETRIC_ENABLED, false))
         private set
     var lockPrivateTabs by mutableStateOf(prefs.getBoolean(KEY_LOCK_PRIVATE_TABS, false))
+        private set
+    var linkMenuPreview by mutableStateOf(prefs.getBoolean(KEY_LINK_MENU_PREVIEW, true))
+        private set
+    var linkMenuImageActions by mutableStateOf(prefs.getBoolean(KEY_LINK_MENU_IMAGE, true))
+        private set
+    var linkMenuOpenInBackground by mutableStateOf(prefs.getBoolean(KEY_LINK_MENU_BACKGROUND, false))
         private set
     private var pinSalt: String = prefs.getString(KEY_PIN_SALT, "") ?: ""
     private var pinHash: String = prefs.getString(KEY_PIN_HASH, "") ?: ""
@@ -138,6 +145,7 @@ class BrowserStore(context: Context) {
         history.clear()
         quickLinks.clear()
         downloads.clear()
+        readingList.clear()
         customEngines.clear()
         searchEngineId = prefs.getString(KEY_SEARCH_ENGINE, "google") ?: "google"
         adsEnabled = prefs.getBoolean(KEY_ADS_ENABLED, false)
@@ -149,6 +157,9 @@ class BrowserStore(context: Context) {
         lockEnabled = prefs.getBoolean(KEY_LOCK_ENABLED, false)
         biometricEnabled = prefs.getBoolean(KEY_BIOMETRIC_ENABLED, false)
         lockPrivateTabs = prefs.getBoolean(KEY_LOCK_PRIVATE_TABS, false)
+        linkMenuPreview = prefs.getBoolean(KEY_LINK_MENU_PREVIEW, true)
+        linkMenuImageActions = prefs.getBoolean(KEY_LINK_MENU_IMAGE, true)
+        linkMenuOpenInBackground = prefs.getBoolean(KEY_LINK_MENU_BACKGROUND, false)
         pinSalt = prefs.getString(KEY_PIN_SALT, "") ?: ""
         pinHash = prefs.getString(KEY_PIN_HASH, "") ?: ""
         loadAll()
@@ -182,6 +193,11 @@ class BrowserStore(context: Context) {
                 )
             }
         })
+        root.put("readingList", JSONArray().also { arr ->
+            readingList.forEach {
+                arr.put(JSONObject().put("title", it.title).put("url", it.url).put("addedAt", it.addedAt))
+            }
+        })
         return root.toString()
     }
 
@@ -191,6 +207,7 @@ class BrowserStore(context: Context) {
         val restoredBookmarks = mutableListOf<Bookmark>()
         val restoredHistory = mutableListOf<HistoryEntry>()
         val restoredQuick = mutableListOf<QuickLink>()
+        val restoredReading = mutableListOf<ReadingItem>()
         runCatching {
             val arr = root.optJSONArray("bookmarks") ?: JSONArray()
             for (i in 0 until arr.length()) {
@@ -232,14 +249,29 @@ class BrowserStore(context: Context) {
                 }
             }
         }
-        if (restoredBookmarks.isEmpty() && restoredHistory.isEmpty() && restoredQuick.isEmpty()) {
+        runCatching {
+            val arr = root.optJSONArray("readingList") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val url = o.optString("url")
+                if (url.isNotBlank()) {
+                    restoredReading.add(
+                        ReadingItem(o.optString("title"), url, o.optLong("addedAt")),
+                    )
+                }
+            }
+        }
+        if (restoredBookmarks.isEmpty() && restoredHistory.isEmpty() && restoredQuick.isEmpty() &&
+            restoredReading.isEmpty()
+        ) {
             throw IllegalArgumentException("فایل پشتیبان داده‌ای برای بازیابی ندارد.")
         }
         bookmarks.clear(); bookmarks.addAll(restoredBookmarks)
         history.clear(); history.addAll(restoredHistory)
         quickLinks.clear(); if (restoredQuick.isNotEmpty()) quickLinks.addAll(restoredQuick) else quickLinks.addAll(defaultQuickLinks())
-        persistBookmarks(); persistHistory(); persistQuickLinks()
-        return restoredBookmarks.size + restoredHistory.size + restoredQuick.size
+        readingList.clear(); readingList.addAll(restoredReading)
+        persistBookmarks(); persistHistory(); persistQuickLinks(); persistReadingList()
+        return restoredBookmarks.size + restoredHistory.size + restoredQuick.size + restoredReading.size
     }
 
     // ---------------------------------------------------------------- search engine
@@ -304,6 +336,21 @@ class BrowserStore(context: Context) {
     fun updateDesktopMode(value: Boolean) {
         desktopMode = value
         prefs.edit().putBoolean(KEY_DESKTOP_MODE, value).apply()
+    }
+
+    fun updateLinkMenuPreview(value: Boolean) {
+        linkMenuPreview = value
+        prefs.edit().putBoolean(KEY_LINK_MENU_PREVIEW, value).apply()
+    }
+
+    fun updateLinkMenuImageActions(value: Boolean) {
+        linkMenuImageActions = value
+        prefs.edit().putBoolean(KEY_LINK_MENU_IMAGE, value).apply()
+    }
+
+    fun updateLinkMenuOpenInBackground(value: Boolean) {
+        linkMenuOpenInBackground = value
+        prefs.edit().putBoolean(KEY_LINK_MENU_BACKGROUND, value).apply()
     }
 
     // ---------------------------------------------------------------- app lock (PIN + fingerprint)
@@ -376,6 +423,26 @@ class BrowserStore(context: Context) {
     fun removeBookmark(url: String) {
         bookmarks.removeAll { it.url == url }
         persistBookmarks()
+    }
+
+    // ---------------------------------------------------------------- reading list
+
+    fun isInReadingList(url: String): Boolean = readingList.any { it.url == url }
+
+    fun addReadingItem(title: String, url: String) {
+        if (url.isBlank() || isInReadingList(url)) return
+        readingList.add(0, ReadingItem(title.ifBlank { url }, url))
+        persistReadingList()
+    }
+
+    fun removeReadingItem(url: String) {
+        readingList.removeAll { it.url == url }
+        persistReadingList()
+    }
+
+    fun clearReadingList() {
+        readingList.clear()
+        persistReadingList()
     }
 
     // ---------------------------------------------------------------- history
@@ -483,6 +550,17 @@ class BrowserStore(context: Context) {
             }
         }
         runCatching {
+            readingList.clear()
+            val arr = JSONArray(prefs.getString(KEY_READING_LIST, "[]"))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val url = o.optString("url")
+                if (url.isNotBlank()) {
+                    readingList.add(ReadingItem(o.optString("title"), url, o.optLong("addedAt")))
+                }
+            }
+        }
+        runCatching {
             customEngines.clear()
             val arr = JSONArray(prefs.getString(KEY_CUSTOM_ENGINES, "[]"))
             for (i in 0 until arr.length()) {
@@ -560,6 +638,14 @@ class BrowserStore(context: Context) {
         prefs.edit().putString(KEY_DOWNLOADS, arr.toString()).apply()
     }
 
+    private fun persistReadingList() {
+        val arr = JSONArray()
+        readingList.forEach {
+            arr.put(JSONObject().put("title", it.title).put("url", it.url).put("addedAt", it.addedAt))
+        }
+        prefs.edit().putString(KEY_READING_LIST, arr.toString()).apply()
+    }
+
     private fun defaultQuickLinks(): List<QuickLink> = listOf(
         QuickLink("q1", "دیجی‌کالا", "https://www.digikala.com", 0),
         QuickLink("q2", "آپارات", "https://www.aparat.com", 1),
@@ -590,6 +676,10 @@ class BrowserStore(context: Context) {
         const val KEY_HISTORY = "history_json"
         const val KEY_QUICK_LINKS = "quick_links_json"
         const val KEY_DOWNLOADS = "downloads_json"
+        const val KEY_READING_LIST = "reading_list_json"
+        const val KEY_LINK_MENU_PREVIEW = "link_menu_preview"
+        const val KEY_LINK_MENU_IMAGE = "link_menu_image"
+        const val KEY_LINK_MENU_BACKGROUND = "link_menu_background"
         const val MAX_HISTORY = 300
         const val MAX_DOWNLOADS = 100
     }

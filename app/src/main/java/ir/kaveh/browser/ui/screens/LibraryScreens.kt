@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -266,6 +267,74 @@ fun DownloadsScreen(nav: NavState) {
                         icon = Icons.Outlined.Delete,
                         onClick = { store.clearDownloads() },
                     )
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun ReadingListScreen(nav: NavState, tabs: TabManager) {
+    val store = App.store
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            ScreenTopBar(
+                title = "فهرست خواندن",
+                subtitle = "${store.readingList.size} مورد برای خواندن بعدی",
+                onBack = { nav.back() },
+                trailing = {
+                    if (store.readingList.isNotEmpty()) {
+                        IconCircleButton(
+                            icon = Icons.Outlined.Delete,
+                            contentDescription = "پاک‌کردن فهرست خواندن",
+                            onClick = { store.clearReadingList() },
+                        )
+                    }
+                },
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+            ) {
+                InfoNote(
+                    text = "پیوندهایی که برای خواندن بعدی نگه داشته‌اید اینجا می‌مانند؛ " +
+                        "برای هر پیوند در صفحه نگه دارید و «افزودن به فهرست خواندن» را بزنید.",
+                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                )
+                if (store.readingList.isEmpty()) {
+                    EmptyState(
+                        icon = Icons.Outlined.MenuBook,
+                        title = "فهرست خواندن خالی است",
+                        subtitle = "روی هر پیوند در صفحه نگه دارید و «افزودن به فهرست خواندن» را بزنید.",
+                    )
+                } else {
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(6.dp),
+                    ) {
+                        store.readingList.toList().forEach { item ->
+                            LibraryRow(
+                                icon = Icons.Outlined.MenuBook,
+                                title = item.title.ifBlank { item.url },
+                                subtitle = "${UrlUtils.hostOf(item.url) ?: item.url} — ${JalaliDate.formatDateTime(item.addedAt)}",
+                                onClick = {
+                                    tabs.newTab(item.url)
+                                    nav.go(KavehScreen.BROWSER)
+                                },
+                                onDelete = { store.removeReadingItem(item.url) },
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(24.dp))
             }

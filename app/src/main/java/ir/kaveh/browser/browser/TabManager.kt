@@ -12,9 +12,13 @@ import android.graphics.Color
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.os.Message
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.HitTestResult
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
@@ -68,6 +72,19 @@ data class TabGroup(
     val collapsed: Boolean = false,
 )
 
+/**
+ * A link (or image) the user long-pressed on a page, or received from another app. The link
+ * action menu shows quick actions for it instead of the default WebView context menu.
+ */
+data class LinkTarget(
+    val url: String,
+    val text: String = "",
+    val isImage: Boolean = false,
+    val imageUrl: String? = null,
+    /** True when the link arrived from another app through a share/open intent. */
+    val fromExternalApp: Boolean = false,
+)
+
 /** Snapshot kept after closing a regular tab so the user can undo the close. */
 data class ClosedTab(
     val title: String,
@@ -100,6 +117,18 @@ class TabManager(private val activity: Activity) {
 
     /** Last regular tab that was closed, for the "undo close" bar in the tab switcher. */
     var lastClosed by mutableStateOf<ClosedTab?>(null)
+        private set
+
+    /** Link/image currently shown in the link action menu, or null when it is closed. */
+    var linkMenuTarget by mutableStateOf<LinkTarget?>(null)
+        private set
+
+    /** External link waiting to be opened from a VIEW/SEND intent, consumed by the UI. */
+    var pendingExternalLink by mutableStateOf<String?>(null)
+        private set
+
+    /** Whether the pending external link should open the link action menu first. */
+    var pendingExternalLinkMenu by mutableStateOf(false)
         private set
 
     /** Small cached preview bitmaps (by tab id) used by the Chrome-style tab grid. */
@@ -185,13 +214,52 @@ class TabManager(private val activity: Activity) {
     fun selectTab(id: String) {
         val tab = tabs.firstOrNull { it.id == id } ?: return
         tab.groupId?.let { gid -> setGroupCollapsed(gid, false) }
+        linkMenuTarget = null
         activeTabId = id
         pageError = null
         progress = 100
     }
 
+    // ------------------------------------------------------------------ link action menu
+
+    /** Called from MainActivity when another app opens or shares a link with Kaveh. */
+    fun receiveExternalLink(url: String, showMenu: Boolean) {
+        if (url.isBlank()) return
+        pendingExternalLink = url
+        pendingExternalLinkMenu = showMenu
+    }
+
+    /** Returns (url, showMenu) once and clears the pending external link. */
+    fun consumeExternalLink(): Pair<String, Boolean>? {
+        val url = pendingExternalLink ?: return null
+        val showMenu = pendingExternalLinkMenu
+        pendingExternalLink = null
+        pendingExternalLinkMenu = false
+        return url to showMenu
+    }
+
+    fun showLinkMenu(target: LinkTarget) {
+        linkMenuTarget = target
+    }
+
+    fun dismissLinkMenu() {
+        linkMenuTarget = null
+    }
+
+    /** Opens [url] as a background tab (no tab switch) in the active tab's group, if any. */
+    fun openLinkInBackground(url: String, groupId: String? = activeTab?.groupId): BrowserTab =
+        newTab(url = url, select = false, groupId = groupId)
+
+    /** Opens [url] in a fresh colored tab group and returns the group id. */
+    fun openLinkInNewGroup(url: String): String {
+        val group = createGroup(name = "گروه ${groups.size + 1}", colorIndex = groups.size)
+        newTab(url = url, groupId = group.id)
+        return group.id
+    }
+
     fun closeTab(id: String) {
         val tab = tabs.firstOrNull { it.id == id } ?: return
+        linkMenuTarget = null
         val groupId = tab.groupId
         val group = groupId?.let { gid -> groups.firstOrNull { it.id == gid } }
         // Private and Tor tabs are never restorable, so closing them really wipes their state.
@@ -227,6 +295,7 @@ class TabManager(private val activity: Activity) {
     }
 
     fun closeAll() {
+        linkMenuTarget = null
         tabs.toList().forEach { detachAndDestroy(it) }
         tabs.clear()
         groups.clear()
@@ -421,6 +490,7 @@ class TabManager(private val activity: Activity) {
             return
         }
         if (tab.id != activeTabId) selectTab(tab.id)
+        linkMenuTarget = null
         pageError = null
         tab.isNewTabPage = false
         tab.title = ""
@@ -700,7 +770,10 @@ class TabManager(private val activity: Activity) {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 tab.url = url ?: tab.url
                 tab.isNewTabPage = false
-                if (tab.id == activeTabId) pageError = null
+                if (tab.id == activeTabId) {
+                    pageError = null
+                    linkMenuTarget = null
+                }
                 applyPagePolicy(view, url ?: "")
             }
 
@@ -753,15 +826,106 @@ class TabManager(private val activity: Activity) {
         }
 
         webView.setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
-            startDownload(url, userAgent, contentDisposition, mimetype)
+            downloadUrl(url, contentDisposition, mimetype, userAgent)
+        }
+
+        wireLongPress(webView)
+    }
+
+    /**
+     * Long-press on a link or image opens Kaveh's own action menu instead of the WebView
+     * context menu. Long-press on plain text falls through so text selection still works.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun wireLongPress(webView: WebView) {
+        webView.setOnLongClickListener { v ->
+            val wv = v as? WebView ?: return@setOnLongClickListener false
+            val hit = wv.hitTestResult ?: return@setOnLongClickListener false
+            val extra = hit.extra.orEmpty()
+            when (hit.type) {
+                HitTestResult.SRC_ANCHOR_TYPE -> {
+                    if (extra.isBlank()) return@setOnLongClickListener false
+                    linkMenuTarget = LinkTarget(url = extra)
+                    refineLinkDetails(wv, extra)
+                    true
+                }
+                HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> {
+                    resolveImageAnchor(wv, extra)
+                    true
+                }
+                HitTestResult.IMAGE_TYPE -> {
+                    if (extra.isBlank()) return@setOnLongClickListener false
+                    linkMenuTarget = LinkTarget(url = extra, isImage = true, imageUrl = extra)
+                    refineLinkDetails(wv, extra)
+                    true
+                }
+                else -> false
+            }
         }
     }
 
-    private fun startDownload(
+    /** Fills in the link text and image URL once the focused DOM node reports them. */
+    private fun refineLinkDetails(webView: WebView, url: String) {
+        runCatching {
+            val handler = object : Handler(Looper.getMainLooper()) {
+                override fun handleMessage(msg: Message) {
+                    val data = msg.data ?: return
+                    val title = data.getString("title").orEmpty()
+                    val src = data.getString("src")?.takeIf { it.isNotBlank() }
+                    val current = linkMenuTarget ?: return
+                    if (current.url != url) return
+                    if (title.isBlank() && src == null) return
+                    linkMenuTarget = current.copy(
+                        text = if (title.isNotBlank()) title else current.text,
+                        imageUrl = src ?: current.imageUrl,
+                    )
+                }
+            }
+            webView.requestFocusNodeHref(handler.obtainMessage())
+        }
+    }
+
+    /** A linked image has two targets: the anchor URL and the image URL (hit-test extra). */
+    private fun resolveImageAnchor(webView: WebView, imageUrl: String) {
+        runCatching {
+            val handler = object : Handler(Looper.getMainLooper()) {
+                override fun handleMessage(msg: Message) {
+                    val data = msg.data
+                    val anchor = data?.getString("url")?.takeIf { it.isNotBlank() }
+                    val title = data?.getString("title").orEmpty()
+                    val src = data?.getString("src")?.takeIf { it.isNotBlank() } ?: imageUrl
+                    if (anchor == null) {
+                        if (src.isNotBlank() && App.store.linkMenuImageActions) {
+                            linkMenuTarget = LinkTarget(
+                                url = src,
+                                isImage = true,
+                                imageUrl = src,
+                            )
+                        }
+                    } else {
+                        linkMenuTarget = LinkTarget(
+                            url = anchor,
+                            text = title,
+                            isImage = App.store.linkMenuImageActions && src.isNotBlank(),
+                            imageUrl = src.takeIf { it.isNotBlank() },
+                        )
+                    }
+                }
+            }
+            webView.requestFocusNodeHref(handler.obtainMessage())
+        }.onFailure {
+            if (imageUrl.isNotBlank()) {
+                linkMenuTarget = LinkTarget(url = imageUrl, isImage = true, imageUrl = imageUrl)
+            }
+        }
+    }
+
+    /** Downloads [url] through Android's DownloadManager; shared by page downloads and the link menu. */
+    fun downloadUrl(
         url: String,
-        userAgent: String,
-        contentDisposition: String?,
-        mimetype: String?,
+        contentDisposition: String? = null,
+        mimetype: String? = null,
+        userAgent: String = defaultUserAgent,
     ) {
         if (App.tor.isArmed) {
             toast("در فضای تور دانلود غیرفعال است تا ترافیک از مسیر تور خارج نشود.")

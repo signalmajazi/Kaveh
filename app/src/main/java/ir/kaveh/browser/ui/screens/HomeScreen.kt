@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
@@ -68,8 +69,8 @@ import ir.kaveh.browser.util.JalaliDate
 import ir.kaveh.browser.util.Support
 
 /**
- * Chrome-like home screen: a clean light grey-blue start page with the rounded omnibox,
- * most-visited shortcuts, a Discover-like card, continue-browsing, and Chrome's bottom bar
+ * Kaveh home screen: a warm-paper start page with the compact search card,
+ * most-visited shortcuts, a Discover-like card, continue-browsing, and Kaveh's bottom bar
  * (menu, tab-count pill, new tab, home). The overflow menu holds bookmarks, history,
  * downloads, appearance, settings and support so the page itself stays uncluttered.
  */
@@ -137,21 +138,21 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                             Text(
                                 text = dateText,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color(0xFF5F6368),
+                                color = p.textMuted,
                             )
-                            Spacer(Modifier.width(10.dp))
-                            // Green avatar like Chrome's profile chip at the top-left.
+                            Spacer(Modifier.width(8.dp))
+                            // Kaveh profile badge.
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF0F6B50)),
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(p.accent),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = "ک",
-                                    color = Color.White,
-                                    fontSize = 14.sp,
+                                    color = p.onAccent,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
@@ -177,12 +178,12 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFF202124).copy(alpha = 0.32f))
+                        .background(Color(0xFF0B1F1C).copy(alpha = 0.42f))
                         .clickable(interactionSource = interaction, indication = null) { showMenu = false },
                 ) {
                     GlassCard(
                         strong = true,
-                        radius = 26.dp,
+                        radius = 20.dp,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
@@ -224,6 +225,10 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                                 showMenu = false
                                 nav.go(KavehScreen.DOWNLOADS)
                             }
+                            HomeMenuItem(Icons.Outlined.MenuBook, "فهرست خواندن") {
+                                showMenu = false
+                                nav.go(KavehScreen.READING_LIST)
+                            }
                             HomeMenuItem(Icons.Outlined.Palette, "تم و ظاهر") {
                                 showMenu = false
                                 nav.go(KavehScreen.APPEARANCE)
@@ -258,18 +263,19 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
 
 @Composable
 private fun HeaderIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
+    val p = LocalKavehPalette.current
     Box(
         modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
+            .size(34.dp)
+            .clip(RoundedCornerShape(10.dp))
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = description,
-            tint = Color(0xFF3C4043),
-            modifier = Modifier.size(22.dp),
+            tint = p.textMuted,
+            modifier = Modifier.size(19.dp),
         )
     }
 }
@@ -283,12 +289,12 @@ private fun HomeBottomBar(
     onHome: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val ink = Color(0xFF1F1F1F)
+    val ink = LocalKavehPalette.current.text
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
-            .padding(horizontal = 10.dp),
+            .height(46.dp)
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // RTL order mirrors Chrome's physical bar: home (right), +, tab pill, menu (left).
@@ -301,15 +307,15 @@ private fun HomeBottomBar(
         BottomSlot(onClick = onTabs) {
             Box(
                 modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .border(2.dp, ink, RoundedCornerShape(9.dp)),
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(1.6.dp, ink, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = JalaliDate.toPersianDigits(tabCount.toString()),
                     color = ink,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -325,8 +331,8 @@ private fun RowScope.BottomSlot(onClick: () -> Unit, content: @Composable () -> 
     Box(
         modifier = Modifier
             .weight(1f)
-            .height(54.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .height(46.dp)
+            .clip(RoundedCornerShape(12.dp))
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -340,7 +346,7 @@ private fun BarIcon(painter: Painter, description: String, tint: Color) {
         painter = painter,
         contentDescription = description,
         tint = tint,
-        modifier = Modifier.size(26.dp),
+        modifier = Modifier.size(22.dp),
     )
 }
 
@@ -355,21 +361,21 @@ private fun HomeMenuItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = tint ?: p.accent,
-            modifier = Modifier.size(21.dp),
+            modifier = Modifier.size(18.dp),
         )
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = tint ?: p.text,
         )
     }

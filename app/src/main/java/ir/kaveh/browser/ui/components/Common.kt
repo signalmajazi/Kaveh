@@ -121,7 +121,7 @@ fun IconCircleButton(
     modifier: Modifier = Modifier,
     tint: Color? = null,
     filled: Boolean = false,
-    size: Dp = 42.dp,
+    size: Dp = 38.dp,
 ) {
     val p = LocalKavehPalette.current
     val shape = CircleShape
@@ -173,7 +173,7 @@ fun PillButton(
             .clip(shape)
             .then(bg)
             .let { if (enabled) it.clickable { onClick() } else it }
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -227,7 +227,7 @@ fun SwitchRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
@@ -265,15 +265,15 @@ fun ActionRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(15.dp))
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .size(34.dp)
+                .clip(RoundedCornerShape(11.dp))
                 .background(p.glass),
             contentAlignment = Alignment.Center,
         ) {
@@ -281,7 +281,7 @@ fun ActionRow(
                 imageVector = icon,
                 contentDescription = null,
                 tint = tint ?: p.accent,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
         Spacer(Modifier.width(12.dp))
@@ -328,12 +328,12 @@ fun OptionChip(
             .clip(shape)
             .then(bg)
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             color = if (selected) p.onAccent else p.text,
         )

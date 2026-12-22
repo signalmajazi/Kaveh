@@ -100,7 +100,7 @@ private val TabsBackground = Color(0xFFEEF1F6)
 private val TabsCardBorder = Color(0xFFE1E5EC)
 private val TabsChip = Color(0xFFE3E8F0)
 private val TabsInk = Color(0xFF22324B)
-private val TabsMuted = Color(0xFF5F6368)
+private val TabsMuted = Color(0xFF566862)
 
 private const val KEY_TIPS_DISMISSED = "tabs_tip_dismissed"
 
@@ -821,7 +821,7 @@ private fun TabFavicon(tab: BrowserTab, fg: Color) {
         ) {
             Text(
                 text = "ک",
-                color = Color(0xFF1A73E8),
+                color = Color(0xFF0D8A7A),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
             )

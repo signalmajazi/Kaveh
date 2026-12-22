@@ -52,7 +52,7 @@ import ir.kaveh.browser.ui.theme.LocalKavehPalette
 
 /** Chrome tab-group colours (blue, red, green, orange, purple, teal, pink, yellow). */
 val TabGroupColors: List<Color> = listOf(
-    Color(0xFF1A73E8),
+    Color(0xFF0D8A7A),
     Color(0xFFD93025),
     Color(0xFF188038),
     Color(0xFFE37400),
@@ -78,7 +78,7 @@ fun ChromeDialogCard(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(Color.White)
-                .border(1.dp, Color(0xFFE8EAED), shape)
+                .border(1.dp, Color(0xFFDCE6E1), shape)
                 .padding(18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -93,7 +93,7 @@ fun ChromeDialogCard(
                     modifier = Modifier
                         .size(30.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFF1F3F4))
+                        .background(Color(0xFFEDF4F1))
                         .clickable { onDismiss() },
                     contentAlignment = Alignment.Center,
                 ) {

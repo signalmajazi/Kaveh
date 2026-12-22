@@ -1,5 +1,6 @@
 package ir.kaveh.browser
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,9 +23,56 @@ class MainActivity : FragmentActivity() {
         App.tor.onTurnedOff = { runOnUiThread { tabs.closeAllAndClear() } }
         App.tor.onAppStart()
 
+        handleIntent(intent)
+
         setContent {
             KavehRoot(activity = this, tabs = tabs)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (::tabs.isInitialized) handleIntent(intent)
+    }
+
+    /**
+     * Links opened with Kaveh from other apps (VIEW) load directly; shared text that contains a
+     * link (SEND) opens the link action menu first so the user chooses a tab or action.
+     */
+    private fun handleIntent(intent: Intent?) {
+        if (intent == null) return
+        when (intent.action) {
+            Intent.ACTION_VIEW -> {
+                val url = intent.dataString?.trim().orEmpty()
+                if (url.startsWith("http://", ignoreCase = true) ||
+                    url.startsWith("https://", ignoreCase = true)
+                ) {
+                    tabs.receiveExternalLink(url, showMenu = false)
+                }
+            }
+            Intent.ACTION_SEND -> {
+                if (intent.type?.startsWith("text/", ignoreCase = true) == true) {
+                    val url = extractUrl(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
+                    if (url != null) tabs.receiveExternalLink(url, showMenu = true)
+                }
+            }
+        }
+    }
+
+    private fun extractUrl(text: String): String? {
+        if (text.isBlank()) return null
+        val direct = Regex("https?://[^\\s<>\"']+").find(text)?.value
+        if (!direct.isNullOrBlank()) {
+            return direct.trimEnd('.', ',', ';', ')', ']', '}', '»', '،')
+        }
+        val bare = Regex("(?:^|\\s)((?:www\\.)?[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+(?:/[^\\s<>\"']*)?)")
+            .find(text)?.groupValues?.getOrNull(1)
+        if (!bare.isNullOrBlank() && bare.contains('.')) {
+            val candidate = if (bare.startsWith("http", ignoreCase = true)) bare else "https://$bare"
+            return candidate.trimEnd('.', ',', ';', ')', ']', '}', '»', '،')
+        }
+        return null
     }
 
     override fun onDestroy() {

@@ -86,26 +86,25 @@ import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.ui.theme.ThemeCatalog
 import ir.kaveh.browser.ui.theme.kavehFontFamily
 
-/** Light grey-blue Chrome new-tab background. */
-val NtpBackground = Color(0xFFF0F4F9)
-/** Slightly brighter card surface used on the new-tab page. */
-val NtpCard = Color(0xFFF8FAFD)
-/** Soft pill surface for the omnibox and small chips. */
-val NtpPill = Color(0xFFE4E9F2)
-/** Dark navy used by Chrome's tab-switcher control and active tab header. */
-val ChromeNavy = Color(0xFF1F3A70)
-/** Text colour on the light Chrome surfaces. */
-val ChromeInk = Color(0xFF202124)
+/** Warm paper background of Kaveh's start page. */
+val NtpBackground = Color(0xFFF7F4EC)
+/** Card surface used on the start page. */
+val NtpCard = Color(0xFFFFFFFF)
+/** Soft teal-tinted surface for the search box and small chips. */
+val NtpPill = Color(0xFFE2EFEA)
+/** Deep pine used by the tab-switcher control and active tab header. */
+val ChromeNavy = Color(0xFF0B4F49)
+/** Main text colour on Kaveh's light surfaces. */
+val ChromeInk = Color(0xFF132420)
 
 private const val UI_PREFS = "kaveh_ui_prefs"
 private const val KEY_FEED_DISMISSED = "home_feed_dismissed"
 
 /**
- * Chrome-style start/search page shared by the home screen and the built-in new-tab page of
- * every tab. Clean light grey-blue surface, coloured Kaveh wordmark, pill omnibox with lens,
- * voice search and engine badge, a rounded shortcuts card, a dismissible Discover-like card,
- * a continue-browsing card and local suggestions while typing. The advertising slot is only
- * shown when the user turns it on in Settings.
+ * Kaveh's start/search page shared by the home screen and the built-in new-tab page of every
+ * tab: a warm paper surface, teal Kaveh wordmark, compact search card with voice and image
+ * search, a shortcuts card, a dismissible tip card, continue-browsing and local suggestions
+ * while typing. The advertising slot is only shown when the user turns it on in Settings.
  */
 @Composable
 fun ChromeStartPage(
@@ -222,25 +221,26 @@ fun ChromeStartPage(
             Spacer(Modifier.height(4.dp))
         }
 
-        // ------------------------------------------------------------ Chrome omnibox
-        val barShape = RoundedCornerShape(50)
+        // ------------------------------------------------------------ compact search card
+        val barShape = RoundedCornerShape(16.dp)
         Row(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
-                .height(58.dp)
+                .height(50.dp)
                 .clip(barShape)
-                .background(NtpPill),
+                .background(NtpCard)
+                .border(1.dp, p.border, barShape),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Coloured engine badge on the leading (start) side, like Chrome's "G".
             Box(
                 modifier = Modifier
                     .padding(start = 8.dp)
-                    .size(36.dp),
+                    .size(32.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                EngineBadge(engine = engine, size = 28.dp)
+                EngineBadge(engine = engine, size = 24.dp)
             }
             BasicTextField(
                 value = query,
@@ -265,7 +265,7 @@ fun ChromeStartPage(
                         if (query.isEmpty()) {
                             Text(
                                 text = "جست‌وجو در ${engine.name} یا تایپ…",
-                                color = Color(0xFF5F6368),
+                                color = Color(0xFF566862),
                                 fontSize = 15.sp,
                                 fontFamily = kavehFontFamily(),
                                 maxLines = 1,
@@ -287,38 +287,38 @@ fun ChromeStartPage(
                     Icon(
                         painter = painterResource(R.drawable.ic_kv_close),
                         contentDescription = "پاک‌کردن",
-                        tint = Color(0xFF5F6368),
+                        tint = Color(0xFF566862),
                         modifier = Modifier.size(17.dp),
                     )
                 }
             }
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .clickable { startVoiceSearch() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Mic,
                     contentDescription = "جست‌وجوی صوتی",
-                    tint = ChromeInk,
-                    modifier = Modifier.size(22.dp),
+                    tint = p.textMuted,
+                    modifier = Modifier.size(18.dp),
                 )
             }
             Box(
                 modifier = Modifier
-                    .padding(end = 6.dp)
-                    .size(42.dp)
-                    .clip(CircleShape)
+                    .padding(end = 5.dp)
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .clickable { openUrl("https://lens.google.com") },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_kv_lens),
                     contentDescription = "جست‌وجوی تصویری",
-                    tint = ChromeInk,
-                    modifier = Modifier.size(23.dp),
+                    tint = p.textMuted,
+                    modifier = Modifier.size(19.dp),
                 )
             }
         }
@@ -369,7 +369,7 @@ fun ChromeStartPage(
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = if (item.kind == SuggestionKind.SEARCH) p.accent else Color(0xFF5F6368),
+                            tint = if (item.kind == SuggestionKind.SEARCH) p.accent else Color(0xFF566862),
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(14.dp))
@@ -385,7 +385,7 @@ fun ChromeStartPage(
                                 Text(
                                     text = item.subtitle,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF5F6368),
+                                    color = Color(0xFF566862),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -395,7 +395,7 @@ fun ChromeStartPage(
                             Icon(
                                 imageVector = Icons.Outlined.ChevronLeft,
                                 contentDescription = null,
-                                tint = Color(0xFF5F6368),
+                                tint = Color(0xFF566862),
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -404,7 +404,7 @@ fun ChromeStartPage(
                         (App.entitlement.has(Feature.AI_SEARCH) && query.isNotBlank())
                     ) {
                         HorizontalDivider(
-                            color = Color(0xFFE8EAED),
+                            color = Color(0xFFDCE6E1),
                             thickness = 1.dp,
                             modifier = Modifier.padding(start = 50.dp),
                         )
@@ -439,7 +439,7 @@ fun ChromeStartPage(
                             Text(
                                 text = "پاسخ با هوش مصنوعی کاوه",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF5F6368),
+                                color = Color(0xFF566862),
                             )
                         }
                         Icon(
@@ -465,7 +465,7 @@ fun ChromeStartPage(
                     Text(
                         text = "روی میان‌بر بزنید تا حذف شود",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF5F6368),
+                        color = Color(0xFF566862),
                         modifier = Modifier.weight(1f),
                     )
                     Text(
@@ -590,11 +590,10 @@ fun ChromeStartPage(
 @Composable
 private fun KavehWordmark() {
     val colors = listOf(
-        Color(0xFF4285F4),
-        Color(0xFFEA4335),
-        Color(0xFFFBBC05),
-        Color(0xFF34A853),
-        Color(0xFF4285F4),
+        Color(0xFF0D8A7A),
+        Color(0xFF0B4F49),
+        Color(0xFF245E9E),
+        Color(0xFFB86E00),
     )
     Box(
         modifier = Modifier.fillMaxWidth(),
@@ -604,7 +603,7 @@ private fun KavehWordmark() {
             text = "کاوه",
             style = TextStyle(
                 brush = Brush.horizontalGradient(colors),
-                fontSize = 50.sp,
+                fontSize = 44.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = kavehFontFamily(),
             ),
@@ -638,7 +637,7 @@ private fun EngineBadge(engine: SearchEngine, size: Dp) {
             .size(size)
             .clip(shape)
             .background(badge.bg)
-            .then(if (badge.outline) Modifier.border(1.dp, Color(0xFFDADCE0), shape) else Modifier),
+            .then(if (badge.outline) Modifier.border(1.dp, Color(0xFFD2E0DA), shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -660,7 +659,7 @@ private fun ShortcutsCard(
     onAdd: () -> Unit,
     onEdit: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(20.dp)
     Row(
         modifier = Modifier
             .padding(horizontal = 16.dp)
@@ -668,7 +667,7 @@ private fun ShortcutsCard(
             .clip(shape)
             .background(NtpCard)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 16.dp),
+            .padding(horizontal = 6.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -686,7 +685,7 @@ private fun ShortcutsCard(
             IconQuickTile(
                 title = "ویرایش",
                 painter = painterResource(R.drawable.ic_kv_edit),
-                tint = Color(0xFF5F6368),
+                tint = Color(0xFF566862),
                 onClick = onEdit,
             )
         }
@@ -786,7 +785,7 @@ private fun ContinueCard(
             Text(
                 text = "ادامهٔ مرور",
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF5F6368),
+                color = Color(0xFF566862),
             )
             Spacer(Modifier.height(3.dp))
             Text(
@@ -800,7 +799,7 @@ private fun ContinueCard(
             Text(
                 text = host,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF5F6368),
+                color = Color(0xFF566862),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -816,7 +815,7 @@ private fun ContinueCard(
             Icon(
                 imageVector = Icons.Outlined.History,
                 contentDescription = null,
-                tint = Color(0xFF1F3A70),
+                tint = Color(0xFF0B4F49),
                 modifier = Modifier.size(23.dp),
             )
         }
@@ -903,7 +902,7 @@ private fun AddQuickTile(onClick: () -> Unit) {
     IconQuickTile(
         title = "افزودن",
         icon = Icons.Outlined.Add,
-        tint = Color(0xFF1F3A70),
+        tint = Color(0xFF0B4F49),
         onClick = onClick,
     )
 }
@@ -918,17 +917,17 @@ private fun IconQuickTile(
 ) {
     Column(
         modifier = Modifier
-            .width(80.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .width(72.dp)
+            .clip(RoundedCornerShape(14.dp))
             .clickable { onClick() }
-            .padding(vertical = 4.dp),
+            .padding(vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(58.dp)
-                .clip(CircleShape)
-                .background(Color(0xFFE8EDF5)),
+                .size(50.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFFE2EFEA)),
             contentAlignment = Alignment.Center,
         ) {
             if (icon != null) {
@@ -936,14 +935,14 @@ private fun IconQuickTile(
                     imageVector = icon,
                     contentDescription = title,
                     tint = tint,
-                    modifier = Modifier.size(25.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             } else if (painter != null) {
                 Icon(
                     painter = painter,
                     contentDescription = title,
                     tint = tint,
-                    modifier = Modifier.size(23.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -951,7 +950,7 @@ private fun IconQuickTile(
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall,
-            color = Color(0xFF5F6368),
+            color = Color(0xFF566862),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

@@ -244,12 +244,12 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                 .navigationBarsPadding()
                 .imePadding(),
         ) {
-            // ------------------------------------------------------------ Chrome-like top bar
+            // ------------------------------------------------------------ compact top bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White)
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                    .background(p.glassStrong)
+                    .padding(horizontal = 2.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ChromeIconButton(
@@ -265,14 +265,14 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .height(38.dp)
                         .clip(pillShape)
                         .background(if (editing) Color.White else p.glass)
-                        .border(1.dp, if (editing) p.accent else p.glass, pillShape)
+                        .border(1.dp, if (editing) p.accent else p.border, pillShape)
                         .let { m ->
                             if (editing) m else m.clickable { startEditing() }
                         }
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val newTabPage = tab?.isNewTabPage == true || tab?.url.isNullOrBlank()
@@ -371,7 +371,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     )
                 }
             }
-            HorizontalDivider(color = Color(0xFFE8EAED), thickness = 1.dp)
+            HorizontalDivider(color = p.border, thickness = 1.dp)
 
             if (editing) {
                 LaunchedEffect(Unit) {
@@ -493,7 +493,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                 if (liveTab != null) {
                     val showsStartPage = liveTab.isNewTabPage || liveTab.url.isBlank()
                     if (showsStartPage) {
-                        // Built-in Chrome-like search page for new tabs instead of a blank WebView.
+                        // Built-in Kaveh search page for new tabs instead of a blank WebView.
                         ChromeStartPage(
                             nav = nav,
                             onOpenUrl = { url ->
@@ -518,7 +518,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color(0xFF202124).copy(alpha = 0.28f))
+                            .background(Color(0xFF0B1F1C).copy(alpha = 0.28f))
                             .padding(20.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -562,16 +562,16 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
 
             // ---------------------------------------------------------------- bottom bar
             if (showBottomBar) {
-                val barInk = Color(0xFF1F1F1F)
+                val barInk = p.text
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(NtpBackground)
-                        .padding(horizontal = 10.dp)
-                        .height(54.dp),
+                        .padding(horizontal = 8.dp)
+                        .height(46.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // RTL row mirrors Chrome's physical order: home (right), +, tab pill, menu (left).
+                    // RTL row mirrors the physical order: home (right), +, tab pill, menu (left).
                     ChromeBottomSlot(onClick = {
                         tabs.capturePreview()
                         nav.home()
@@ -591,15 +591,15 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     }) {
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .border(2.dp, barInk, RoundedCornerShape(9.dp)),
+                                .size(26.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(1.6.dp, barInk, RoundedCornerShape(8.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = JalaliDate.toPersianDigits(tabs.tabs.size.toString()),
                                 color = barInk,
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -616,7 +616,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF202124).copy(alpha = 0.32f))
+                    .background(Color(0xFF0B1F1C).copy(alpha = 0.32f))
                     .clickable(interactionSource = interaction, indication = null) { showMenu = false },
             ) {
                 val host = tabs.activeTab?.url?.let { UrlUtils.hostOf(it) }
@@ -654,7 +654,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             )
                         }
                         MenuItem(
-                            icon = Icons.Outlined.Add,
+                            iconRes = R.drawable.ic_kv_plus,
                             title = "تب جدید",
                             onClick = {
                                 showMenu = false
@@ -662,7 +662,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             },
                         )
                         MenuItem(
-                            icon = Icons.Outlined.Lock,
+                            iconRes = R.drawable.ic_kv_incognito,
                             title = "تب ناشناس جدید",
                             subtitle = "تاریخچه ذخیره نمی‌شود؛ کوکی‌ها فقط تا بستن تب",
                             onClick = {
@@ -671,7 +671,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             },
                         )
                         MenuItem(
-                            icon = Icons.Outlined.SubdirectoryArrowLeft,
+                            iconRes = R.drawable.ic_kv_child,
                             title = "تب داخلی جدید",
                             subtitle = "این صفحه به‌صورت تب تودرتو زیر همین تب باز می‌شود",
                             onClick = {
@@ -687,7 +687,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             },
                         )
                         MenuItem(
-                            icon = Icons.Outlined.Folder,
+                            iconRes = R.drawable.ic_kv_group,
                             title = "افزودن به گروه…",
                             subtitle = "گروه‌بندی رنگی و قابل جمع‌شدن تب‌ها",
                             onClick = {
@@ -696,7 +696,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             },
                         )
                         MenuItem(
-                            icon = Icons.Outlined.Tab,
+                            iconRes = R.drawable.ic_kv_grid,
                             title = "همهٔ تب‌ها",
                             onClick = {
                                 showMenu = false
@@ -705,7 +705,16 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             },
                         )
                         MenuItem(
-                            icon = if (bookmarked) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                            iconRes = R.drawable.ic_kv_reading,
+                            title = "فهرست خواندن",
+                            subtitle = "${store.readingList.size} مورد برای خواندن بعدی",
+                            onClick = {
+                                showMenu = false
+                                nav.go(KavehScreen.READING_LIST)
+                            },
+                        )
+                        MenuItem(
+                            iconRes = R.drawable.ic_kv_bookmark,
                             title = if (bookmarked) "حذف از بوکمارک‌ها" else "افزودن به بوکمارک‌ها",
                             onClick = {
                                 val current = tabs.activeTab
@@ -730,7 +739,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             },
                         )
                         MenuItem(
-                            icon = Icons.Outlined.Article,
+                            iconRes = R.drawable.ic_kv_reading,
                             title = "حالت مطالعه",
                             subtitle = "نمایش تمیز متن صفحه",
                             onClick = {
@@ -752,7 +761,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             },
                         )
                         MenuItem(
-                            icon = Icons.Outlined.Share,
+                            iconRes = R.drawable.ic_kv_share,
                             title = "اشتراک‌گذاری نشانی",
                             onClick = {
                                 showMenu = false
@@ -796,7 +805,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
 
                         if (tor.unlocked) {
                             MenuItem(
-                                icon = Icons.Outlined.Shield,
+                                iconRes = R.drawable.ic_kv_shield_check,
                                 title = "فضای تور",
                                 onClick = {
                                     showMenu = false
@@ -824,6 +833,18 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     }
                 }
             }
+        }
+
+        // ---------------------------------------------------------------- link action menu
+        val linkTarget = tabs.linkMenuTarget
+        if (linkTarget != null && !editing && !readerLoading && readerTitle == null) {
+            LinkMenuSheet(
+                activity = activity,
+                nav = nav,
+                tabs = tabs,
+                target = linkTarget,
+                onDismiss = { tabs.dismissLinkMenu() },
+            )
         }
 
         // ---------------------------------------------------------------- group picker
@@ -961,7 +982,7 @@ private fun ChromeIconButton(
     val p = LocalKavehPalette.current
     Box(
         modifier = Modifier
-            .size(42.dp)
+            .size(36.dp)
             .clip(RoundedCornerShape(50))
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
@@ -970,7 +991,7 @@ private fun ChromeIconButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = p.text,
-            modifier = Modifier.size(23.dp),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -980,8 +1001,8 @@ private fun RowScope.ChromeBottomSlot(onClick: () -> Unit, content: @Composable 
     Box(
         modifier = Modifier
             .weight(1f)
-            .height(54.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .height(46.dp)
+            .clip(RoundedCornerShape(12.dp))
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -995,7 +1016,7 @@ private fun ChromeBottomIcon(painter: Painter, description: String, tint: Color)
         painter = painter,
         contentDescription = description,
         tint = tint,
-        modifier = Modifier.size(26.dp),
+        modifier = Modifier.size(22.dp),
     )
 }
 
@@ -1036,7 +1057,8 @@ private fun ChromeBottomButton(
 
 @Composable
 private fun MenuItem(
-    icon: ImageVector,
+    icon: ImageVector? = null,
+    iconRes: Int? = null,
     title: String,
     onClick: () -> Unit,
     subtitle: String? = null,
@@ -1045,20 +1067,29 @@ private fun MenuItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 11.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = p.accent,
-            modifier = Modifier.size(21.dp),
-        )
+        if (iconRes != null) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = p.accent,
+                modifier = Modifier.size(18.dp),
+            )
+        } else if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = p.accent,
+                modifier = Modifier.size(18.dp),
+            )
+        }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge, color = p.text)
+            Text(text = title, style = MaterialTheme.typography.bodyMedium, color = p.text)
             if (!subtitle.isNullOrBlank()) {
                 Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = p.textMuted)
             }

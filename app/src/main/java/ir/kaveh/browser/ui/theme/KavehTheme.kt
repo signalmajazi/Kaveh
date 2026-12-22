@@ -85,27 +85,27 @@ private val DefaultPalette = KavehPalette(
 val LocalKavehPalette = compositionLocalOf { DefaultPalette }
 
 /**
- * Clean, light Chrome-like palette used for the home/search page and the browser chrome. It stays
- * light even when the user chose a dark theme for the rest of the app, so search results and the
- * address bar never turn black and unreadable.
+ * Kaveh's own light palette (warm paper + deep teal) used for the home/search page and the
+ * browser chrome. It stays light even when the user chose a dark theme for the rest of the app,
+ * so search results and the address bar never turn black and unreadable.
  */
 val ChromeLightPalette = KavehPalette(
     dark = false,
-    accent = Color(0xFF1A73E8),
-    accent2 = Color(0xFF174EA6),
+    accent = Color(0xFF0D8A7A),
+    accent2 = Color(0xFF245E9E),
     onAccent = Color.White,
-    text = Color(0xFF202124),
-    textMuted = Color(0xFF5F6368),
-    glass = Color(0xFFF1F3F4),
+    text = Color(0xFF132420),
+    textMuted = Color(0xFF566862),
+    glass = Color(0xFFEDF4F1),
     glassStrong = Color(0xFFFFFFFF),
-    border = Color(0xFFDADCE0),
-    bgBase = Color(0xFFFFFFFF),
-    bgTop = Color(0xFFFDFEFF),
-    bgMid = Color(0xFFF7F9FC),
-    bgBottom = Color(0xFFF1F4F8),
-    danger = Color(0xFFD93025),
-    success = Color(0xFF188038),
-    warning = Color(0xFFE37400),
+    border = Color(0xFFD2E0DA),
+    bgBase = Color(0xFFFAF8F2),
+    bgTop = Color(0xFFFFFDF8),
+    bgMid = Color(0xFFF3F8F5),
+    bgBottom = Color(0xFFE7F0EC),
+    danger = Color(0xFFC2413B),
+    success = Color(0xFF0E7C4A),
+    warning = Color(0xFFB86E00),
 )
 
 private fun buildPalette(config: ThemeConfig, dark: Boolean): KavehPalette {

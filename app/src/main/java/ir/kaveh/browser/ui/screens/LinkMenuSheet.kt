@@ -1,0 +1,626 @@
+package ir.kaveh.browser.ui.screens
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ir.kaveh.browser.App
+import ir.kaveh.browser.R
+import ir.kaveh.browser.browser.LinkTarget
+import ir.kaveh.browser.browser.TabManager
+import ir.kaveh.browser.browser.UrlUtils
+import ir.kaveh.browser.ui.KavehScreen
+import ir.kaveh.browser.ui.NavState
+import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.regex.Pattern
+
+/** Page title/description shown inline when the user asks for a link preview. */
+data class LinkPreview(
+    val title: String,
+    val description: String,
+    val host: String,
+)
+
+/**
+ * Fetches a small HTML preview (title + meta description) for a link without JavaScript.
+ * It refuses to run inside the Tor space so no direct request can leak out of that space.
+ */
+object LinkPreviewFetcher {
+
+    fun fetch(url: String, onResult: (LinkPreview?, String?) -> Unit) {
+        val main = Handler(Looper.getMainLooper())
+        fun deliver(preview: LinkPreview?, error: String?) {
+            main.post { onResult(preview, error) }
+        }
+        if (App.tor.isArmed) {
+            deliver(null, "در فضای تور پیش‌نمایش صفحه بارگذاری نمی‌شود.")
+            return
+        }
+        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
+            deliver(null, "پیش‌نمایش فقط برای نشانی‌های وب در دسترس است.")
+            return
+        }
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                val parsed = URL(url)
+                val host = parsed.host.orEmpty()
+                connection = (parsed.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                    instanceFollowRedirects = true
+                    requestMethod = "GET"
+                    setRequestProperty("Accept", "text/html,application/xhtml+xml")
+                    setRequestProperty(
+                        "User-Agent",
+                        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) " +
+                            "Kaveh/0.6 Mobile Safari/537.36",
+                    )
+                }
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    deliver(null, "پیش‌نمایش در دسترس نیست (کد $code).")
+                    return@Thread
+                }
+                val type = connection.contentType.orEmpty()
+                if (type.isNotBlank() && !type.contains("html", ignoreCase = true)) {
+                    deliver(LinkPreview(host, "این نشانی یک فایل یا صفحهٔ وب معمولی نیست.", host), null)
+                    return@Thread
+                }
+                val html = connection.inputStream.bufferedReader().use { reader ->
+                    val buffer = CharArray(8192)
+                    val out = StringBuilder()
+                    var total = 0
+                    while (total < 96_000) {
+                        val n = reader.read(buffer)
+                        if (n <= 0) break
+                        out.append(buffer, 0, n)
+                        total += n
+                    }
+                    out.toString()
+                }
+                val title = extractTitle(html).ifBlank { host }
+                val description = extractDescription(html)
+                deliver(LinkPreview(title, description, host), null)
+            } catch (t: Throwable) {
+                deliver(null, "پیش‌نمایش صفحه دریافت نشد.")
+            } finally {
+                runCatching { connection?.disconnect() }
+            }
+        }.start()
+    }
+
+    private fun extractTitle(html: String): String {
+        val m = Pattern.compile(
+            "<title[^>]*>(.*?)</title>",
+            Pattern.CASE_INSENSITIVE or Pattern.DOTALL,
+        ).matcher(html)
+        if (!m.find()) return ""
+        return cleanHtml(m.group(1).orEmpty())
+    }
+
+    private fun extractDescription(html: String): String {
+        val patterns = listOf(
+            "<meta[^>]+name=[\"']description[\"'][^>]+content=[\"']([^\"']*)[\"']",
+            "<meta[^>]+content=[\"']([^\"']*)[\"'][^>]+name=[\"']description[\"']",
+            "<meta[^>]+property=[\"']og:description[\"'][^>]+content=[\"']([^\"']*)[\"']",
+            "<meta[^>]+content=[\"']([^\"']*)[\"'][^>]+property=[\"']og:description[\"']",
+        )
+        for (p in patterns) {
+            val m = Pattern.compile(p, Pattern.CASE_INSENSITIVE or Pattern.DOTALL).matcher(html)
+            if (m.find()) {
+                val text = cleanHtml(m.group(1).orEmpty())
+                if (text.isNotBlank()) return text
+            }
+        }
+        return ""
+    }
+
+    private fun cleanHtml(raw: String): String = raw
+        .replace(Pattern.compile("<[^>]+>"), " ")
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace(Pattern.compile("\\s+"), " ")
+        .trim()
+        .take(240)
+}
+
+private data class LinkAction(
+    val icon: Int,
+    val label: String,
+    val tint: Color? = null,
+    val onClick: () -> Unit,
+)
+
+/**
+ * Kaveh's own link action menu. It replaces Chrome's long list with a compact, colorful grid of
+ * tiles that is faster to scan: browser tabs and groups, privacy, clipboard, download, reading
+ * list, bookmark, share, page preview and image actions.
+ */
+@Composable
+fun LinkMenuSheet(
+    activity: Activity,
+    nav: NavState,
+    tabs: TabManager,
+    target: LinkTarget,
+    onDismiss: () -> Unit,
+) {
+    val p = LocalKavehPalette.current
+    val store = App.store
+    val context = LocalContext.current
+    val interaction = remember { MutableInteractionSource() }
+    val url = target.url.trim()
+    val host = remember(url) {
+        UrlUtils.hostOf(url).orEmpty().ifBlank {
+            runCatching { java.net.URI(url).host }.getOrNull().orEmpty()
+        }
+    }
+    val imageUrl = target.imageUrl?.takeIf { it.isNotBlank() }
+    val title = target.text.trim().ifBlank { host.ifBlank { url } }
+
+    var preview by remember(target) { mutableStateOf<LinkPreview?>(null) }
+    var previewLoading by remember(target) { mutableStateOf(false) }
+    var previewError by remember(target) { mutableStateOf<String?>(null) }
+
+    BackHandler { onDismiss() }
+
+    fun toast(message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    fun copy(label: String, value: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val ok = runCatching {
+            clipboard?.setPrimaryClip(ClipData.newPlainText(label, value))
+        }.isSuccess && clipboard != null
+        toast(if (ok) "$label کپی شد." else "کپی ممکن نشد.")
+    }
+
+    fun share(value: String) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, value)
+        }
+        runCatching { activity.startActivity(Intent.createChooser(send, "اشتراک‌گذاری پیوند")) }
+    }
+
+    fun openExternally() {
+        runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            .onFailure { toast("برنامه‌ای برای باز کردن این نشانی پیدا نشد.") }
+    }
+
+    fun goBrowser() {
+        if (nav.current != KavehScreen.BROWSER) nav.go(KavehScreen.BROWSER)
+    }
+
+    val bookmarked = url.isNotBlank() && store.isBookmarked(url)
+    val inReadingList = url.isNotBlank() && store.isInReadingList(url)
+
+    fun openPreview() {
+        if (previewLoading) return
+        if (imageUrl != null && url == imageUrl) {
+            previewError = "این نشانی به یک تصویر اشاره می‌کند؛ برای دیدنش آن را باز کنید."
+            return
+        }
+        previewLoading = true
+        previewError = null
+        preview = null
+        LinkPreviewFetcher.fetch(url) { result, error ->
+            previewLoading = false
+            if (result != null) {
+                preview = result
+            } else {
+                previewError = error ?: "پیش‌نمایش صفحه دریافت نشد."
+            }
+        }
+    }
+
+    val actions = mutableListOf<LinkAction>()
+
+    actions += LinkAction(R.drawable.ic_kv_open_new, "باز کردن در زبانهٔ جدید") {
+        onDismiss()
+        tabs.dismissLinkMenu()
+        tabs.newTab(url)
+        goBrowser()
+    }
+    actions += LinkAction(R.drawable.ic_kv_incognito, "باز کردن در زبانهٔ ناشناس") {
+        onDismiss()
+        tabs.dismissLinkMenu()
+        tabs.newTab(url, isPrivate = true)
+        goBrowser()
+    }
+    actions += LinkAction(R.drawable.ic_kv_group, "باز کردن در گروه جدید") {
+        onDismiss()
+        tabs.dismissLinkMenu()
+        tabs.openLinkInNewGroup(url)
+        goBrowser()
+    }
+    actions += LinkAction(R.drawable.ic_kv_child, "باز کردن در زبانهٔ تودرتو") {
+        onDismiss()
+        tabs.dismissLinkMenu()
+        tabs.openChildTab(url, tabs.activeTabId)
+        goBrowser()
+    }
+    if (store.linkMenuOpenInBackground) {
+        actions += LinkAction(R.drawable.ic_kv_window, "باز کردن در پس‌زمینه") {
+            onDismiss()
+            tabs.dismissLinkMenu()
+            tabs.openLinkInBackground(url)
+            toast("در پس‌زمینه باز شد.")
+        }
+    }
+    if (store.linkMenuPreview) {
+        actions += LinkAction(R.drawable.ic_kv_eye, "پیش‌نمایش صفحه") { openPreview() }
+    }
+    actions += LinkAction(R.drawable.ic_kv_copy, "کپی نشانی پیوند") {
+        onDismiss()
+        tabs.dismissLinkMenu()
+        copy("نشانی پیوند", url)
+    }
+    if (target.text.isNotBlank()) {
+        actions += LinkAction(R.drawable.ic_kv_copy_text, "کپی نوشتار پیوند") {
+            onDismiss()
+            tabs.dismissLinkMenu()
+            copy("نوشتار پیوند", target.text)
+        }
+    }
+    actions += LinkAction(R.drawable.ic_kv_download, "دانلود پیوند") {
+        onDismiss()
+        tabs.dismissLinkMenu()
+        tabs.downloadUrl(url)
+    }
+    actions += LinkAction(
+        icon = R.drawable.ic_kv_reading,
+        label = if (inReadingList) "حذف از فهرست خواندن" else "افزودن به فهرست خواندن",
+    ) {
+        onDismiss()
+        tabs.dismissLinkMenu()
+        if (inReadingList) {
+            store.removeReadingItem(url)
+            toast("از فهرست خواندن حذف شد.")
+        } else {
+            store.addReadingItem(title, url)
+            toast("به فهرست خواندن اضافه شد.")
+        }
+    }
+    actions += LinkAction(
+        icon = R.drawable.ic_kv_bookmark,
+        label = if (bookmarked) "حذف از بوکمارک‌ها" else "افزودن به بوکمارک‌ها",
+    ) {
+        onDismiss()
+        tabs.dismissLinkMenu()
+        if (bookmarked) {
+            store.removeBookmark(url)
+            toast("از بوکمارک‌ها حذف شد.")
+        } else {
+            store.addBookmark(title, url)
+            toast("به بوکمارک‌ها اضافه شد.")
+        }
+    }
+    actions += LinkAction(R.drawable.ic_kv_share, "اشتراک‌گذاری پیوند") {
+        onDismiss()
+        tabs.dismissLinkMenu()
+        share(url)
+    }
+    actions += LinkAction(R.drawable.ic_kv_external, "باز کردن با برنامهٔ دیگر") {
+        onDismiss()
+        tabs.dismissLinkMenu()
+        openExternally()
+    }
+
+    val imageActions = mutableListOf<LinkAction>()
+    if (store.linkMenuImageActions && imageUrl != null && imageUrl != url) {
+        imageActions += LinkAction(R.drawable.ic_kv_download, "ذخیرهٔ تصویر") {
+            onDismiss()
+            tabs.dismissLinkMenu()
+            tabs.downloadUrl(imageUrl, mimetype = null)
+        }
+        imageActions += LinkAction(R.drawable.ic_kv_copy, "کپی نشانی تصویر") {
+            onDismiss()
+            tabs.dismissLinkMenu()
+            copy("نشانی تصویر", imageUrl)
+        }
+        imageActions += LinkAction(R.drawable.ic_kv_open_new, "باز کردن تصویر") {
+            onDismiss()
+            tabs.dismissLinkMenu()
+            tabs.newTab(imageUrl)
+            goBrowser()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0B1F1C).copy(alpha = 0.42f))
+            .clickable(interactionSource = interaction, indication = null) { onDismiss() },
+    ) {
+        androidx.compose.foundation.layout.Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 10.dp, vertical = 10.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(p.glassStrong)
+                .border(1.dp, p.border, RoundedCornerShape(26.dp))
+                .clickable(interactionSource = interaction, indication = null) {}
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = 8.dp)
+                    .size(width = 34.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(p.border),
+            )
+
+            // -------------------------------------------------------- link header card
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(p.glass)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(p.accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = (host.ifBlank { "ک" }).firstOrNull()?.uppercase() ?: "ک",
+                        color = p.accent,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = preview?.title?.takeIf { it.isNotBlank() } ?: title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = p.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = host.ifBlank { url },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            // -------------------------------------------------------- inline preview
+            if (previewLoading || preview != null || previewError != null) {
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(p.accent.copy(alpha = 0.08f))
+                        .border(1.dp, p.accent.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    when {
+                        previewLoading -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(
+                                color = p.accent,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "در حال گرفتن پیش‌نمایش صفحه…",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = p.textMuted,
+                            )
+                        }
+                        preview != null -> {
+                            val pv = preview!!
+                            Text(
+                                text = pv.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = p.text,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (pv.description.isNotBlank()) {
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = pv.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = p.textMuted,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SmallActionButton(text = "باز کردن") {
+                                    onDismiss()
+                                    tabs.dismissLinkMenu()
+                                    tabs.newTab(url)
+                                    goBrowser()
+                                }
+                                SmallActionButton(text = "از نو") { openPreview() }
+                            }
+                        }
+                        else -> Text(
+                            text = previewError ?: "پیش‌نمایش در دسترس نیست.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.warning,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                ActionGrid(actions = actions)
+                if (imageActions.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "تصویر پیوند",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = p.textMuted,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                    )
+                    ActionGrid(actions = imageActions)
+                }
+                Spacer(Modifier.height(2.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionGrid(actions: List<LinkAction>) {
+    val p = LocalKavehPalette.current
+    val rows = actions.chunked(3)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        rows.forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                row.forEach { action ->
+                    ActionTile(
+                        action = action,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                repeat(3 - row.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionTile(action: LinkAction, modifier: Modifier = Modifier) {
+    val p = LocalKavehPalette.current
+    val tint = action.tint ?: p.accent
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(p.glass)
+            .clickable { action.onClick() }
+            .padding(horizontal = 4.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(tint.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(action.icon),
+                contentDescription = action.label,
+                tint = tint,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(
+            text = action.label,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            color = p.text,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SmallActionButton(text: String, onClick: () -> Unit) {
+    val p = LocalKavehPalette.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(p.accent)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = p.onAccent,
+        )
+    }
+}
