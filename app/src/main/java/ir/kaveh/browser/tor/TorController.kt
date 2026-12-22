@@ -29,17 +29,14 @@ enum class TorSecurityLevel(
     STANDARD(
         "استاندارد", "Standard",
         "همهٔ قابلیت‌ها فعال است؛ مناسب بیشتر سایت‌ها.", "All features are enabled; works with most sites.",
-        "All features are enabled; works with most sites.",
     ),
     SAFER(
         "امن‌تر", "Safer",
         "اسکریپت‌ها فقط روی سایت‌های HTTPS اجرا می‌شوند.", "Scripts run only on HTTPS sites.",
-        "Scripts run only on HTTPS sites.",
     ),
     SAFEST(
         "امن‌ترین", "Safest",
-        "اسکریپت و تصویر غیرفعال است؛ برای بیشترین حریم خصوصی.", "Scripts and images are disabled; maximum privacy.",
-        "Scripts and images are disabled; for maximum privacy.",
+        "اسکریپت و تصویر غیرفعال است؛ برای بیشترین حریم خصوصی.", "Scripts and images are disabled; for maximum privacy.",
     );
 
     val title: String get() = tr(faTitle, enTitle)
