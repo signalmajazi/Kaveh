@@ -29,7 +29,7 @@ class ParentalRepository(context: Context) {
     val isActive: Boolean
         get() = enabled && App.entitlement.has(Feature.PARENTAL)
 
-    fun setEnabled(value: Boolean) {
+    fun updateEnabled(value: Boolean) {
         enabled = value
         prefs.edit().putBoolean(KEY_ENABLED, value).apply()
     }

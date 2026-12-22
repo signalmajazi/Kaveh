@@ -172,7 +172,7 @@ fun ParentalScreen(nav: NavState) {
                         title = "فیلتر محتوا",
                         subtitle = "مسدودکردن نشانی‌های فهرست‌شده در همهٔ تب‌ها",
                         checked = parental.enabled,
-                        onCheckedChange = { parental.setEnabled(it) },
+                        onCheckedChange = { parental.updateEnabled(it) },
                     )
                 }
 
