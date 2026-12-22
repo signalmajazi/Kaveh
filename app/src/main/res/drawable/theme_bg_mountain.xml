@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp"
+    android:height="640dp"
+    android:viewportWidth="360"
+    android:viewportHeight="640">
+    <!-- Cool morning sky -->
+    <path android:pathData="M0,0h360v640h-360z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FFBFD9F2" />
+                <item android:offset="0.45" android:color="#FFE8F1FA" />
+                <item android:offset="0.72" android:color="#FFD8E7F1" />
+                <item android:offset="1" android:color="#FF9DB6C9" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Soft sun -->
+    <path android:pathData="M282,132 m-46,0 a46,46 0 1,0 92,0 a46,46 0 1,0 -92,0" android:fillColor="#33FFFFFF" />
+    <path android:pathData="M282,132 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0" android:fillColor="#FFFDF6DA" />
+    <!-- Far ridge -->
+    <path android:pathData="M0,396 L70,318 L118,352 L170,296 L232,356 L292,322 L360,380 L360,640 L0,640 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="296" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FF7E9BB5" />
+                <item android:offset="1" android:color="#FF5E7D99" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Snow cap of far peak -->
+    <path android:pathData="M170,296 L196,326 L182,322 L170,336 L158,320 L146,326 Z" android:fillColor="#FFEAF3FA" />
+    <!-- Mid mountain -->
+    <path android:pathData="M0,470 L86,356 L142,404 L214,330 L286,414 L360,362 L360,640 L0,640 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="330" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FF4A6C88" />
+                <item android:offset="1" android:color="#FF33526D" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Snow caps -->
+    <path android:pathData="M214,330 L244,364 L228,358 L214,374 L200,356 L188,362 Z" android:fillColor="#FFF3F8FC" />
+    <path android:pathData="M86,356 L110,382 L98,378 L86,390 L74,378 L64,382 Z" android:fillColor="#FFE7F1F8" />
+    <!-- Near ridge -->
+    <path android:pathData="M0,540 C60,500 110,514 170,486 C226,460 286,486 360,462 L360,640 L0,640 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="462" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FF26445C" />
+                <item android:offset="1" android:color="#FF12293D" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Mist band -->
+    <path android:pathData="M0,512 C90,498 180,524 270,508 C312,501 336,506 360,500 L360,536 C330,540 300,548 260,544 C170,536 90,552 0,540 Z" android:fillColor="#40FFFFFF" />
+    <!-- Lake -->
+    <path android:pathData="M0,596 C80,584 150,600 230,590 C290,582 330,592 360,588 L360,640 L0,640 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="584" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#CC8FB6D2" />
+                <item android:offset="1" android:color="#CC3F6583" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M40,610 C110,604 180,616 260,608" android:strokeColor="#55FFFFFF" android:strokeWidth="2" android:fillColor="#00000000" />
+</vector>

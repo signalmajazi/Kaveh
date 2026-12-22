@@ -60,7 +60,7 @@ data class SearchEngine(
 
 val SEARCH_ENGINES: List<SearchEngine> = listOf(
     SearchEngine("google", "گوگل", "https://www.google.com/search?q=%s", "https://www.google.com"),
-    SearchEngine("parsgd", "پارس‌گد", "https://parsgd.com/?s=%s", "https://parsgd.com"),
+    SearchEngine("parsgd", "پارس‌گرد", "https://parsgard.ir/search/?q=%s", "https://parsgard.ir"),
     SearchEngine("duckduckgo", "داک‌داک‌گو", "https://duckduckgo.com/?q=%s", "https://duckduckgo.com"),
     SearchEngine("bing", "بینگ", "https://www.bing.com/search?q=%s", "https://www.bing.com"),
     SearchEngine("yandex", "یاندکس", "https://yandex.com/search/?text=%s", "https://yandex.com"),
@@ -114,3 +114,25 @@ object CustomSearchEngines {
         )
     }
 }
+
+/** Story highlight shown at the top of the tab switcher (one of several). */
+data class Highlight(
+    val url: String,
+    val title: String,
+    val addedAt: Long = System.currentTimeMillis(),
+)
+
+/** A tab saved inside a saved tab-group collection ("tab workshop"). */
+data class SavedTab(
+    val title: String,
+    val url: String,
+)
+
+/** A named collection of tabs saved by the user from the tab switcher. */
+data class SavedGroup(
+    val id: String,
+    val name: String,
+    val colorIndex: Int,
+    val tabs: List<SavedTab>,
+    val savedAt: Long = System.currentTimeMillis(),
+)

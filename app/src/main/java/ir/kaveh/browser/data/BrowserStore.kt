@@ -1,6 +1,8 @@
 package ir.kaveh.browser.data
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -10,6 +12,9 @@ import ir.kaveh.browser.browser.UrlUtils
 import ir.kaveh.browser.security.PinHasher
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Local, on-device browser data. Everything here is stored in SharedPreferences as JSON;
@@ -35,6 +40,21 @@ class BrowserStore(context: Context) {
     val customEngines = mutableStateListOf<SearchEngine>()
     /** User star ratings keyed by site host (1..5); saved on device so they never get lost. */
     val siteRatings = mutableStateMapOf<String, Int>()
+    /** Story highlights shown at the top of the tab switcher. */
+    val highlights = mutableStateListOf<Highlight>()
+    /** Tab groups the user saved from the tab switcher ("tab workshop"). */
+    val savedGroups = mutableStateListOf<SavedGroup>()
+
+    /** Brave-style ad-block statistics. On-device only. */
+    val blockedByCategory = mutableStateMapOf<String, Long>()
+    val blockedBySite = mutableStateMapOf<String, Long>()
+    var blockedTotal by mutableStateOf(0L)
+        private set
+    var blockedToday by mutableStateOf(0L)
+        private set
+    private var blockedDayKey: String = ""
+    private val statsHandler = Handler(Looper.getMainLooper())
+    private val statsPersistRunnable = Runnable { persistBlockedStats() }
 
     /** UI/app language: "fa" (default, RTL) or "en" (LTR). */
     var language by mutableStateOf(prefs.getString(KEY_LANGUAGE, "fa") ?: "fa")
@@ -183,6 +203,10 @@ class BrowserStore(context: Context) {
         readingList.clear()
         customEngines.clear()
         siteRatings.clear()
+        highlights.clear()
+        savedGroups.clear()
+        blockedByCategory.clear()
+        blockedBySite.clear()
         language = prefs.getString(KEY_LANGUAGE, "fa") ?: "fa"
         shortcutsCollapsed = prefs.getBoolean(KEY_SHORTCUTS_COLLAPSED, false)
         highlightUrl = prefs.getString(KEY_HIGHLIGHT_URL, "") ?: ""
@@ -450,21 +474,200 @@ class BrowserStore(context: Context) {
 
     fun siteRating(url: String): Int = siteRatings[siteKey(url)] ?: 0
 
+    /** Adds a site to the story highlights (kept at the front, newest first). */
     fun setHighlight(url: String, title: String) {
+        addHighlight(url, title)
+    }
+
+    fun addHighlight(url: String, title: String) {
         val cleanUrl = url.trim()
         if (cleanUrl.isBlank()) return
-        highlightUrl = cleanUrl
-        highlightTitle = title.trim().ifBlank { UrlUtils.hostOf(cleanUrl) ?: cleanUrl }
+        if (highlights.none { it.url == cleanUrl }) {
+            highlights.add(
+                0,
+                Highlight(cleanUrl, title.trim().ifBlank { UrlUtils.hostOf(cleanUrl) ?: cleanUrl }),
+            )
+        }
+        while (highlights.size > MAX_HIGHLIGHTS) highlights.removeAt(highlights.lastIndex)
+        syncHighlightFields()
+        persistHighlights()
+    }
+
+    fun removeHighlight(url: String) {
+        highlights.removeAll { it.url == url }
+        syncHighlightFields()
+        persistHighlights()
+    }
+
+    fun clearHighlight() {
+        highlights.clear()
+        highlightUrl = ""
+        highlightTitle = ""
+        prefs.edit()
+            .putString(KEY_HIGHLIGHT_URL, "")
+            .putString(KEY_HIGHLIGHT_TITLE, "")
+            .putString(KEY_HIGHLIGHTS_JSON, "[]")
+            .apply()
+    }
+
+    private fun syncHighlightFields() {
+        val first = highlights.firstOrNull()
+        highlightUrl = first?.url ?: ""
+        highlightTitle = first?.title ?: ""
         prefs.edit()
             .putString(KEY_HIGHLIGHT_URL, highlightUrl)
             .putString(KEY_HIGHLIGHT_TITLE, highlightTitle)
             .apply()
     }
 
-    fun clearHighlight() {
-        highlightUrl = ""
-        highlightTitle = ""
-        prefs.edit().putString(KEY_HIGHLIGHT_URL, "").putString(KEY_HIGHLIGHT_TITLE, "").apply()
+    private fun persistHighlights() {
+        val arr = JSONArray()
+        highlights.forEach {
+            arr.put(JSONObject().put("url", it.url).put("title", it.title).put("addedAt", it.addedAt))
+        }
+        prefs.edit().putString(KEY_HIGHLIGHTS_JSON, arr.toString()).apply()
+    }
+
+    // ---------------------------------------------------------------- saved tab groups
+
+    /** Saves [tabs] as a named collection so the user can reopen them later. */
+    fun addSavedGroup(name: String, colorIndex: Int, tabs: List<SavedTab>): SavedGroup? {
+        val cleanName = name.trim()
+        val valid = tabs.filter { it.url.isNotBlank() }
+        if (cleanName.isBlank() || valid.isEmpty()) return null
+        val group = SavedGroup(
+            id = "sg-${System.currentTimeMillis()}",
+            name = cleanName,
+            colorIndex = colorIndex.coerceAtLeast(0),
+            tabs = valid,
+        )
+        savedGroups.add(0, group)
+        persistSavedGroups()
+        return group
+    }
+
+    fun removeSavedGroup(id: String) {
+        savedGroups.removeAll { it.id == id }
+        persistSavedGroups()
+    }
+
+    private fun persistSavedGroups() {
+        val arr = JSONArray()
+        savedGroups.forEach { g ->
+            val tabsArr = JSONArray()
+            g.tabs.forEach { t ->
+                tabsArr.put(JSONObject().put("title", t.title).put("url", t.url))
+            }
+            arr.put(
+                JSONObject()
+                    .put("id", g.id)
+                    .put("name", g.name)
+                    .put("colorIndex", g.colorIndex)
+                    .put("savedAt", g.savedAt)
+                    .put("tabs", tabsArr),
+            )
+        }
+        prefs.edit().putString(KEY_SAVED_GROUPS_JSON, arr.toString()).apply()
+    }
+
+    // ---------------------------------------------------------------- ad-block statistics
+
+    private fun todayKey(): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    /** Records one blocked request (always-on ad blocking) and schedules a debounced save. */
+    fun recordBlocked(host: String?, category: AdCategory) {
+        val today = todayKey()
+        if (today != blockedDayKey) {
+            blockedDayKey = today
+            blockedToday = 0L
+        }
+        blockedTotal += 1
+        blockedToday += 1
+        val key = category.key
+        blockedByCategory[key] = (blockedByCategory[key] ?: 0L) + 1
+        val site = host?.lowercase(Locale.ROOT)?.removePrefix("www.")?.trimEnd('.') ?: ""
+        if (site.isNotBlank() && (blockedBySite.containsKey(site) || blockedBySite.size < MAX_BLOCKED_SITES)) {
+            blockedBySite[site] = (blockedBySite[site] ?: 0L) + 1
+        }
+        statsHandler.removeCallbacks(statsPersistRunnable)
+        statsHandler.postDelayed(statsPersistRunnable, 900L)
+    }
+
+    /** Estimated data (bytes) saved by blocking: average ~55 KB per blocked request. */
+    val dataSavedBytes: Long
+        get() = blockedTotal * EST_BYTES_PER_BLOCK
+
+    /** Estimated loading time (ms) saved by blocking: ~45 ms per blocked request. */
+    val timeSavedMs: Long
+        get() = blockedTotal * EST_MS_PER_BLOCK
+
+    fun blockedInCategory(category: AdCategory): Long =
+        blockedByCategory[category.key] ?: 0L
+
+    /** Clears all counters (lifetime and today) on the device. */
+    fun resetBlockedStats() {
+        statsHandler.removeCallbacks(statsPersistRunnable)
+        blockedTotal = 0L
+        blockedToday = 0L
+        blockedDayKey = todayKey()
+        blockedByCategory.clear()
+        blockedBySite.clear()
+        persistBlockedStats()
+    }
+
+    /** Writes any pending ad-block counters right away (used when the browser pauses). */
+    fun flushBlockedStats() {
+        if (blockedTotal > 0L || blockedByCategory.isNotEmpty()) {
+            statsHandler.removeCallbacks(statsPersistRunnable)
+            persistBlockedStats()
+        }
+    }
+
+    private fun loadBlockedStats() {
+        blockedTotal = prefs.getLong(KEY_BLOCKED_TOTAL, 0L)
+        blockedDayKey = prefs.getString(KEY_BLOCKED_DAY, "") ?: ""
+        val today = todayKey()
+        if (blockedDayKey != today) {
+            blockedDayKey = today
+            blockedToday = 0L
+        } else {
+            blockedToday = prefs.getLong(KEY_BLOCKED_TODAY, 0L)
+        }
+        runCatching {
+            blockedByCategory.clear()
+            val obj = JSONObject(prefs.getString(KEY_BLOCKED_CATS, "{}") ?: "{}")
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = obj.optLong(key, 0L)
+                if (value > 0L) blockedByCategory[key] = value
+            }
+        }
+        runCatching {
+            blockedBySite.clear()
+            val obj = JSONObject(prefs.getString(KEY_BLOCKED_SITES_JSON, "{}") ?: "{}")
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = obj.optLong(key, 0L)
+                if (key.isNotBlank() && value > 0L) blockedBySite[key] = value
+            }
+        }
+    }
+
+    private fun persistBlockedStats() {
+        val cats = JSONObject()
+        blockedByCategory.forEach { (key, value) -> cats.put(key, value) }
+        val sites = JSONObject()
+        blockedBySite.forEach { (key, value) -> sites.put(key, value) }
+        prefs.edit()
+            .putLong(KEY_BLOCKED_TOTAL, blockedTotal)
+            .putLong(KEY_BLOCKED_TODAY, blockedToday)
+            .putString(KEY_BLOCKED_DAY, blockedDayKey.ifBlank { todayKey() })
+            .putString(KEY_BLOCKED_CATS, cats.toString())
+            .putString(KEY_BLOCKED_SITES_JSON, sites.toString())
+            .apply()
     }
 
     // ---------------------------------------------------------------- account (panel / sync)
@@ -783,6 +986,51 @@ class BrowserStore(context: Context) {
                 }
             }
         }
+        runCatching {
+            highlights.clear()
+            val arr = JSONArray(prefs.getString(KEY_HIGHLIGHTS_JSON, "[]"))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val url = o.optString("url")
+                if (url.isNotBlank()) {
+                    highlights.add(
+                        Highlight(url, o.optString("title").ifBlank { UrlUtils.hostOf(url) ?: url }, o.optLong("addedAt")),
+                    )
+                }
+            }
+            // Migrate the old single highlight (pre-1.1) into the highlights list.
+            if (highlights.isEmpty() && highlightUrl.isNotBlank()) {
+                highlights.add(
+                    Highlight(highlightUrl, highlightTitle.ifBlank { UrlUtils.hostOf(highlightUrl) ?: highlightUrl }),
+                )
+            }
+        }
+        runCatching {
+            savedGroups.clear()
+            val arr = JSONArray(prefs.getString(KEY_SAVED_GROUPS_JSON, "[]"))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val tabsArr = o.optJSONArray("tabs") ?: JSONArray()
+                val list = mutableListOf<SavedTab>()
+                for (j in 0 until tabsArr.length()) {
+                    val t = tabsArr.getJSONObject(j)
+                    val url = t.optString("url")
+                    if (url.isNotBlank()) list.add(SavedTab(t.optString("title"), url))
+                }
+                if (list.isNotEmpty()) {
+                    savedGroups.add(
+                        SavedGroup(
+                            o.optString("id").ifBlank { "sg-$i" },
+                            o.optString("name").ifBlank { "گروه ذخیره‌شده" },
+                            o.optInt("colorIndex"),
+                            list,
+                            o.optLong("savedAt"),
+                        ),
+                    )
+                }
+            }
+        }
+        loadBlockedStats()
     }
 
     private fun persistCustomEngines() {
@@ -901,6 +1149,17 @@ class BrowserStore(context: Context) {
         const val KEY_SHORTCUTS_COLLAPSED = "shortcuts_collapsed"
         const val KEY_HIGHLIGHT_URL = "highlight_url"
         const val KEY_HIGHLIGHT_TITLE = "highlight_title"
+        const val KEY_HIGHLIGHTS_JSON = "highlights_json"
+        const val KEY_SAVED_GROUPS_JSON = "saved_groups_json"
+        const val KEY_BLOCKED_TOTAL = "blocked_total"
+        const val KEY_BLOCKED_TODAY = "blocked_today"
+        const val KEY_BLOCKED_DAY = "blocked_day"
+        const val KEY_BLOCKED_CATS = "blocked_categories_json"
+        const val KEY_BLOCKED_SITES_JSON = "blocked_sites_json"
+        const val MAX_HIGHLIGHTS = 8
+        const val MAX_BLOCKED_SITES = 80
+        const val EST_BYTES_PER_BLOCK = 55L * 1024L
+        const val EST_MS_PER_BLOCK = 45L
         const val KEY_SITE_RATINGS = "site_ratings_json"
         const val KEY_PIN_TEXT = "pin_uses_text"
         const val KEY_ACCOUNT_EMAIL = "account_email"

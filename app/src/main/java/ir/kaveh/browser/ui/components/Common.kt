@@ -1,5 +1,6 @@
 package ir.kaveh.browser.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -36,14 +38,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ir.kaveh.browser.R
 import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.BuildConfig
-import ir.kaveh.browser.ui.theme.KavehBrandColor
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 
 @Composable
@@ -407,7 +411,7 @@ fun AdSlot(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "جایگاه تبلیغات",
+                    text = tr("جایگاه تبلیغات", "Ad slot"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = p.text,
@@ -420,7 +424,7 @@ fun AdSlot(
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 ) {
                     Text(
-                        text = if (slotId.isBlank()) "رزرو شده" else "آمادهٔ اتصال",
+                        text = if (slotId.isBlank()) tr("رزرو شده", "Reserved") else tr("آمادهٔ اتصال", "Ready"),
                         style = MaterialTheme.typography.labelSmall,
                         color = p.accent,
                     )
@@ -429,9 +433,15 @@ fun AdSlot(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = if (slotId.isBlank()) {
-                    "این فضا برای نمایش تبلیغات در نظر گرفته شده و فعلاً خالی است."
+                    tr(
+                        "این فضا برای نمایش تبلیغات در نظر گرفته شده و فعلاً خالی است.",
+                        "This space is reserved for advertising and is currently empty.",
+                    )
                 } else {
-                    "این فضا به جایگاه تبلیغاتی پیکربندی‌شده وصل می‌شود."
+                    tr(
+                        "این فضا به جایگاه تبلیغاتی پیکربندی‌شده وصل می‌شود.",
+                        "This space connects to the configured ad slot.",
+                    )
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = p.textMuted,
@@ -480,22 +490,26 @@ fun EmptyState(icon: ImageVector, title: String, subtitle: String? = null, modif
     }
 }
 
-/** The Kaveh mark: a rounded badge with the Persian letter «ک». */
+/**
+ * The Kaveh mark: the blue «K» brand icon fitted on a clean white tile. Used everywhere the
+ * app shows its logo (wordmark, home header, about card, new-tab favicon, lock screen…).
+ */
 @Composable
-fun KavehLogo(size: Dp = 44.dp) {
-    val p = LocalKavehPalette.current
+fun KavehLogo(size: Dp = 44.dp, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(size * 0.28f)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.32f))
-            .background(KavehBrandColor),
+            .clip(shape)
+            .background(Color.White)
+            .border(1.dp, Color(0x1A0B2A4A), shape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = "ک",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
+        Image(
+            painter = painterResource(R.drawable.kaveh_logo),
+            contentDescription = tr("نشان کاوه", "Kaveh logo"),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(0.76f),
         )
     }
 }

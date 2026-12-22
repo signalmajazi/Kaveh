@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp"
+    android:height="640dp"
+    android:viewportWidth="360"
+    android:viewportHeight="640">
+    <!-- Deep night sky -->
+    <path android:pathData="M0,0h360v640h-360z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FF070D24" />
+                <item android:offset="0.5" android:color="#FF12224A" />
+                <item android:offset="0.78" android:color="#FF2B3C68" />
+                <item android:offset="1" android:color="#FF0B1226" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Milky way glow -->
+    <path android:pathData="M-40,360 C80,250 210,190 400,60 L400,150 C250,250 120,320 -40,440 Z" android:fillColor="#22A8C4FF" />
+    <path android:pathData="M-40,330 C80,230 200,175 390,55 L390,95 C230,200 100,265 -40,380 Z" android:fillColor="#18FFFFFF" />
+    <!-- Stars -->
+    <path android:pathData="M40,80 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" android:fillColor="#FFF6F9FF" />
+    <path android:pathData="M112,46 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" android:fillColor="#DDF6F9FF" />
+    <path android:pathData="M168,108 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" android:fillColor="#FFF6F9FF" />
+    <path android:pathData="M236,64 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" android:fillColor="#DDF6F9FF" />
+    <path android:pathData="M300,120 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" android:fillColor="#FFF6F9FF" />
+    <path android:pathData="M322,52 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" android:fillColor="#CCF6F9FF" />
+    <path android:pathData="M70,170 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" android:fillColor="#CCF6F9FF" />
+    <path android:pathData="M146,210 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" android:fillColor="#AAF6F9FF" />
+    <path android:pathData="M260,180 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" android:fillColor="#CCF6F9FF" />
+    <path android:pathData="M30,250 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" android:fillColor="#99F6F9FF" />
+    <path android:pathData="M198,270 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" android:fillColor="#CCF6F9FF" />
+    <!-- Moon with halo -->
+    <path android:pathData="M276,204 m-54,0 a54,54 0 1,0 108,0 a54,54 0 1,0 -108,0" android:fillColor="#14FFF6D8" />
+    <path android:pathData="M276,204 m-28,0 a28,28 0 1,0 56,0 a28,28 0 1,0 -56,0" android:fillColor="#FFF7F2DC" />
+    <path android:pathData="M262,198 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" android:fillColor="#22C9BF9A" />
+    <!-- Far hills -->
+    <path android:pathData="M0,470 C60,430 120,444 190,420 C250,400 310,424 360,410 L360,640 L0,640 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="400" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FF1E3157" />
+                <item android:offset="1" android:color="#FF0B152C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Near hills -->
+    <path android:pathData="M0,546 C70,506 140,532 210,504 C270,480 320,506 360,494 L360,640 L0,640 Z" android:fillColor="#FF070E20" />
+    <!-- Tiny cabin lights -->
+    <path android:pathData="M96,500 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" android:fillColor="#FFFFD27A" />
+    <path android:pathData="M250,486 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" android:fillColor="#FFFFD27A" />
+    <path android:pathData="M176,516 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" android:fillColor="#CCFFD27A" />
+</vector>

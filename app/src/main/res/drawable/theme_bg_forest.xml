@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp"
+    android:height="640dp"
+    android:viewportWidth="360"
+    android:viewportHeight="640">
+    <!-- Misty forest sky -->
+    <path android:pathData="M0,0h360v640h-360z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FFCFE7E0" />
+                <item android:offset="0.45" android:color="#FFA9CFC4" />
+                <item android:offset="1" android:color="#FF3D6B5C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Sun shafts -->
+    <path android:pathData="M300,0 L360,0 L200,640 L120,640 Z" android:fillColor="#18FFFFFF" />
+    <path android:pathData="M210,0 L250,0 L90,640 L30,640 Z" android:fillColor="#12FFFFFF" />
+    <!-- Far trees -->
+    <path android:pathData="M20,420 L48,300 L76,420 Z M70,430 L104,280 L138,430 Z M130,420 L158,312 L186,420 Z M180,436 L214,276 L248,436 Z M244,424 L272,306 L300,424 Z M296,432 L328,288 L360,432 Z" android:fillColor="#5580AE9F" />
+    <!-- Mid trees -->
+    <path android:pathData="M0,480 L36,330 L72,480 Z M54,490 L98,310 L142,490 Z M124,484 L160,348 L196,484 Z M178,494 L226,300 L274,494 Z M256,486 L294,352 L332,486 Z M314,492 L344,360 L374,492 Z" android:fillColor="#FF3F7362" />
+    <!-- Tree trunks -->
+    <path android:pathData="M32,470 L36,446 L40,470 Z M94,480 L98,450 L102,480 Z M222,484 L226,448 L230,484 Z M290,476 L294,448 L298,476 Z" android:fillColor="#FF2B4D42" />
+    <!-- Near trees -->
+    <path android:pathData="M-20,640 L30,420 L80,640 Z M76,640 L136,400 L196,640 Z M184,640 L244,430 L304,640 Z M288,640 L336,446 L384,640 Z" android:fillColor="#FF1F4037" />
+    <!-- Mist -->
+    <path android:pathData="M0,520 C90,500 180,530 270,512 C310,504 336,510 360,504 L360,560 C320,566 280,574 230,566 C150,554 80,572 0,560 Z" android:fillColor="#33FFFFFF" />
+    <!-- Ground -->
+    <path android:pathData="M0,610 C80,596 160,616 250,604 C300,597 336,606 360,600 L360,640 L0,640 Z" android:fillColor="#FF16302A" />
+</vector>

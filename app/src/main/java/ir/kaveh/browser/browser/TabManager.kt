@@ -64,6 +64,10 @@ class BrowserTab(
     var parentId by mutableStateOf<String?>(null)
     /** True while the local Chrome-like new tab / search page is shown instead of a WebView page. */
     var isNewTabPage by mutableStateOf(false)
+    /** Pinned tabs stay at the top of the tab switcher and cannot be closed by "close all". */
+    var pinned by mutableStateOf(false)
+    /** Sleeping tabs are paused in the background to save memory and battery until reopened. */
+    var isSleeping by mutableStateOf(false)
 }
 
 /** Chrome-like tab group: a named, colored and collapsible container for tabs. */
@@ -220,9 +224,52 @@ class TabManager(private val activity: Activity) {
         val tab = tabs.firstOrNull { it.id == id } ?: return
         tab.groupId?.let { gid -> setGroupCollapsed(gid, false) }
         linkMenuTarget = null
+        wakeTab(tab)
         activeTabId = id
         pageError = null
         progress = 100
+    }
+
+    /** Pins or unpins a tab (pinned tabs sort first in the tab switcher). */
+    fun togglePinned(id: String) {
+        val tab = tabs.firstOrNull { it.id == id } ?: return
+        tab.pinned = !tab.pinned
+    }
+
+    /** Puts an inactive tab to sleep: its WebView is paused until the user opens it again. */
+    fun sleepTab(id: String): Boolean {
+        val tab = tabs.firstOrNull { it.id == id } ?: return false
+        if (id == activeTabId || tab.pinned || tab.isSleeping) return false
+        runCatching {
+            tab.webView.stopLoading()
+            tab.webView.onPause()
+        }
+        tab.isSleeping = true
+        previews.remove(tab.id)
+        return true
+    }
+
+    /** Puts every inactive, unpinned tab to sleep. Returns how many tabs were put to sleep. */
+    fun sleepBackgroundTabs(): Int {
+        var count = 0
+        tabs.toList().forEach { tab ->
+            if (tab.id != activeTabId && !tab.pinned && !tab.isSleeping) {
+                runCatching {
+                    tab.webView.stopLoading()
+                    tab.webView.onPause()
+                }
+                tab.isSleeping = true
+                previews.remove(tab.id)
+                count += 1
+            }
+        }
+        return count
+    }
+
+    private fun wakeTab(tab: BrowserTab) {
+        if (!tab.isSleeping) return
+        tab.isSleeping = false
+        runCatching { tab.webView.onResume() }
     }
 
     // ------------------------------------------------------------------ link action menu
@@ -785,11 +832,15 @@ class TabManager(private val activity: Activity) {
                 view: WebView,
                 request: WebResourceRequest,
             ): WebResourceResponse? {
-                if (!App.store.adBlockEnabled) return null
+                // Ad and tracker blocking is always on; there is no user-facing switch.
                 val host = request.url?.host
                 AdBlocker.ensureLoaded(activity)
                 if (AdBlocker.isBlockedHost(host)) {
-                    activity.runOnUiThread { blockedAds += 1 }
+                    val category = AdBlocker.classify(host)
+                    activity.runOnUiThread {
+                        blockedAds += 1
+                        App.store.recordBlocked(host, category)
+                    }
                     return WebResourceResponse(
                         "text/plain",
                         "utf-8",

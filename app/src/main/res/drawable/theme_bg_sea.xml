@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp"
+    android:height="640dp"
+    android:viewportWidth="360"
+    android:viewportHeight="640">
+    <!-- Twilight sky -->
+    <path android:pathData="M0,0h360v400h-360z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="400">
+                <item android:offset="0" android:color="#FF123A63" />
+                <item android:offset="0.55" android:color="#FF3E7CA6" />
+                <item android:offset="1" android:color="#FFF3B98C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Low sun glow -->
+    <path android:pathData="M0,300h360v100h-360z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="180" android:centerY="400" android:gradientRadius="230">
+                <item android:offset="0" android:color="#FFFFE3B0" />
+                <item android:offset="0.5" android:color="#66FFC98A" />
+                <item android:offset="1" android:color="#00FFC98A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Sun -->
+    <path android:pathData="M180,356 m-34,0 a34,34 0 1,0 68,0 a34,34 0 1,0 -68,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="146" android:startY="322" android:endX="214" android:endY="390">
+                <item android:offset="0" android:color="#FFFFF1C9" />
+                <item android:offset="1" android:color="#FFFFC46B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Distant island -->
+    <path android:pathData="M232,398 C252,372 286,366 310,382 C330,394 346,398 360,398 L360,404 L232,404 Z" android:fillColor="#FF274B63" android:fillAlpha="0.85" />
+    <!-- Sea -->
+    <path android:pathData="M0,398h360v242h-360z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="398" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FFF2B37F" />
+                <item android:offset="0.14" android:color="#FF2A6C8F" />
+                <item android:offset="1" android:color="#FF0B2C4A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Sun reflection -->
+    <path android:pathData="M140,404 L220,404 L204,640 L156,640 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="180" android:startY="404" android:endX="180" android:endY="640">
+                <item android:offset="0" android:color="#88FFD9A0" />
+                <item android:offset="1" android:color="#00FFD9A0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Wave lines -->
+    <path android:pathData="M0,452 C60,444 120,460 180,452 C240,444 300,460 360,452" android:strokeColor="#55FFFFFF" android:strokeWidth="2" android:fillColor="#00000000" />
+    <path android:pathData="M0,500 C70,490 130,510 200,500 C270,490 320,508 360,500" android:strokeColor="#44FFFFFF" android:strokeWidth="2" android:fillColor="#00000000" />
+    <path android:pathData="M0,556 C80,544 140,568 220,556 C290,546 330,562 360,556" android:strokeColor="#33FFFFFF" android:strokeWidth="2" android:fillColor="#00000000" />
+    <path android:pathData="M0,612 C90,600 150,624 240,612 C300,604 336,616 360,612" android:strokeColor="#22FFFFFF" android:strokeWidth="2" android:fillColor="#00000000" />
+</vector>

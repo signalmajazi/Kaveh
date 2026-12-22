@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp"
+    android:height="640dp"
+    android:viewportWidth="360"
+    android:viewportHeight="640">
+    <!-- Desert sunset sky -->
+    <path android:pathData="M0,0h360v640h-360z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FF3C4E86" />
+                <item android:offset="0.34" android:color="#FFB26C7E" />
+                <item android:offset="0.56" android:color="#FFF0A46B" />
+                <item android:offset="0.72" android:color="#FFF7D7A4" />
+                <item android:offset="1" android:color="#FFD9A267" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Sun -->
+    <path android:pathData="M170,356 m-52,0 a52,52 0 1,0 104,0 a52,52 0 1,0 -104,0" android:fillColor="#33FFF1C4" />
+    <path android:pathData="M170,356 m-30,0 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0" android:fillColor="#FFFFF1C4" />
+    <!-- Clouds -->
+    <path android:pathData="M40,236 C90,226 130,238 180,230 C130,246 90,246 40,250 Z" android:fillColor="#40FFE2C0" />
+    <path android:pathData="M210,196 C260,188 310,200 360,192 L360,208 C310,214 260,212 210,212 Z" android:fillColor="#33FFE2C0" />
+    <!-- Dune 1 -->
+    <path android:pathData="M0,430 C60,400 130,420 200,404 C260,390 320,406 360,394 L360,640 L0,640 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="394" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FFE0A469" />
+                <item android:offset="1" android:color="#FFB57A4A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Dune shadow line -->
+    <path android:pathData="M0,436 C60,406 130,426 200,410 C260,396 320,412 360,400 L360,418 C320,428 260,414 200,428 C130,444 60,426 0,454 Z" android:fillColor="#33A56C42" />
+    <!-- Dune 2 -->
+    <path android:pathData="M0,506 C80,470 160,500 250,478 C300,466 336,478 360,470 L360,640 L0,640 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="470" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FFC98B54" />
+                <item android:offset="1" android:color="#FF8E5B35" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Dune 3 (foreground) -->
+    <path android:pathData="M0,586 C70,556 150,580 240,560 C300,546 336,556 360,552 L360,640 L0,640 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="552" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FF8C5630" />
+                <item android:offset="1" android:color="#FF5B361E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Ripples -->
+    <path android:pathData="M40,600 C100,592 160,606 220,598" android:strokeColor="#33FFE0B0" android:strokeWidth="2" android:fillColor="#00000000" />
+    <path android:pathData="M110,560 C160,552 210,564 260,556" android:strokeColor="#33FFE0B0" android:strokeWidth="2" android:fillColor="#00000000" />
+</vector>

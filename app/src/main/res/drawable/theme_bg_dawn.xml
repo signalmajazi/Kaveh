@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp"
+    android:height="640dp"
+    android:viewportWidth="360"
+    android:viewportHeight="640">
+    <!-- Sunrise sky -->
+    <path android:pathData="M0,0h360v640h-360z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FF6C5D9E" />
+                <item android:offset="0.38" android:color="#FFD98E9C" />
+                <item android:offset="0.62" android:color="#FFFFC48A" />
+                <item android:offset="0.82" android:color="#FFF8E0BE" />
+                <item android:offset="1" android:color="#FFEBC9A6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Sun burst -->
+    <path android:pathData="M186,430 m-160,0 a160,160 0 1,0 320,0 a160,160 0 1,0 -320,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="186" android:centerY="430" android:gradientRadius="160">
+                <item android:offset="0" android:color="#FFFFF4CC" />
+                <item android:offset="0.35" android:color="#99FFD98F" />
+                <item android:offset="1" android:color="#00FFD98F" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Sun -->
+    <path android:pathData="M186,430 m-40,0 a40,40 0 1,0 80,0 a40,40 0 1,0 -80,0" android:fillColor="#FFFFF6D6" />
+    <!-- Cloud strips -->
+    <path android:pathData="M0,300 C60,292 100,304 160,296 C120,310 60,312 0,318 Z" android:fillColor="#55FFFFFF" />
+    <path android:pathData="M220,250 C270,242 310,254 360,246 L360,264 C310,270 270,266 220,266 Z" android:fillColor="#40FFFFFF" />
+    <path android:pathData="M60,200 C110,192 160,202 210,196 L210,210 C160,216 110,214 60,214 Z" android:fillColor="#33FFFFFF" />
+    <!-- Far hills -->
+    <path android:pathData="M0,452 C70,420 130,436 200,410 C260,388 320,412 360,398 L360,640 L0,640 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="398" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FF8D5B6A" />
+                <item android:offset="1" android:color="#FF5C3A55" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Middle hills -->
+    <path android:pathData="M0,520 C80,486 150,510 230,480 C290,458 330,478 360,468 L360,640 L0,640 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="468" android:endX="0" android:endY="640">
+                <item android:offset="0" android:color="#FF4E3450" />
+                <item android:offset="1" android:color="#FF2C1E38" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Foreground -->
+    <path android:pathData="M0,586 C70,560 150,584 240,562 C300,548 336,560 360,556 L360,640 L0,640 Z" android:fillColor="#FF1B1226" />
+    <!-- Birds -->
+    <path android:pathData="M96,236 C102,230 108,230 114,236 M120,230 C126,224 132,224 138,230" android:strokeColor="#55FFFFFF" android:strokeWidth="2" android:fillColor="#00000000" android:strokeLineCap="round" />
+</vector>
