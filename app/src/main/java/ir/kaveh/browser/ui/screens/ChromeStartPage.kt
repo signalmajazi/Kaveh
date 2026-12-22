@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.kaveh.browser.App
+import ir.kaveh.browser.BuildConfig
 import ir.kaveh.browser.R
 import ir.kaveh.browser.billing.Feature
 import ir.kaveh.browser.browser.SearchSuggestions
@@ -358,7 +360,7 @@ fun ChromeStartPage(
 
         if (searching) {
             // -------------------------------------------------------- suggestions
-            if (store.adsEnabled) {
+            if (BuildConfig.AD_SLOT_ID.isNotBlank()) {
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     AdSlot(modifier = Modifier.fillMaxWidth(), compact = true)
@@ -475,7 +477,9 @@ fun ChromeStartPage(
             }
             Spacer(Modifier.height(24.dp))
         } else {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
+            AdBlockPill(onClick = { nav.go(KavehScreen.AD_BLOCK_STATS) }, modifier = Modifier.padding(horizontal = 16.dp))
+            Spacer(Modifier.height(14.dp))
 
             if (quickEdit) {
                 Row(
@@ -589,8 +593,8 @@ fun ChromeStartPage(
                 Spacer(Modifier.height(14.dp))
             }
 
-            // The advertising slot is only shown here when the user enabled ads in Settings.
-            if (store.adsEnabled) {
+            // The advertising slot is only shown when a slot id is compiled in.
+            if (BuildConfig.AD_SLOT_ID.isNotBlank()) {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     AdSlot(modifier = Modifier.fillMaxWidth(), compact = true)
                 }
@@ -615,19 +619,87 @@ fun ChromeStartPage(
 
 @Composable
 private fun KavehWordmark() {
-    Box(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        KavehLogo(size = 62.dp)
+        Spacer(Modifier.height(8.dp))
         Text(
             text = tr("کاوه", "Kaveh"),
             style = TextStyle(
                 // One flat brand color only (no gradient) as requested for the Kaveh wordmark.
                 color = KavehBrandColor,
-                fontSize = 44.sp,
+                fontSize = 34.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = kavehFontFamily(),
             ),
+        )
+    }
+}
+
+/**
+ * Brave-style home-screen button: a compact shield card showing today's blocked count (and the
+ * lifetime total) that opens the full ad-blocking dashboard.
+ */
+@Composable
+private fun AdBlockPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val p = LocalKavehPalette.current
+    val store = App.store
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NtpCard)
+            .border(1.dp, p.accent.copy(alpha = 0.22f), shape)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(p.accent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Shield,
+                contentDescription = null,
+                tint = p.onAccent,
+                modifier = Modifier.size(21.dp),
+            )
+        }
+        Spacer(Modifier.width(11.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = tr(
+                    "${abNum(store.blockedToday)} تبلیغ و ردیاب امروز مسدود شد",
+                    "${abNum(store.blockedToday)} ads and trackers blocked today",
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = ChromeInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = tr(
+                    "کل ${abNum(store.blockedTotal)} مورد • مشاهدهٔ گزارش",
+                    "${abNum(store.blockedTotal)} total • View report",
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFF566862),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            imageVector = Icons.Outlined.ChevronLeft,
+            contentDescription = tr("گزارش مسدودسازی", "Blocking report"),
+            tint = p.accent,
+            modifier = Modifier.size(20.dp),
         )
     }
 }

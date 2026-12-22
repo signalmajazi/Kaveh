@@ -111,6 +111,7 @@ import ir.kaveh.browser.ui.components.GlassCard
 import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.components.SwitchRow
+import ir.kaveh.browser.BuildConfig
 import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
@@ -414,8 +415,8 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                 )
             }
 
-            // Reserved ad slot inside browser search (visible only when the user enabled ads).
-            if (editing && store.adsEnabled) {
+            // Reserved ad slot inside browser search (shown only when a slot id is built in).
+            if (editing && BuildConfig.AD_SLOT_ID.isNotBlank()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -915,18 +916,18 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             onClick = {
                                 showMenu = false
                                 if (!tabs.printActivePage()) {
-                                    toast("این صفحه را نمی‌توان به PDF ذخیره کرد.")
+                                    toast(
+                                        tr(
+                                            "این صفحه را نمی‌توان به PDF ذخیره کرد.",
+                                            "This page cannot be saved as a PDF.",
+                                        ),
+                                    )
                                 }
                             },
                         )
 
                         Spacer(Modifier.height(4.dp))
                         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-                            SwitchRow(
-                                title = tr("مسدودسازی تبلیغات", "Block ads"),
-                                checked = store.adBlockEnabled,
-                                onCheckedChange = { store.updateAdBlockEnabled(it) },
-                            )
                             SwitchRow(
                                 title = tr("حالت دسکتاپ", "Desktop mode"),
                                 checked = store.desktopMode,
@@ -937,7 +938,10 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             )
                             SwitchRow(
                                 title = tr("کاهش مصرف داده", "Data saver"),
-                                subtitle = "تصاویر خودکار بارگذاری نمی‌شوند",
+                                subtitle = tr(
+                                    "تصاویر خودکار بارگذاری نمی‌شوند",
+                                    "Images are not loaded automatically",
+                                ),
                                 checked = store.dataSaver,
                                 onCheckedChange = {
                                     store.updateDataSaver(it)
@@ -946,6 +950,18 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             )
                         }
 
+                        MenuItem(
+                            icon = Icons.Outlined.Shield,
+                            title = tr("آمار مسدودسازی تبلیغات", "Ad-blocking statistics"),
+                            subtitle = tr(
+                                "امروز ${abNum(store.blockedToday)} مورد مسدود شد",
+                                "${abNum(store.blockedToday)} blocked today",
+                            ),
+                            onClick = {
+                                showMenu = false
+                                nav.go(KavehScreen.AD_BLOCK_STATS)
+                            },
+                        )
                         if (tor.unlocked) {
                             MenuItem(
                                 iconRes = R.drawable.ic_kv_shield_check,

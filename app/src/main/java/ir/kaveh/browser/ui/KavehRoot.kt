@@ -24,7 +24,7 @@ import ir.kaveh.browser.App
 import ir.kaveh.browser.browser.LinkTarget
 import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.security.AppLockState
-import ir.kaveh.browser.ui.screens.AdminPanelScreen
+import ir.kaveh.browser.ui.screens.AdBlockStatsScreen
 import ir.kaveh.browser.ui.screens.AiScreen
 import ir.kaveh.browser.ui.screens.BookmarksScreen
 import ir.kaveh.browser.ui.screens.BrowserScreen
@@ -63,7 +63,7 @@ enum class KavehScreen {
     PARENTAL,
     SYNC,
     PROFILES,
-    ADMIN,
+    AD_BLOCK_STATS,
 }
 
 class NavState {
@@ -208,7 +208,7 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
                     KavehScreen.PARENTAL -> ParentalScreen(nav = nav)
                     KavehScreen.SYNC -> SyncScreen(nav = nav)
                     KavehScreen.PROFILES -> ProfilesScreen(nav = nav, tabs = tabs)
-                    KavehScreen.ADMIN -> AdminPanelScreen(nav = nav, tabs = tabs)
+                    KavehScreen.AD_BLOCK_STATS -> AdBlockStatsScreen(nav = nav)
                 }
             }
         }

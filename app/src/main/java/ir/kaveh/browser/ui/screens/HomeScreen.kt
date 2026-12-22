@@ -64,6 +64,7 @@ import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
 import ir.kaveh.browser.ui.components.GlassCard
+import ir.kaveh.browser.ui.components.KavehLogo
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.util.JalaliDate
@@ -130,21 +131,8 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                                 }
                             }
                             Spacer(Modifier.weight(1f))
-                            // Kaveh profile badge.
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(p.accent),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "ک",
-                                    color = p.onAccent,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
+                            // Kaveh brand mark.
+                            KavehLogo(size = 34.dp)
                         }
                     },
                 )
@@ -218,7 +206,7 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                                 showMenu = false
                                 nav.go(KavehScreen.READING_LIST)
                             }
-                            HomeMenuItem(Icons.Outlined.Palette, "تم و ظاهر") {
+                            HomeMenuItem(Icons.Outlined.Palette, tr("تم و ظاهر", "Theme and appearance")) {
                                 showMenu = false
                                 nav.go(KavehScreen.APPEARANCE)
                             }

@@ -226,7 +226,11 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            text = if (addingEngine) "بستن فرم" else tr("افزودن موتور جست‌وجو", "Add search engine"),
+                            text = if (addingEngine) {
+                                tr("بستن فرم", "Close form")
+                            } else {
+                                tr("افزودن موتور جست‌وجو", "Add search engine")
+                            },
                             style = MaterialTheme.typography.bodyLarge,
                             color = p.accent,
                             fontWeight = FontWeight.Medium,
@@ -245,7 +249,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                     engineName = it
                                     engineError = null
                                 },
-                                placeholder = "نام موتور (مثلاً جست‌وجوی من)",
+                                placeholder = tr("نام موتور (مثلاً جست‌وجوی من)", "Engine name (e.g. My search)"),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(8.dp))
@@ -260,8 +264,12 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "نشانی جست‌وجوی سایت را وارد کنید و به‌جای عبارت جست‌وجو %s بگذارید. " +
-                                    "اگر %s نگذارید، به انتهای نشانی اضافه می‌شود.",
+                                text = tr(
+                                    "نشانی جست‌وجوی سایت را وارد کنید و به‌جای عبارت جست‌وجو %s بگذارید. " +
+                                        "اگر %s نگذارید، به انتهای نشانی اضافه می‌شود.",
+                                    "Enter the site's search address and put %s where the query goes. " +
+                                        "If you leave %s out, it is appended to the address.",
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = p.textMuted,
                             )
@@ -281,11 +289,14 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 PillButton(
-                                    text = "افزودن و انتخاب",
+                                    text = tr("افزودن و انتخاب", "Add and select"),
                                     onClick = {
                                         val added = store.addCustomSearchEngine(engineName, engineTemplate)
                                         if (added == null) {
-                                            engineError = "نشانی واردشده معتبر نیست. نمونه: https://example.com/search?q=%s"
+                                            engineError = tr(
+                                                "نشانی واردشده معتبر نیست. نمونه: https://example.com/search?q=%s",
+                                                "The address is not valid. Example: https://example.com/search?q=%s",
+                                            )
                                         } else {
                                             engineName = ""
                                             engineTemplate = ""
@@ -293,7 +304,10 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                             addingEngine = false
                                             Toast.makeText(
                                                 context,
-                                                "موتور «${added.name}» اضافه و انتخاب شد.",
+                                                tr(
+                                                    "موتور «${added.name}» اضافه و انتخاب شد.",
+                                                    "Engine \"${added.name}\" was added and selected.",
+                                                ),
                                                 Toast.LENGTH_SHORT,
                                             ).show()
                                         }
@@ -305,28 +319,14 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "موتور فعال: ${store.searchEngine().name}",
+                    text = tr(
+                        "موتور فعال: ${store.searchEngine().name}",
+                        "Active engine: ${store.searchEngine().name}",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = p.textMuted,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                 )
-
-                // ------------------------------------------------------------ ads
-                SectionTitle(text = tr("تبلیغات", "Ads"))
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    radius = 22.dp,
-                    strong = true,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-                ) {
-                    SwitchRow(
-                        title = "نمایش جایگاه تبلیغات",
-                        subtitle = "به‌صورت پیش‌فرض پنهان است. با روشن‌کردن، جایگاه تبلیغات در صفحهٔ اصلی " +
-                            "و بالای نتایج جست‌وجو نمایش داده می‌شود.",
-                        checked = store.adsEnabled,
-                        onCheckedChange = { store.updateAdsEnabled(it) },
-                    )
-                }
 
                 // ------------------------------------------------------------ privacy
                 SectionTitle(text = tr("حریم خصوصی و مرور", "Privacy and browsing"))
@@ -337,14 +337,11 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
                 ) {
                     SwitchRow(
-                        title = "مسدودسازی تبلیغات و ردیاب‌ها",
-                        subtitle = "بیش از ۳۰ هزار دامنهٔ تبلیغاتی مسدود می‌شود",
-                        checked = store.adBlockEnabled,
-                        onCheckedChange = { store.updateAdBlockEnabled(it) },
-                    )
-                    SwitchRow(
-                        title = "مسدودکردن کوکی‌های شخص ثالث",
-                        subtitle = "کوکی‌های سایت‌های دیگر مسدود می‌شوند تا ردیابی بین‌سایتی کم شود",
+                        title = tr("مسدودکردن کوکی‌های شخص ثالث", "Block third-party cookies"),
+                        subtitle = tr(
+                            "کوکی‌های سایت‌های دیگر مسدود می‌شوند تا ردیابی بین‌سایتی کم شود",
+                            "Blocks cookies from other sites to reduce cross-site tracking",
+                        ),
                         checked = store.blockThirdPartyCookies,
                         onCheckedChange = {
                             store.updateBlockThirdPartyCookies(it)
@@ -352,8 +349,11 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         },
                     )
                     SwitchRow(
-                        title = "تیره‌کردن صفحات وب",
-                        subtitle = "سایت‌های روشن در حالت تیره نمایش داده می‌شوند",
+                        title = tr("تیره‌کردن صفحات وب", "Darken web pages"),
+                        subtitle = tr(
+                            "سایت‌های روشن در حالت تیره نمایش داده می‌شوند",
+                            "Shows light sites in a dark theme",
+                        ),
                         checked = store.darkPages,
                         onCheckedChange = {
                             store.updateDarkPages(it)
@@ -361,19 +361,25 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         },
                     )
                     SwitchRow(
-                        title = "ذخیرهٔ تاریخچه",
+                        title = tr("ذخیرهٔ تاریخچه", "Save history"),
                         checked = store.saveHistory,
                         onCheckedChange = { store.updateSaveHistory(it) },
                     )
                     SwitchRow(
-                        title = "پاک‌کردن هنگام خروج",
-                        subtitle = "با بستن کامل برنامه، داده‌های مرور و تاریخچه پاک می‌شوند",
+                        title = tr("پاک‌کردن هنگام خروج", "Clear on exit"),
+                        subtitle = tr(
+                            "با بستن کامل برنامه، داده‌های مرور و تاریخچه پاک می‌شوند",
+                            "Browsing data and history are cleared when the app is fully closed",
+                        ),
                         checked = store.clearOnExit,
                         onCheckedChange = { store.updateClearOnExit(it) },
                     )
                     SwitchRow(
                         title = tr("کاهش مصرف داده", "Data saver"),
-                        subtitle = "تصاویر به‌صورت خودکار بارگذاری نمی‌شوند",
+                        subtitle = tr(
+                            "تصاویر به‌صورت خودکار بارگذاری نمی‌شوند",
+                            "Images are not loaded automatically",
+                        ),
                         checked = store.dataSaver,
                         onCheckedChange = {
                             store.updateDataSaver(it)
@@ -382,7 +388,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     )
                     SwitchRow(
                         title = tr("حالت دسکتاپ", "Desktop mode"),
-                        subtitle = "نمایش سایت‌ها با نمای رایانه",
+                        subtitle = tr("نمایش سایت‌ها با نمای رایانه", "Show sites in desktop layout"),
                         checked = store.desktopMode,
                         onCheckedChange = {
                             store.updateDesktopMode(it)
@@ -391,19 +397,23 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     )
                     ActionRow(
                         icon = Icons.Outlined.Delete,
-                        title = "پاک‌کردن داده‌های مرور",
-                        subtitle = "کوکی‌ها، حافظهٔ سایت و تاریخچه",
+                        title = tr("پاک‌کردن داده‌های مرور", "Clear browsing data"),
+                        subtitle = tr("کوکی‌ها، حافظهٔ سایت و تاریخچه", "Cookies, site storage and history"),
                         tint = p.danger,
                         onClick = {
                             tabs.closeAllAndClear()
                             store.clearHistory()
-                            Toast.makeText(context, "داده‌های مرور پاک شد.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                tr("داده‌های مرور پاک شد.", "Browsing data cleared."),
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         },
                     )
                 }
 
                 // ------------------------------------------------------------ privacy report
-                SectionTitle(text = "گزارش حریم خصوصی")
+                SectionTitle(text = tr("گزارش حریم خصوصی", "Privacy report"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = 22.dp,
@@ -411,16 +421,40 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     contentPadding = PaddingValues(14.dp),
                 ) {
                     Text(
-                        text = "آمار زیر فقط روی همین دستگاه نگه داشته می‌شود و جایی ارسال نمی‌شود.",
+                        text = tr(
+                            "آمار زیر فقط روی همین دستگاه نگه داشته می‌شود و جایی ارسال نمی‌شود.",
+                            "These statistics are kept only on this device and are never sent anywhere.",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = p.textMuted,
                     )
                     Spacer(Modifier.height(8.dp))
-                    PrivacyStatRow("تبلیغ و ردیاب مسدودشده در این نشست", tabs.blockedAds)
-                    PrivacyStatRow("بوکمارک‌های ذخیره‌شده", store.bookmarks.size)
-                    PrivacyStatRow("بازدیدهای تاریخچه", store.history.size)
-                    PrivacyStatRow("موارد فهرست خواندن", store.readingList.size)
-                    PrivacyStatRow(tr("دانلودها", "Downloads"), store.downloads.size)
+                    PrivacyStatRow(
+                        tr("تبلیغ و ردیاب مسدودشده در این نشست", "Ads and trackers blocked this session"),
+                        tabs.blockedAds.toLong(),
+                    )
+                    PrivacyStatRow(
+                        tr("کل مسدودشده از ابتدای نصب", "Total blocked since install"),
+                        store.blockedTotal,
+                    )
+                    PrivacyStatRow(
+                        tr("مسدودشده امروز", "Blocked today"),
+                        store.blockedToday,
+                    )
+                    PrivacyStatRow(tr("بوکمارک‌های ذخیره‌شده", "Saved bookmarks"), store.bookmarks.size.toLong())
+                    PrivacyStatRow(tr("بازدیدهای تاریخچه", "History visits"), store.history.size.toLong())
+                    PrivacyStatRow(tr("موارد فهرست خواندن", "Reading-list items"), store.readingList.size.toLong())
+                    PrivacyStatRow(tr("دانلودها", "Downloads"), store.downloads.size.toLong())
+                    Spacer(Modifier.height(8.dp))
+                    ActionRow(
+                        icon = Icons.Outlined.Shield,
+                        title = tr("آمار کامل مسدودسازی", "Full blocking statistics"),
+                        subtitle = tr(
+                            "نمایش جزئیات تبلیغات و ردیاب‌های مسدودشده",
+                            "See the breakdown of blocked ads and trackers",
+                        ),
+                        onClick = { nav.go(KavehScreen.AD_BLOCK_STATS) },
+                    )
                 }
 
                 // ------------------------------------------------------------ link menu
@@ -432,27 +466,41 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
                 ) {
                     InfoNote(
-                        text = "وقتی روی یک پیوند در صفحه نگه دارید، منوی اختصاصی کاوه باز می‌شود: " +
-                            "باز کردن در زبانهٔ جدید، ناشناس، گروه یا تودرتو، کپی نشانی و نوشتار، " +
-                            "دانلود، فهرست خواندن، بوکمارک و اشتراک‌گذاری. گزینه‌های زیر این منو را " +
-                            "شخصی‌سازی می‌کنند.",
+                        text = tr(
+                            "وقتی روی یک پیوند در صفحه نگه دارید، منوی اختصاصی کاوه باز می‌شود: " +
+                                "باز کردن در زبانهٔ جدید، ناشناس، گروه یا تودرتو، کپی نشانی و نوشتار، " +
+                                "دانلود، فهرست خواندن، بوکمارک و اشتراک‌گذاری. گزینه‌های زیر این منو را " +
+                                "شخصی‌سازی می‌کنند.",
+                            "Long-press a link to open Kaveh's own link menu: open in a new, private, " +
+                                "grouped or nested tab, copy the address and text, download, add to the " +
+                                "reading list or bookmarks, and share. The options below tune that menu.",
+                        ),
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                     SwitchRow(
-                        title = "پیش‌نمایش صفحه در منو",
-                        subtitle = "عنوان و توضیح کوتاه صفحه پیش از باز شدن نمایش داده می‌شود",
+                        title = tr("پیش‌نمایش صفحه در منو", "Page preview in the menu"),
+                        subtitle = tr(
+                            "عنوان و توضیح کوتاه صفحه پیش از باز شدن نمایش داده می‌شود",
+                            "Shows the page title and a short description before opening",
+                        ),
                         checked = store.linkMenuPreview,
                         onCheckedChange = { store.updateLinkMenuPreview(it) },
                     )
                     SwitchRow(
-                        title = "گزینه‌های تصویر پیوند",
-                        subtitle = "ذخیره، کپی نشانی و باز کردن تصویری که پیوند روی آن است",
+                        title = tr("گزینه‌های تصویر پیوند", "Image options for links"),
+                        subtitle = tr(
+                            "ذخیره، کپی نشانی و باز کردن تصویری که پیوند روی آن است",
+                            "Save, copy the address of, or open the image behind a link",
+                        ),
                         checked = store.linkMenuImageActions,
                         onCheckedChange = { store.updateLinkMenuImageActions(it) },
                     )
                     SwitchRow(
                         title = tr("باز کردن در پس‌زمینه", "Open in background"),
-                        subtitle = "پیوند بدون تغییر زبانهٔ فعلی در زبانهٔ تازه بارگذاری می‌شود",
+                        subtitle = tr(
+                            "پیوند بدون تغییر زبانهٔ فعلی در زبانهٔ تازه بارگذاری می‌شود",
+                            "Opens the link in a new tab without leaving the current one",
+                        ),
                         checked = store.linkMenuOpenInBackground,
                         onCheckedChange = { store.updateLinkMenuOpenInBackground(it) },
                     )
@@ -470,16 +518,25 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         ActionRow(
                             icon = Icons.Outlined.Lock,
                             title = tr("تنظیم رمز عبور", "Set password"),
-                            subtitle = "قفل برنامه با رمز عددی ۴ تا ۸ رقمی، همراه با اثر انگشت",
+                            subtitle = tr(
+                                "قفل برنامه با رمز عددی ۴ تا ۸ رقمی، همراه با اثر انگشت",
+                                "Lock the app with a 4 to 8 character password, plus fingerprint",
+                            ),
                             onClick = { openPinDialog("set") },
                         )
                     } else {
                         SwitchRow(
-                            title = "باز کردن با اثر انگشت",
+                            title = tr("باز کردن با اثر انگشت", "Unlock with fingerprint"),
                             subtitle = if (canBiometric) {
-                                "با حسگر اثر انگشت دستگاه قفل را باز کنید"
+                                tr(
+                                    "با حسگر اثر انگشت دستگاه قفل را باز کنید",
+                                    "Use this device's fingerprint sensor to unlock",
+                                )
                             } else {
-                                "اثر انگشت روی این دستگاه در دسترس نیست"
+                                tr(
+                                    "اثر انگشت روی این دستگاه در دسترس نیست",
+                                    "Fingerprint is not available on this device",
+                                )
                             },
                             checked = store.biometricEnabled,
                             onCheckedChange = { value ->
@@ -492,7 +549,11 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                         ).show()
                                     } else {
                                         store.updateBiometricEnabled(true)
-                                        Toast.makeText(context, "ورود با اثر انگشت فعال شد.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            tr("ورود با اثر انگشت فعال شد.", "Fingerprint unlock enabled."),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
                                     }
                                 } else {
                                     store.updateBiometricEnabled(false)
@@ -501,8 +562,11 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
                         SwitchRow(
-                            title = "قفل تب‌های ناشناس",
-                            subtitle = "برای دیدن تب ناشناس، رمز یا اثر انگشت پرسیده می‌شود",
+                            title = tr("قفل تب‌های ناشناس", "Lock private tabs"),
+                            subtitle = tr(
+                                "برای دیدن تب ناشناس، رمز یا اثر انگشت پرسیده می‌شود",
+                                "Ask for the password or fingerprint before showing a private tab",
+                            ),
                             checked = store.lockPrivateTabs,
                             onCheckedChange = { value ->
                                 AppLockState.resetPrivate()
@@ -513,13 +577,16 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         ActionRow(
                             icon = Icons.Outlined.Lock,
                             title = tr("تغییر رمز", "Change password"),
-                            subtitle = "رمز فعلی و سپس رمز جدید",
+                            subtitle = tr("رمز فعلی و سپس رمز جدید", "Current password, then the new one"),
                             onClick = { openPinDialog("change") },
                         )
                         ActionRow(
                             icon = Icons.Outlined.LockOpen,
                             title = tr("غیرفعال‌سازی قفل", "Disable lock"),
-                            subtitle = "برای غیرفعال‌سازی، رمز فعلی پرسیده می‌شود",
+                            subtitle = tr(
+                                "برای غیرفعال‌سازی، رمز فعلی پرسیده می‌شود",
+                                "The current password is asked before turning the lock off",
+                            ),
                             tint = p.danger,
                             onClick = { openPinDialog("disable") },
                         )
@@ -527,8 +594,12 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "رمز فقط به‌صورت هش PBKDF2 روی همین دستگاه ذخیره می‌شود و پس از رفتن " +
-                        "برنامه به پس‌زمینه دوباره قفل فعال می‌شود.",
+                    text = tr(
+                        "رمز فقط به‌صورت هش PBKDF2 روی همین دستگاه ذخیره می‌شود و پس از رفتن " +
+                            "برنامه به پس‌زمینه دوباره قفل فعال می‌شود.",
+                        "The password is stored only as a PBKDF2 hash on this device, and the lock " +
+                            "re-engages when the app goes to the background.",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = p.textMuted,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -545,7 +616,10 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     ActionRow(
                         icon = Icons.Outlined.Palette,
                         title = tr("ظاهر و تم", "Appearance and theme"),
-                        subtitle = "پیش‌تنظیم‌ها، رنگ‌ها، پس‌زمینه و فونت",
+                        subtitle = tr(
+                            "پیش‌تنظیم‌ها، رنگ‌ها، پس‌زمینه و فونت",
+                            "Presets, colors, backgrounds and font",
+                        ),
                         onClick = { nav.go(KavehScreen.APPEARANCE) },
                     )
                     ActionRow(
@@ -563,7 +637,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     ActionRow(
                         icon = Icons.Outlined.Download,
                         title = tr("دانلودها", "Downloads"),
-                        subtitle = "${store.downloads.size} فایل",
+                        subtitle = tr("${store.downloads.size} فایل", "${store.downloads.size} files"),
                         onClick = { nav.go(KavehScreen.DOWNLOADS) },
                     )
                     ActionRow(
@@ -585,13 +659,20 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     ActionRow(
                         icon = Icons.Outlined.Person,
                         title = tr("پروفایل‌ها", "Profiles"),
-                        subtitle = "پروفایل فعال: ${store.profiles.firstOrNull { it.id == store.activeProfileId }?.name ?: "پیش‌فرض"}",
+                        subtitle = tr(
+                            "پروفایل فعال: ${store.profiles.firstOrNull { it.id == store.activeProfileId }?.name ?: "پیش‌فرض"}",
+                            "Active profile: ${store.profiles.firstOrNull { it.id == store.activeProfileId }?.name ?: "Default"}",
+                        ),
                         onClick = { nav.go(KavehScreen.PROFILES) },
                     )
                     ActionRow(
                         icon = Icons.Outlined.Shield,
                         title = tr("کنترل والدین", "Parental controls"),
-                        subtitle = if (App.parental.isActive) tr("فیلتر فعال است", "Filter is active") else "فیلتر و قفل PIN",
+                        subtitle = if (App.parental.isActive) {
+                            tr("فیلتر فعال است", "Filter is active")
+                        } else {
+                            tr("فیلتر و قفل PIN", "Filter and PIN lock")
+                        },
                         onClick = { nav.go(KavehScreen.PARENTAL) },
                     )
                     ActionRow(
@@ -603,7 +684,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     ActionRow(
                         icon = Icons.Outlined.AutoAwesome,
                         title = tr("هوش کاوه", "Kaveh AI"),
-                        subtitle = "خلاصه، پرسش و ترجمه",
+                        subtitle = tr("خلاصه، پرسش و ترجمه", "Summaries, questions and translation"),
                         onClick = { nav.go(KavehScreen.AI) },
                     )
                     ActionRow(
@@ -615,12 +696,6 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                             tr("ورود با ایمیل و همگام‌سازی", "Sign in with email and sync")
                         },
                         onClick = { nav.go(KavehScreen.SYNC) },
-                    )
-                    ActionRow(
-                        icon = Icons.Outlined.Tune,
-                        title = tr("پنل مدیریت", "Admin panel"),
-                        subtitle = tr("تبلیغات، هوش مصنوعی، آمار و کاربران", "Ads, AI, stats and users"),
-                        onClick = { nav.go(KavehScreen.ADMIN) },
                     )
                     ActionRow(
                         icon = Icons.Outlined.Star,
@@ -642,7 +717,10 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         ActionRow(
                             icon = Icons.Outlined.Shield,
                             title = tr("فضای تور", "Tor space"),
-                            subtitle = "وضعیت: ${torStatusLabel(tor.power)}",
+                            subtitle = tr(
+                                "وضعیت: ${torStatusLabel(tor.power)}",
+                                "Status: ${torStatusLabel(tor.power)}",
+                            ),
                             onClick = { nav.go(KavehScreen.TOR_SPACE) },
                         )
                     }
@@ -672,12 +750,15 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "فعال‌سازی فضای ویژه",
+                                    text = tr("فعال‌سازی فضای ویژه", "Enable special space"),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = p.text,
                                 )
                                 Text(
-                                    text = "یک فضای جداگانه و محافظت‌شده برای مرور؛ اختیاری و فقط با تأیید شما.",
+                                    text = tr(
+                                        "یک فضای جداگانه و محافظت‌شده برای مرور؛ اختیاری و فقط با تأیید شما.",
+                                        "A separate, protected browsing space; optional and only with your approval.",
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = p.textMuted,
                                 )
@@ -692,8 +773,8 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     }
                 }
 
-                // ------------------------------------------------------------ support
-                SectionTitle(text = tr("پشتیبانی", "Support"))
+                // -------------------------------------------- about & support (merged)
+                SectionTitle(text = tr("درباره و پشتیبانی", "About and support"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = 22.dp,
@@ -796,8 +877,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     }
                 }
 
-                // ------------------------------------------------------------ about
-                SectionTitle(text = tr("دربارهٔ کاوه", "About Kaveh"))
+                Spacer(Modifier.height(10.dp))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     radius = 22.dp,
@@ -808,13 +888,16 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "کاوه — مرورگر وب اندروید",
+                                text = tr("کاوه — مرورگر وب اندروید", "Kaveh — Android web browser"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = p.text,
                             )
                             Text(
-                                text = "نسخهٔ ${BuildConfig.VERSION_NAME}",
+                                text = tr(
+                                    "نسخهٔ ${BuildConfig.VERSION_NAME}",
+                                    "Version ${BuildConfig.VERSION_NAME}",
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = p.textMuted,
                             )
@@ -822,18 +905,28 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "کاوه یک مرورگر وب سریع، امن و فارسی‌زبان برای اندروید است که با ظاهری " +
-                            "تمیز و راست‌به‌چپ ساخته شده تا وب‌گردی روزمره را ساده و لذت‌بخش کند.",
+                        text = tr(
+                            "کاوه یک مرورگر وب سریع، امن و فارسی‌زبان برای اندروید است که با ظاهری " +
+                                "تمیز و راست‌به‌چپ ساخته شده تا وب‌گردی روزمره را ساده و لذت‌بخش کند.",
+                            "Kaveh is a fast, secure Android web browser built with a clean right-to-left " +
+                                "design that makes everyday browsing simple and enjoyable.",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = p.textMuted,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "در کاوه می‌توانید تب‌ها را در گروه‌ها سازمان‌دهی کنید، در تب‌های ناشناس " +
-                            "بدون ثبت تاریخچه بگردید، تبلیغات و ردیاب‌ها را مسدود کنید، صفحات را به " +
-                            "فهرست خواندن و بوکمارک اضافه کنید، از هوش کاوه برای خلاصه و ترجمه کمک " +
-                            "بگیرید و ظاهر و فونت مرورگر را دلخواه خود تغییر دهید. همهٔ داده‌های شما " +
-                            "روی دستگاه خودتان می‌ماند و حریم خصوصی‌تان محفوظ است.",
+                        text = tr(
+                            "در کاوه می‌توانید تب‌ها را در گروه‌ها سازمان‌دهی کنید، در تب‌های ناشناس " +
+                                "بدون ثبت تاریخچه بگردید، تبلیغات و ردیاب‌ها را مسدود کنید، صفحات را به " +
+                                "فهرست خواندن و بوکمارک اضافه کنید، از هوش کاوه برای خلاصه و ترجمه کمک " +
+                                "بگیرید و ظاهر و فونت مرورگر را دلخواه خود تغییر دهید. همهٔ داده‌های شما " +
+                                "روی دستگاه خودتان می‌ماند و حریم خصوصی‌تان محفوظ است.",
+                            "In Kaveh you can organize tabs into groups, browse privately without keeping " +
+                                "history, block ads and trackers, save pages to the reading list and bookmarks, " +
+                                "use Kaveh AI for summaries and translation, and change the browser's look " +
+                                "and font. All of your data stays on your own device.",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = p.textMuted,
                     )
@@ -939,11 +1032,18 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                         val cleanNew = PinHasher.normalizeOrNull(pinNew)
                                         when {
                                             cleanNew == null -> {
-                                                pinError = "رمز باید بین ${PinHasher.MIN_LENGTH} تا " +
-                                                    "${PinHasher.MAX_LENGTH} رقم باشد."
+                                                pinError = tr(
+                                                    "رمز باید بین ${PinHasher.MIN_LENGTH} تا " +
+                                                        "${PinHasher.MAX_LENGTH} کاراکتر باشد.",
+                                                    "The password must be ${PinHasher.MIN_LENGTH} to " +
+                                                        "${PinHasher.MAX_LENGTH} characters long.",
+                                                )
                                             }
                                             cleanNew != PinHasher.normalizeOrNull(pinConfirm) -> {
-                                                pinError = "تکرار رمز با رمز جدید یکسان نیست."
+                                                pinError = tr(
+                                                    "تکرار رمز با رمز جدید یکسان نیست.",
+                                                    "The confirmation does not match the new password.",
+                                                )
                                             }
                                             mode == "set" -> {
                                                 store.setPin(cleanNew)
@@ -951,7 +1051,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                                 pinMode = null
                                                 Toast.makeText(
                                                     context,
-                                                    "قفل فعال شد. رمز ذخیره شد.",
+                                                    tr("قفل فعال شد. رمز ذخیره شد.", "Lock enabled. Password saved."),
                                                     Toast.LENGTH_SHORT,
                                                 ).show()
                                             }
@@ -961,7 +1061,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                                     pinMode = null
                                                     Toast.makeText(
                                                         context,
-                                                        "رمز تغییر کرد.",
+                                                        tr("رمز تغییر کرد.", "Password changed."),
                                                         Toast.LENGTH_SHORT,
                                                     ).show()
                                                 } else {
@@ -976,7 +1076,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                             pinMode = null
                                             Toast.makeText(
                                                 context,
-                                                "قفل غیرفعال شد.",
+                                                tr("قفل غیرفعال شد.", "Lock disabled."),
                                                 Toast.LENGTH_SHORT,
                                             ).show()
                                         } else {
@@ -1049,7 +1149,7 @@ private fun EngineRow(
             val host = remember(engine.searchUrl) { UrlUtils.hostOf(engine.searchUrl.replace("%s", "q")) }
                 ?: engine.homeUrl
             Text(
-                text = if (custom) "موتور سفارشی • $host" else host,
+                text = if (custom) tr("موتور سفارشی • $host", "Custom engine • $host") else host,
                 style = MaterialTheme.typography.labelSmall,
                 color = p.textMuted,
                 maxLines = 1,
@@ -1066,7 +1166,7 @@ private fun EngineRow(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,
-                    contentDescription = "حذف موتور سفارشی",
+                    contentDescription = tr("حذف موتور سفارشی", "Remove custom engine"),
                     tint = p.textMuted,
                     modifier = Modifier.size(18.dp),
                 )
@@ -1075,7 +1175,7 @@ private fun EngineRow(
         if (selected) {
             Icon(
                 imageVector = Icons.Outlined.Search,
-                contentDescription = "موتور فعال",
+                contentDescription = tr("موتور فعال", "Active engine"),
                 tint = p.accent,
                 modifier = Modifier.size(18.dp),
             )
@@ -1091,7 +1191,7 @@ internal fun torStatusLabel(power: TorPower): String = when (power) {
 }
 
 @Composable
-private fun PrivacyStatRow(label: String, value: Int) {
+private fun PrivacyStatRow(label: String, value: Long) {
     val p = LocalKavehPalette.current
     Row(
         modifier = Modifier
@@ -1107,7 +1207,7 @@ private fun PrivacyStatRow(label: String, value: Int) {
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = JalaliDate.toPersianDigits(value.toString()),
+            text = if (App.store.language == "en") value.toString() else JalaliDate.toPersianDigits(value.toString()),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Bold,
             color = p.accent,
