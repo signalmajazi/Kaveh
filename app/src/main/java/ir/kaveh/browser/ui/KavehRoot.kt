@@ -1,0 +1,99 @@
+package ir.kaveh.browser.ui
+
+import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import ir.kaveh.browser.App
+import ir.kaveh.browser.browser.TabManager
+import ir.kaveh.browser.ui.screens.BookmarksScreen
+import ir.kaveh.browser.ui.screens.BrowserScreen
+import ir.kaveh.browser.ui.screens.DownloadsScreen
+import ir.kaveh.browser.ui.screens.HistoryScreen
+import ir.kaveh.browser.ui.screens.HomeScreen
+import ir.kaveh.browser.ui.screens.SettingsScreen
+import ir.kaveh.browser.ui.screens.SubscriptionScreen
+import ir.kaveh.browser.ui.screens.TabsScreen
+import ir.kaveh.browser.ui.screens.ThemeStudioScreen
+import ir.kaveh.browser.ui.screens.TorGateScreen
+import ir.kaveh.browser.ui.screens.TorSpaceScreen
+import ir.kaveh.browser.ui.theme.KavehBackground
+import ir.kaveh.browser.ui.theme.KavehTheme
+
+enum class KavehScreen {
+    HOME,
+    BROWSER,
+    TABS,
+    BOOKMARKS,
+    HISTORY,
+    DOWNLOADS,
+    SETTINGS,
+    APPEARANCE,
+    SUBSCRIPTION,
+    TOR_GATE,
+    TOR_SPACE,
+}
+
+class NavState {
+    val stack = mutableStateListOf<KavehScreen>()
+
+    var current by mutableStateOf(KavehScreen.HOME)
+
+    fun go(screen: KavehScreen) {
+        if (screen == current) return
+        stack.add(current)
+        current = screen
+    }
+
+    fun back(): Boolean {
+        if (stack.isEmpty()) return false
+        current = stack.removeAt(stack.lastIndex)
+        return true
+    }
+
+    fun home() {
+        stack.clear()
+        current = KavehScreen.HOME
+    }
+
+    /** Replaces the current screen without growing the back stack (used after unlock / setup). */
+    fun replace(screen: KavehScreen) {
+        current = screen
+    }
+}
+
+@Composable
+fun KavehRoot(activity: Activity, tabs: TabManager) {
+    val config = App.theme.config
+    KavehTheme(config) {
+        val nav = remember { NavState() }
+
+        BackHandler(enabled = nav.stack.isNotEmpty()) {
+            nav.back()
+        }
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            KavehBackground(config)
+            when (nav.current) {
+                KavehScreen.HOME -> HomeScreen(nav = nav, tabs = tabs)
+                KavehScreen.BROWSER -> BrowserScreen(activity = activity, nav = nav, tabs = tabs)
+                KavehScreen.TABS -> TabsScreen(nav = nav, tabs = tabs)
+                KavehScreen.BOOKMARKS -> BookmarksScreen(nav = nav, tabs = tabs)
+                KavehScreen.HISTORY -> HistoryScreen(nav = nav, tabs = tabs)
+                KavehScreen.DOWNLOADS -> DownloadsScreen(nav = nav)
+                KavehScreen.SETTINGS -> SettingsScreen(nav = nav, tabs = tabs)
+                KavehScreen.APPEARANCE -> ThemeStudioScreen(nav = nav)
+                KavehScreen.SUBSCRIPTION -> SubscriptionScreen(nav = nav)
+                KavehScreen.TOR_GATE -> TorGateScreen(nav = nav)
+                KavehScreen.TOR_SPACE -> TorSpaceScreen(nav = nav)
+            }
+        }
+    }
+}
