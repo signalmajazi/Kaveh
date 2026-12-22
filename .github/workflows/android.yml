@@ -45,16 +45,46 @@ jobs:
           printf '%s' "$KAVEH_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/kaveh-release.jks"
 
       - name: Unit tests
-        run: gradle --no-daemon testDebugUnitTest
+        shell: bash
+        run: |
+          set -uo pipefail
+          LOG="$RUNNER_TEMP/gradle-test.log"
+          for attempt in 1 2 3; do
+            if gradle --no-daemon testDebugUnitTest 2>&1 | tee "$LOG"; then
+              exit 0
+            fi
+            if grep -qE "status code (429|5[0-9][0-9])|Could not resolve|Could not GET|timed out|Connection reset" "$LOG"; then
+              echo "::warning::Transient repository/network failure (attempt $attempt); retrying..."
+              sleep $((attempt * 30))
+            else
+              exit 1
+            fi
+          done
+          exit 1
 
       - name: Build debug and release APKs
+        shell: bash
         env:
           KAVEH_BILLING_BASE_URL: ${{ vars.KAVEH_BILLING_BASE_URL }}
           KAVEH_KEYSTORE_FILE: ${{ runner.temp }}/signing/kaveh-release.jks
           KAVEH_KEYSTORE_PASSWORD: ${{ secrets.KAVEH_KEYSTORE_PASSWORD }}
           KAVEH_KEY_ALIAS: ${{ secrets.KAVEH_KEY_ALIAS }}
           KAVEH_KEY_PASSWORD: ${{ secrets.KAVEH_KEY_PASSWORD }}
-        run: gradle --no-daemon assembleDebug assembleRelease
+        run: |
+          set -uo pipefail
+          LOG="$RUNNER_TEMP/gradle-build.log"
+          for attempt in 1 2 3; do
+            if gradle --no-daemon assembleDebug assembleRelease 2>&1 | tee "$LOG"; then
+              exit 0
+            fi
+            if grep -qE "status code (429|5[0-9][0-9])|Could not resolve|Could not GET|timed out|Connection reset" "$LOG"; then
+              echo "::warning::Transient repository/network failure (attempt $attempt); retrying..."
+              sleep $((attempt * 30))
+            else
+              exit 1
+            fi
+          done
+          exit 1
 
       - name: Collect APKs
         shell: bash
