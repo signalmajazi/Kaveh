@@ -238,7 +238,7 @@ fun SyncScreen(nav: NavState) {
                                     icon = Icons.Outlined.CheckCircle,
                                     onClick = {
                                         if (sentCode.isNotBlank() && codeInput == sentCode) {
-                                            store.setAccountVerified(true)
+                                            store.updateAccountVerified(true)
                                             codeInput = ""
                                             accountError = null
                                         } else {
@@ -308,7 +308,7 @@ fun SyncScreen(nav: NavState) {
                                 onClick = {
                                     val email = emailInput.trim()
                                     if (email.contains("@") && email.substringAfter("@").contains(".")) {
-                                        store.setAccountEmail(email)
+                                        store.updateAccountEmail(email)
                                         sentCode = (100000..999999).random().toString()
                                         codeInput = ""
                                         accountError = null

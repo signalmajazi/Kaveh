@@ -470,7 +470,7 @@ class BrowserStore(context: Context) {
     // ---------------------------------------------------------------- account (panel / sync)
 
     /** Step 1 of the Google-style sign-in: remember the email and wait for the code. */
-    fun setAccountEmail(email: String) {
+    fun updateAccountEmail(email: String) {
         accountEmail = email.trim()
         accountVerified = false
         prefs.edit()
@@ -479,7 +479,7 @@ class BrowserStore(context: Context) {
             .apply()
     }
 
-    fun setAccountVerified(value: Boolean) {
+    fun updateAccountVerified(value: Boolean) {
         accountVerified = value
         prefs.edit().putBoolean(KEY_ACCOUNT_VERIFIED, value).apply()
     }
