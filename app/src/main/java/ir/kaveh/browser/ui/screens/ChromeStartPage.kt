@@ -133,20 +133,6 @@ fun ChromeStartPage(
     var newUrl by remember { mutableStateOf("") }
     var feedDismissed by remember { mutableStateOf(prefs.getBoolean(KEY_FEED_DISMISSED, false)) }
 
-    val voiceLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        val spoken = result.data
-            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull()
-        if (!spoken.isNullOrBlank()) {
-            query = spoken
-            message = null
-            // Voice search goes straight to the results page, exactly like a typed query.
-            openUrl(spoken)
-        }
-    }
-
     fun openUrl(raw: String) {
         val text = raw.trim()
         if (text.isEmpty()) return
@@ -170,6 +156,20 @@ fun ChromeStartPage(
         val q = query.trim()
         if (q.isEmpty()) return
         openUrl(q)
+    }
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val spoken = result.data
+            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+        if (!spoken.isNullOrBlank()) {
+            query = spoken
+            message = null
+            // Voice search goes straight to the results page, exactly like a typed query.
+            openUrl(spoken)
+        }
     }
 
     fun startVoiceSearch() {
