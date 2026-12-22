@@ -1,5 +1,6 @@
 package ir.kaveh.browser.util
 
+import ir.kaveh.browser.ui.i18n.tr
 import java.util.Calendar
 
 /**
@@ -8,14 +9,20 @@ import java.util.Calendar
  */
 object JalaliDate {
 
-    private val monthNames = arrayOf(
-        "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
-        "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
-    )
+    private val monthNames: Array<String>
+        get() = arrayOf(
+            tr("فروردین", "Farvardin"), tr("اردیبهشت", "Ordibehesht"), tr("خرداد", "Khordad"),
+            tr("تیر", "Tir"), tr("مرداد", "Mordad"), tr("شهریور", "Shahrivar"),
+            tr("مهر", "Mehr"), tr("آبان", "Aban"), tr("آذر", "Azar"),
+            tr("دی", "Dey"), tr("بهمن", "Bahman"), tr("اسفند", "Esfand"),
+        )
 
-    private val weekDays = arrayOf(
-        "شنبه", "یک‌شنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه",
-    )
+    private val weekDays: Array<String>
+        get() = arrayOf(
+            tr("شنبه", "Saturday"), tr("یک‌شنبه", "Sunday"), tr("دوشنبه", "Monday"),
+            tr("سه‌شنبه", "Tuesday"), tr("چهارشنبه", "Wednesday"),
+            tr("پنج‌شنبه", "Thursday"), tr("جمعه", "Friday"),
+        )
 
     /** Converts a Gregorian date to Jalali. Returns [year, month(1..12), day(1..31)]. */
     fun toJalali(gy0: Int, gm0: Int, gd0: Int): IntArray {

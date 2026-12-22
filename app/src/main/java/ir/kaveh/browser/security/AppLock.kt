@@ -1,5 +1,6 @@
 package ir.kaveh.browser.security
 
+import ir.kaveh.browser.ui.i18n.tr
 import android.content.Context
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -149,7 +150,7 @@ object BiometricAuth {
         onError: (String) -> Unit,
     ) {
         if (!canAuthenticate(activity)) {
-            onError("اثر انگشت روی این دستگاه در دسترس نیست؛ از رمز استفاده کنید.")
+            onError(tr("اثر انگشت روی این دستگاه در دسترس نیست؛ از رمز استفاده کنید.", "Fingerprint is not available on this device; use your password."))
             return
         }
         val executor = ContextCompat.getMainExecutor(activity)
@@ -177,6 +178,6 @@ object BiometricAuth {
             .setConfirmationRequired(false)
             .build()
         runCatching { prompt.authenticate(info) }
-            .onFailure { onError("نمایش پنجرهٔ اثر انگشت ممکن نشد؛ از رمز استفاده کنید.") }
+            .onFailure { onError(tr("نمایش پنجرهٔ اثر انگشت ممکن نشد؛ از رمز استفاده کنید.", "Could not show the fingerprint prompt; use your password.")) }
     }
 }

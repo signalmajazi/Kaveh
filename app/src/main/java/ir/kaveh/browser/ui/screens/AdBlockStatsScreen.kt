@@ -608,7 +608,7 @@ private fun CategoryRow(
             )
             Text(
                 text = if (App.store.language == "en") "${abNum(count)} ($percent%)" else
-                    "${abNum(count)} (${JalaliDate.toPersianDigits(percent.toString())}٪)",
+                    tr("${abNum(count)} (${JalaliDate.toPersianDigits(percent.toString())}٪)", "${abNum(count)} (${JalaliDate.toPersianDigits(percent.toString())}%)"),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = p.text,

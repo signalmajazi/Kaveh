@@ -1,5 +1,6 @@
 package ir.kaveh.browser.billing
 
+import ir.kaveh.browser.ui.i18n.tr
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,9 +44,9 @@ class EntitlementRepository(context: Context) {
 
     suspend fun redeem(code: String): Result<String> {
         val trimmed = code.trim()
-        if (trimmed.isEmpty()) return Result.failure(IllegalArgumentException("کد فعال‌سازی را وارد کنید."))
+        if (trimmed.isEmpty()) return Result.failure(IllegalArgumentException(tr("کد فعال‌سازی را وارد کنید.", "Enter the activation code.")))
         if (!isConfigured) {
-            return Result.failure(IllegalStateException("سرویس اشتراک هنوز پیکربندی نشده است."))
+            return Result.failure(IllegalStateException(tr("سرویس اشتراک هنوز پیکربندی نشده است.", "The subscription service is not configured yet.")))
         }
         return withContext(Dispatchers.IO) {
             runCatching {
@@ -55,7 +56,7 @@ class EntitlementRepository(context: Context) {
                 if (response.first !in 200..299) {
                     val message = runCatching { JSONObject(response.second).optString("error") }.getOrNull()
                     throw IllegalStateException(
-                        if (!message.isNullOrBlank()) message else "فعال‌سازی ناموفق بود (کد ${response.first}).",
+                        if (!message.isNullOrBlank()) message else tr("فعال‌سازی ناموفق بود (کد ${response.first}).", "Activation failed (code ${response.first})."),
                     )
                 }
                 val json = JSONObject(response.second)
@@ -70,7 +71,7 @@ class EntitlementRepository(context: Context) {
                     .putLong(KEY_EXPIRES_AT, newExpiry)
                     .putString(KEY_LAST_CODE, trimmed)
                     .apply()
-                "پلن ${newPlan.title} فعال شد."
+                tr("پلن ${newPlan.title} فعال شد.", "${newPlan.title} plan activated.")
             }
         }
     }

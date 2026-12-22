@@ -71,7 +71,7 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
         error = null
         tabs.extractArticle { title, body ->
             if (body.isBlank()) {
-                error = "متنی از صفحهٔ فعلی استخراج نشد؛ ممکن است صفحه هنوز باز نشده یا جاوااسکریپت غیرفعال باشد."
+                error = tr("متنی از صفحهٔ فعلی استخراج نشد؛ ممکن است صفحه هنوز باز نشده یا جاوااسکریپت غیرفعال باشد.", "No text could be extracted from the current page; it may not be loaded yet or JavaScript may be disabled.")
             } else {
                 text = if (title.isBlank()) body else "$title\n\n$body"
             }
@@ -83,15 +83,15 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
         error = null
         result = null
         if (!unlocked) {
-            error = "این قابلیت در پلن کاوه پلاس و بالاتر فعال است."
+            error = tr("این قابلیت در پلن کاوه پلاس و بالاتر فعال است.", "This feature is available on Kaveh Plus and higher plans.")
             return
         }
         if (text.isBlank() && input.isBlank()) {
-            error = "متن صفحه را بخوانید یا پرسش خود را بنویسید."
+            error = tr("متن صفحه را بخوانید یا پرسش خود را بنویسید.", "Read the page text or write your question.")
             return
         }
         if (!AiClient.isConfigured) {
-            error = "پلن شما فعال است، اما سرویس هوش کاوه هنوز به سرور متصل نشده است."
+            error = tr("پلن شما فعال است، اما سرویس هوش کاوه هنوز به سرور متصل نشده است.", "Your plan is active, but the Kaveh AI service is not connected to a server yet.")
             return
         }
         loading = true
@@ -101,7 +101,7 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
             )
             loading = false
             response.onSuccess { result = it }
-                .onFailure { error = it.message ?: "ارتباط با سرویس هوش کاوه ممکن نشد." }
+                .onFailure { error = it.message ?: tr("ارتباط با سرویس هوش کاوه ممکن نشد.", "Could not reach the Kaveh AI service.") }
         }
     }
 
@@ -114,7 +114,7 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
                 title = tr("هوش کاوه", "Kaveh AI"),
-                subtitle = "خلاصه، پرسش و ترجمه با سرور اختیاری کاوه",
+                subtitle = tr("خلاصه، پرسش و ترجمه با سرور اختیاری کاوه", "Summaries, questions and translation via Kaveh’s optional server"),
                 onBack = { nav.back() },
             )
             Column(
@@ -141,7 +141,7 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
                                     color = p.text,
                                 )
                                 Text(
-                                    text = "پلن فعلی: ${entitlement.effectivePlan.title}",
+                                    text = tr("پلن فعلی: ${entitlement.effectivePlan.title}", "Current plan: ${entitlement.effectivePlan.title}"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = p.textMuted,
                                 )
@@ -149,8 +149,8 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "خلاصهٔ صفحه، پرسش از محتوا و ترجمه وقتی فعال می‌شوند که اشتراک " +
-                                "کاوه پلاس فعال باشد و سرویس هوش روی سرور پیکربندی شده باشد.",
+                            text = tr("خلاصهٔ صفحه، پرسش از محتوا و ترجمه وقتی فعال می‌شوند که اشتراک ", "Page summaries, content questions and translation are enabled when the ") +
+                                tr("کاوه پلاس فعال باشد و سرویس هوش روی سرور پیکربندی شده باشد.", "Kaveh Plus is active and the AI service is configured on the server."),
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textMuted,
                         )
@@ -166,9 +166,9 @@ fun AiScreen(nav: NavState, tabs: TabManager) {
 
                 if (!AiClient.isConfigured) {
                     InfoNote(
-                        text = "سرویس هوش کاوه هنوز روی سرور پیکربندی نشده است. پس از تنظیم " +
-                            "KAVEH_AI_BASE_URL در ساخت، همین صفحه به سرویس واقعی وصل می‌شود. " +
-                            "در این فاصله می‌توانید متن صفحه را بخوانید و با «حالت مطالعه» ببینید.",
+                        text = tr("سرویس هوش کاوه هنوز روی سرور پیکربندی نشده است. پس از تنظیم ", "The Kaveh AI service is not configured on the server yet. After setting ") +
+                            tr("KAVEH_AI_BASE_URL در ساخت، همین صفحه به سرویس واقعی وصل می‌شود. ", "KAVEH_AI_BASE_URL at build time, this page connects to the real service. ") +
+                            tr("در این فاصله می‌توانید متن صفحه را بخوانید و با «حالت مطالعه» ببینید.", "In the meantime you can read the page text in Reader mode."),
                         tint = p.warning,
                     )
                     Spacer(Modifier.height(12.dp))

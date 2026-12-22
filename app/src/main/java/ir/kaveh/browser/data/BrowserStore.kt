@@ -1,5 +1,6 @@
 package ir.kaveh.browser.data
 
+import ir.kaveh.browser.ui.i18n.tr
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -144,7 +145,7 @@ class BrowserStore(context: Context) {
             }
         }
         if (profiles.none { it.id == DEFAULT_PROFILE_ID }) {
-            profiles.add(0, Profile(DEFAULT_PROFILE_ID, "پیش‌فرض", 0))
+            profiles.add(0, Profile(DEFAULT_PROFILE_ID, tr("پیش‌فرض", "Default"), 0))
         }
         if (profiles.none { it.id == activeProfileId }) {
             activeProfileId = DEFAULT_PROFILE_ID
@@ -166,7 +167,7 @@ class BrowserStore(context: Context) {
     }
 
     fun addProfile(name: String): Profile {
-        val clean = name.trim().ifBlank { "پروفایل ${profiles.size + 1}" }
+        val clean = name.trim().ifBlank { tr("پروفایل ${profiles.size + 1}", "Profile ${profiles.size + 1}") }
         val profile = Profile("p-${System.currentTimeMillis()}", clean, profiles.size % 8)
         profiles.add(profile)
         persistProfiles()
@@ -336,7 +337,7 @@ class BrowserStore(context: Context) {
         if (restoredBookmarks.isEmpty() && restoredHistory.isEmpty() && restoredQuick.isEmpty() &&
             restoredReading.isEmpty()
         ) {
-            throw IllegalArgumentException("فایل پشتیبان داده‌ای برای بازیابی ندارد.")
+            throw IllegalArgumentException(tr("فایل پشتیبان داده‌ای برای بازیابی ندارد.", "The backup file has no data to restore."))
         }
         bookmarks.clear(); bookmarks.addAll(restoredBookmarks)
         history.clear(); history.addAll(restoredHistory)
@@ -978,7 +979,7 @@ class BrowserStore(context: Context) {
                     customEngines.add(
                         SearchEngine(
                             o.optString("id").ifBlank { "custom-$i" },
-                            o.optString("name").ifBlank { "موتور سفارشی" },
+                            o.optString("name").ifBlank { tr("موتور سفارشی", "Custom engine") },
                             searchUrl,
                             o.optString("homeUrl"),
                         ),
@@ -1021,7 +1022,7 @@ class BrowserStore(context: Context) {
                     savedGroups.add(
                         SavedGroup(
                             o.optString("id").ifBlank { "sg-$i" },
-                            o.optString("name").ifBlank { "گروه ذخیره‌شده" },
+                            o.optString("name").ifBlank { tr("گروه ذخیره‌شده", "Saved group") },
                             o.optInt("colorIndex"),
                             list,
                             o.optLong("savedAt"),
@@ -1110,12 +1111,12 @@ class BrowserStore(context: Context) {
     }
 
     private fun defaultQuickLinks(): List<QuickLink> = listOf(
-        QuickLink("q1", "دیجی‌کالا", "https://www.digikala.com", 0),
-        QuickLink("q2", "آپارات", "https://www.aparat.com", 1),
-        QuickLink("q3", "ورزش سه", "https://www.varzesh3.com", 2),
-        QuickLink("q4", "ویکی‌پدیا", "https://fa.wikipedia.org", 3),
-        QuickLink("q5", "گیت‌هاب", "https://github.com", 4),
-        QuickLink("q6", "گوگل", "https://www.google.com", 5),
+        QuickLink("q1", tr("دیجی‌کالا", "Digikala"), "https://www.digikala.com", 0),
+        QuickLink("q2", tr("آپارات", "Aparat"), "https://www.aparat.com", 1),
+        QuickLink("q3", tr("ورزش سه", "Varzesh3"), "https://www.varzesh3.com", 2),
+        QuickLink("q4", tr("ویکی‌پدیا", "Wikipedia"), "https://fa.wikipedia.org", 3),
+        QuickLink("q5", tr("گیت‌هاب", "GitHub"), "https://github.com", 4),
+        QuickLink("q6", tr("گوگل", "Google"), "https://www.google.com", 5),
     )
 
     private companion object {

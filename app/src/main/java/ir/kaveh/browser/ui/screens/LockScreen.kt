@@ -57,6 +57,7 @@ import ir.kaveh.browser.ui.components.KavehLogo
 import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import ir.kaveh.browser.ui.theme.kavehScreenBackground
 
 /**
  * Full-screen lock. Supports a numeric keypad (classic PIN) and a text password mode that accepts
@@ -138,7 +139,7 @@ fun LockScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(p.bgBase)
+            .background(kavehScreenBackground(p.bgBase))
             .statusBarsPadding()
             .navigationBarsPadding()
             .clickable(enabled = false) {},

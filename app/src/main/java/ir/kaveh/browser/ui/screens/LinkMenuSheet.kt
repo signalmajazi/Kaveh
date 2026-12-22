@@ -82,11 +82,11 @@ object LinkPreviewFetcher {
             main.post { onResult(preview, error) }
         }
         if (App.tor.isArmed) {
-            deliver(null, "در فضای تور پیش‌نمایش صفحه بارگذاری نمی‌شود.")
+            deliver(null, tr("در فضای تور پیش‌نمایش صفحه بارگذاری نمی‌شود.", "Page previews are not loaded in Tor space."))
             return
         }
         if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
-            deliver(null, "پیش‌نمایش فقط برای نشانی‌های وب در دسترس است.")
+            deliver(null, tr("پیش‌نمایش فقط برای نشانی‌های وب در دسترس است.", "Preview is available only for web addresses."))
             return
         }
         Thread {
@@ -108,12 +108,12 @@ object LinkPreviewFetcher {
                 }
                 val code = connection.responseCode
                 if (code !in 200..299) {
-                    deliver(null, "پیش‌نمایش در دسترس نیست (کد $code).")
+                    deliver(null, tr("پیش‌نمایش در دسترس نیست (کد $code).", "Preview is not available (code $code)."))
                     return@Thread
                 }
                 val type = connection.contentType.orEmpty()
                 if (type.isNotBlank() && !type.contains("html", ignoreCase = true)) {
-                    deliver(LinkPreview(host, "این نشانی یک فایل یا صفحهٔ وب معمولی نیست.", host), null)
+                    deliver(LinkPreview(host, tr("این نشانی یک فایل یا صفحهٔ وب معمولی نیست.", "This address is not a regular file or web page."), host), null)
                     return@Thread
                 }
                 val html = connection.inputStream.bufferedReader().use { reader ->
@@ -229,7 +229,7 @@ fun LinkMenuSheet(
         val ok = runCatching {
             clipboard?.setPrimaryClip(ClipData.newPlainText(label, value))
         }.isSuccess && clipboard != null
-        toast(if (ok) "$label کپی شد." else "کپی ممکن نشد.")
+        toast(if (ok) tr("$label کپی شد.", "$label copied.") else tr("کپی ممکن نشد.", "Copy failed."))
     }
 
     fun share(value: String) {
@@ -242,7 +242,7 @@ fun LinkMenuSheet(
 
     fun openExternally() {
         runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-            .onFailure { toast("برنامه‌ای برای باز کردن این نشانی پیدا نشد.") }
+            .onFailure { toast(tr("برنامه‌ای برای باز کردن این نشانی پیدا نشد.", "No app found to open this address.")) }
     }
 
     fun goBrowser() {
@@ -255,7 +255,7 @@ fun LinkMenuSheet(
     fun openPreview() {
         if (previewLoading) return
         if (imageUrl != null && url == imageUrl) {
-            previewError = "این نشانی به یک تصویر اشاره می‌کند؛ برای دیدنش آن را باز کنید."
+            previewError = tr("این نشانی به یک تصویر اشاره می‌کند؛ برای دیدنش آن را باز کنید.", "This address points to an image; open it to view it.")
             return
         }
         previewLoading = true
@@ -279,19 +279,19 @@ fun LinkMenuSheet(
         tabs.newTab(url)
         goBrowser()
     }
-    actions += LinkAction(R.drawable.ic_kv_incognito, "باز کردن در زبانهٔ ناشناس") {
+    actions += LinkAction(R.drawable.ic_kv_incognito, tr("باز کردن در زبانهٔ ناشناس", "Open in private tab")) {
         onDismiss()
         tabs.dismissLinkMenu()
         tabs.newTab(url, isPrivate = true)
         goBrowser()
     }
-    actions += LinkAction(R.drawable.ic_kv_group, "باز کردن در گروه جدید") {
+    actions += LinkAction(R.drawable.ic_kv_group, tr("باز کردن در گروه جدید", "Open in new group")) {
         onDismiss()
         tabs.dismissLinkMenu()
         tabs.openLinkInNewGroup(url)
         goBrowser()
     }
-    actions += LinkAction(R.drawable.ic_kv_child, "باز کردن در زبانهٔ تودرتو") {
+    actions += LinkAction(R.drawable.ic_kv_child, tr("باز کردن در زبانهٔ تودرتو", "Open in nested tab")) {
         onDismiss()
         tabs.dismissLinkMenu()
         tabs.openChildTab(url, tabs.activeTabId)
@@ -302,41 +302,41 @@ fun LinkMenuSheet(
             onDismiss()
             tabs.dismissLinkMenu()
             tabs.openLinkInBackground(url)
-            toast("در پس‌زمینه باز شد.")
+            toast(tr("در پس‌زمینه باز شد.", "Opened in background."))
         }
     }
     if (store.linkMenuPreview) {
-        actions += LinkAction(R.drawable.ic_kv_eye, "پیش‌نمایش صفحه") { openPreview() }
+        actions += LinkAction(R.drawable.ic_kv_eye, tr("پیش‌نمایش صفحه", "Page preview")) { openPreview() }
     }
-    actions += LinkAction(R.drawable.ic_kv_copy, "کپی نشانی پیوند") {
+    actions += LinkAction(R.drawable.ic_kv_copy, tr("کپی نشانی پیوند", "Copy link address")) {
         onDismiss()
         tabs.dismissLinkMenu()
-        copy("نشانی پیوند", url)
+        copy(tr("نشانی پیوند", "Link address"), url)
     }
     if (target.text.isNotBlank()) {
-        actions += LinkAction(R.drawable.ic_kv_copy_text, "کپی نوشتار پیوند") {
+        actions += LinkAction(R.drawable.ic_kv_copy_text, tr("کپی نوشتار پیوند", "Copy link text")) {
             onDismiss()
             tabs.dismissLinkMenu()
-            copy("نوشتار پیوند", target.text)
+            copy(tr("نوشتار پیوند", "Link text"), target.text)
         }
     }
-    actions += LinkAction(R.drawable.ic_kv_download, "دانلود پیوند") {
+    actions += LinkAction(R.drawable.ic_kv_download, tr("دانلود پیوند", "Download link")) {
         onDismiss()
         tabs.dismissLinkMenu()
         tabs.downloadUrl(url)
     }
     actions += LinkAction(
         icon = R.drawable.ic_kv_reading,
-        label = if (inReadingList) "حذف از فهرست خواندن" else "افزودن به فهرست خواندن",
+        label = if (inReadingList) tr("حذف از فهرست خواندن", "Remove from reading list") else tr("افزودن به فهرست خواندن", "Add to reading list"),
     ) {
         onDismiss()
         tabs.dismissLinkMenu()
         if (inReadingList) {
             store.removeReadingItem(url)
-            toast("از فهرست خواندن حذف شد.")
+            toast(tr("از فهرست خواندن حذف شد.", "Removed from reading list."))
         } else {
             store.addReadingItem(title, url)
-            toast("به فهرست خواندن اضافه شد.")
+            toast(tr("به فهرست خواندن اضافه شد.", "Added to reading list."))
         }
     }
     actions += LinkAction(
@@ -347,10 +347,10 @@ fun LinkMenuSheet(
         tabs.dismissLinkMenu()
         if (bookmarked) {
             store.removeBookmark(url)
-            toast("از بوکمارک‌ها حذف شد.")
+            toast(tr("از بوکمارک‌ها حذف شد.", "Removed from bookmarks."))
         } else {
             store.addBookmark(title, url)
-            toast("به بوکمارک‌ها اضافه شد.")
+            toast(tr("به بوکمارک‌ها اضافه شد.", "Added to bookmarks."))
         }
     }
     actions += LinkAction(R.drawable.ic_kv_share, tr("اشتراک‌گذاری پیوند", "Share link")) {
@@ -358,7 +358,7 @@ fun LinkMenuSheet(
         tabs.dismissLinkMenu()
         share(url)
     }
-    actions += LinkAction(R.drawable.ic_kv_external, "باز کردن با برنامهٔ دیگر") {
+    actions += LinkAction(R.drawable.ic_kv_external, tr("باز کردن با برنامهٔ دیگر", "Open with another app")) {
         onDismiss()
         tabs.dismissLinkMenu()
         openExternally()
@@ -366,17 +366,17 @@ fun LinkMenuSheet(
 
     val imageActions = mutableListOf<LinkAction>()
     if (store.linkMenuImageActions && imageUrl != null && imageUrl != url) {
-        imageActions += LinkAction(R.drawable.ic_kv_download, "ذخیرهٔ تصویر") {
+        imageActions += LinkAction(R.drawable.ic_kv_download, tr("ذخیرهٔ تصویر", "Save image")) {
             onDismiss()
             tabs.dismissLinkMenu()
             tabs.downloadUrl(imageUrl, mimetype = null)
         }
-        imageActions += LinkAction(R.drawable.ic_kv_copy, "کپی نشانی تصویر") {
+        imageActions += LinkAction(R.drawable.ic_kv_copy, tr("کپی نشانی تصویر", "Copy image address")) {
             onDismiss()
             tabs.dismissLinkMenu()
-            copy("نشانی تصویر", imageUrl)
+            copy(tr("نشانی تصویر", "Image address"), imageUrl)
         }
-        imageActions += LinkAction(R.drawable.ic_kv_open_new, "باز کردن تصویر") {
+        imageActions += LinkAction(R.drawable.ic_kv_open_new, tr("باز کردن تصویر", "Open image")) {
             onDismiss()
             tabs.dismissLinkMenu()
             tabs.newTab(imageUrl)
@@ -474,7 +474,7 @@ fun LinkMenuSheet(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "در حال گرفتن پیش‌نمایش صفحه…",
+                                text = tr("در حال گرفتن پیش‌نمایش صفحه…", "Fetching page preview…"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = p.textMuted,
                             )
@@ -507,11 +507,11 @@ fun LinkMenuSheet(
                                     tabs.newTab(url)
                                     goBrowser()
                                 }
-                                SmallActionButton(text = "از نو") { openPreview() }
+                                SmallActionButton(text = tr("از نو", "Retry")) { openPreview() }
                             }
                         }
                         else -> Text(
-                            text = previewError ?: "پیش‌نمایش در دسترس نیست.",
+                            text = previewError ?: tr("پیش‌نمایش در دسترس نیست.", "Preview is not available."),
                             style = MaterialTheme.typography.labelSmall,
                             color = p.warning,
                         )
@@ -531,7 +531,7 @@ fun LinkMenuSheet(
                 if (imageActions.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "تصویر پیوند",
+                        text = tr("تصویر پیوند", "Link image"),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = p.textMuted,

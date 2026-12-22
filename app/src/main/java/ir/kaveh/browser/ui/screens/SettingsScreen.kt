@@ -266,7 +266,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                             Text(
                                 text = tr(
                                     "نشانی جست‌وجوی سایت را وارد کنید و به‌جای عبارت جست‌وجو %s بگذارید. " +
-                                        "اگر %s نگذارید، به انتهای نشانی اضافه می‌شود.",
+                                        tr("اگر %s نگذارید، به انتهای نشانی اضافه می‌شود.", "If you leave out %s, the query is appended to the end of the address."),
                                     "Enter the site's search address and put %s where the query goes. " +
                                         "If you leave %s out, it is appended to the address.",
                                 ),
@@ -468,9 +468,9 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     InfoNote(
                         text = tr(
                             "وقتی روی یک پیوند در صفحه نگه دارید، منوی اختصاصی کاوه باز می‌شود: " +
-                                "باز کردن در زبانهٔ جدید، ناشناس، گروه یا تودرتو، کپی نشانی و نوشتار، " +
-                                "دانلود، فهرست خواندن، بوکمارک و اشتراک‌گذاری. گزینه‌های زیر این منو را " +
-                                "شخصی‌سازی می‌کنند.",
+                                tr("باز کردن در زبانهٔ جدید، ناشناس، گروه یا تودرتو، کپی نشانی و نوشتار، ", "Open in a new, private, grouped or nested tab, copy address and text, ") +
+                                tr("دانلود، فهرست خواندن، بوکمارک و اشتراک‌گذاری. گزینه‌های زیر این منو را ", "download, reading list, bookmark and share. The options below customize this menu ") +
+                                tr("شخصی‌سازی می‌کنند.", "customize them."),
                             "Long-press a link to open Kaveh's own link menu: open in a new, private, " +
                                 "grouped or nested tab, copy the address and text, download, add to the " +
                                 "reading list or bookmarks, and share. The options below tune that menu.",
@@ -596,7 +596,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                 Text(
                     text = tr(
                         "رمز فقط به‌صورت هش PBKDF2 روی همین دستگاه ذخیره می‌شود و پس از رفتن " +
-                            "برنامه به پس‌زمینه دوباره قفل فعال می‌شود.",
+                            tr("برنامه به پس‌زمینه دوباره قفل فعال می‌شود.", "the app goes to the background, the lock is re-engaged."),
                         "The password is stored only as a PBKDF2 hash on this device, and the lock " +
                             "re-engages when the app goes to the background.",
                     ),
@@ -907,7 +907,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     Text(
                         text = tr(
                             "کاوه یک مرورگر وب سریع، امن و فارسی‌زبان برای اندروید است که با ظاهری " +
-                                "تمیز و راست‌به‌چپ ساخته شده تا وب‌گردی روزمره را ساده و لذت‌بخش کند.",
+                                tr("تمیز و راست‌به‌چپ ساخته شده تا وب‌گردی روزمره را ساده و لذت‌بخش کند.", "clean right-to-left interface to make everyday browsing simple and enjoyable."),
                             "Kaveh is a fast, secure Android web browser built with a clean right-to-left " +
                                 "design that makes everyday browsing simple and enjoyable.",
                         ),
@@ -918,10 +918,10 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     Text(
                         text = tr(
                             "در کاوه می‌توانید تب‌ها را در گروه‌ها سازمان‌دهی کنید، در تب‌های ناشناس " +
-                                "بدون ثبت تاریخچه بگردید، تبلیغات و ردیاب‌ها را مسدود کنید، صفحات را به " +
-                                "فهرست خواندن و بوکمارک اضافه کنید، از هوش کاوه برای خلاصه و ترجمه کمک " +
-                                "بگیرید و ظاهر و فونت مرورگر را دلخواه خود تغییر دهید. همهٔ داده‌های شما " +
-                                "روی دستگاه خودتان می‌ماند و حریم خصوصی‌تان محفوظ است.",
+                                tr("بدون ثبت تاریخچه بگردید، تبلیغات و ردیاب‌ها را مسدود کنید، صفحات را به ", "without saving history, block ads and trackers, add pages to ") +
+                                tr("فهرست خواندن و بوکمارک اضافه کنید، از هوش کاوه برای خلاصه و ترجمه کمک ", "add to your reading list and bookmarks, ") +
+                                tr("بگیرید و ظاهر و فونت مرورگر را دلخواه خود تغییر دهید. همهٔ داده‌های شما ", "get help from Kaveh AI, and customize the browser's look and font. All your data ") +
+                                tr("روی دستگاه خودتان می‌ماند و حریم خصوصی‌تان محفوظ است.", "stays on your own device and your privacy is protected."),
                             "In Kaveh you can organize tabs into groups, browse privately without keeping " +
                                 "history, block ads and trackers, save pages to the reading list and bookmarks, " +
                                 "use Kaveh AI for summaries and translation, and change the browser's look " +
@@ -1034,7 +1034,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                                             cleanNew == null -> {
                                                 pinError = tr(
                                                     "رمز باید بین ${PinHasher.MIN_LENGTH} تا " +
-                                                        "${PinHasher.MAX_LENGTH} کاراکتر باشد.",
+                                                        tr("${PinHasher.MAX_LENGTH} کاراکتر باشد.", "${PinHasher.MAX_LENGTH} characters."),
                                                     "The password must be ${PinHasher.MIN_LENGTH} to " +
                                                         "${PinHasher.MAX_LENGTH} characters long.",
                                                 )

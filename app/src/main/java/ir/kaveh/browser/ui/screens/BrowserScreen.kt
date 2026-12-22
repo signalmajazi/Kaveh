@@ -115,6 +115,7 @@ import ir.kaveh.browser.BuildConfig
 import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import ir.kaveh.browser.ui.theme.kavehScreenBackground
 import ir.kaveh.browser.util.JalaliDate
 import ir.kaveh.browser.util.Support
 
@@ -222,23 +223,23 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
     fun screenshot() {
         val path = tabs.captureScreenshot()
         if (path != null) {
-            toast("اسکرین‌شات ذخیره شد: $path")
+            toast(tr("اسکرین‌شات ذخیره شد: $path", "Screenshot saved: $path"))
         } else {
-            toast("تهیهٔ اسکرین‌شات ممکن نشد.")
+            toast(tr("تهیهٔ اسکرین‌شات ممکن نشد.", "Could not take a screenshot."))
         }
     }
 
     fun copyReaderText() {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val copied = runCatching {
-            clipboard?.setPrimaryClip(ClipData.newPlainText("متن صفحه", readerText))
+            clipboard?.setPrimaryClip(ClipData.newPlainText(tr("متن صفحه", "Page text"), readerText))
         }.isSuccess && clipboard != null
         toast(if (copied) tr("متن کپی شد.", "Text copied.") else tr("کپی متن ممکن نشد.", "Could not copy the text."))
     }
 
     fun openSupport() {
         if (!Support.openEmail(context)) {
-            toast("برنامهٔ ایمیل پیدا نشد؛ نشانی پشتیبانی کپی شد: ${Support.EMAIL}")
+            toast(tr("برنامهٔ ایمیل پیدا نشد؛ نشانی پشتیبانی کپی شد: ${Support.EMAIL}", "No email app found; support address copied: ${Support.EMAIL}"))
         }
     }
 
@@ -251,7 +252,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
             if (text.isBlank()) {
                 readerTitle = null
                 readerText = ""
-                toast("متنی برای حالت مطالعه در این صفحه پیدا نشد.")
+                toast(tr("متنی برای حالت مطالعه در این صفحه پیدا نشد.", "No text was found for Reader mode on this page."))
             } else {
                 readerTitle = title.ifBlank {
                     tabs.activeTab?.title?.ifBlank { tr("حالت مطالعه", "Reader mode") } ?: tr("حالت مطالعه", "Reader mode")
@@ -261,7 +262,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(p.bgBase)) {
+    Box(modifier = Modifier.fillMaxSize().background(kavehScreenBackground(p.bgBase))) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -457,7 +458,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "فضای تور • $label",
+                        text = tr("فضای تور • $label", "Tor space • $label"),
                         style = MaterialTheme.typography.labelSmall,
                         color = tint,
                     )
@@ -566,7 +567,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                     text = tr("تلاش دوباره", "Try again"),
                                     onClick = {
                                         if (tor.isBlocking) {
-                                            toast("ابتدا فضای تور را روشن کنید.")
+                                            toast(tr("ابتدا فضای تور را روشن کنید.", "Turn on Tor space first."))
                                         } else {
                                             tabs.reload()
                                         }
@@ -797,7 +798,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         MenuItem(
                             iconRes = R.drawable.ic_kv_incognito,
                             title = tr("تب ناشناس جدید", "New private tab"),
-                            subtitle = "تاریخچه ذخیره نمی‌شود؛ کوکی‌ها فقط تا بستن تب",
+                            subtitle = tr("تاریخچه ذخیره نمی‌شود؛ کوکی‌ها فقط تا بستن تب", "History is not saved; cookies last only until the tab closes"),
                             onClick = {
                                 showMenu = false
                                 tabs.newTab(null, isPrivate = true)
@@ -806,7 +807,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         MenuItem(
                             iconRes = R.drawable.ic_kv_child,
                             title = tr("تب داخلی جدید", "New nested tab"),
-                            subtitle = "این صفحه به‌صورت تب تودرتو زیر همین تب باز می‌شود",
+                            subtitle = tr("این صفحه به‌صورت تب تودرتو زیر همین تب باز می‌شود", "This page opens as a nested tab under this tab"),
                             onClick = {
                                 showMenu = false
                                 val current = tabs.activeTab
@@ -822,7 +823,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         MenuItem(
                             iconRes = R.drawable.ic_kv_group,
                             title = tr("افزودن به گروه…", "Add to group…"),
-                            subtitle = "گروه‌بندی رنگی و قابل جمع‌شدن تب‌ها",
+                            subtitle = tr("گروه‌بندی رنگی و قابل جمع‌شدن تب‌ها", "Color-coded collapsible tab groups"),
                             onClick = {
                                 showMenu = false
                                 if (tabs.activeTab != null) showGroupPicker = true
@@ -854,10 +855,10 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                 if (current != null && current.url.isNotBlank()) {
                                     if (bookmarked) {
                                         store.removeBookmark(current.url)
-                                        toast("از بوکمارک‌ها حذف شد.")
+                                        toast(tr("از بوکمارک‌ها حذف شد.", "Removed from bookmarks."))
                                     } else {
                                         store.addBookmark(current.title, current.url)
-                                        toast("به بوکمارک‌ها اضافه شد.")
+                                        toast(tr("به بوکمارک‌ها اضافه شد.", "Added to bookmarks."))
                                     }
                                 }
                                 showMenu = false
@@ -874,7 +875,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         MenuItem(
                             iconRes = R.drawable.ic_kv_reading,
                             title = tr("حالت مطالعه", "Reader mode"),
-                            subtitle = "نمایش تمیز متن صفحه",
+                            subtitle = tr("نمایش تمیز متن صفحه", "Clean page text view"),
                             onClick = {
                                 showMenu = false
                                 openReader()
@@ -912,7 +913,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         MenuItem(
                             icon = Icons.Outlined.Print,
                             title = tr("ذخیرهٔ صفحه به PDF", "Save page as PDF"),
-                            subtitle = "در پنجرهٔ چاپ، «ذخیره به PDF» را انتخاب کنید",
+                            subtitle = tr("در پنجرهٔ چاپ، «ذخیره به PDF» را انتخاب کنید", "In the print dialog, choose “Save as PDF”"),
                             onClick = {
                                 showMenu = false
                                 if (!tabs.printActivePage()) {

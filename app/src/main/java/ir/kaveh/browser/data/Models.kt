@@ -1,5 +1,7 @@
 package ir.kaveh.browser.data
 
+import ir.kaveh.browser.ui.i18n.tr
+
 data class Bookmark(
     val title: String,
     val url: String,
@@ -58,13 +60,14 @@ data class SearchEngine(
     val homeUrl: String,
 )
 
-val SEARCH_ENGINES: List<SearchEngine> = listOf(
-    SearchEngine("google", "گوگل", "https://www.google.com/search?q=%s", "https://www.google.com"),
-    SearchEngine("parsgd", "پارس‌گرد", "https://parsgard.ir/search/?q=%s", "https://parsgard.ir"),
-    SearchEngine("duckduckgo", "داک‌داک‌گو", "https://duckduckgo.com/?q=%s", "https://duckduckgo.com"),
-    SearchEngine("bing", "بینگ", "https://www.bing.com/search?q=%s", "https://www.bing.com"),
-    SearchEngine("yandex", "یاندکس", "https://yandex.com/search/?text=%s", "https://yandex.com"),
-)
+val SEARCH_ENGINES: List<SearchEngine>
+    get() = listOf(
+        SearchEngine("google", tr("گوگل", "Google"), "https://www.google.com/search?q=%s", "https://www.google.com"),
+        SearchEngine("parsgd", tr("پارس‌گرد", "Parsgard"), "https://parsgard.ir/search/?q=%s", "https://parsgard.ir"),
+        SearchEngine("duckduckgo", tr("داک‌داک‌گو", "DuckDuckGo"), "https://duckduckgo.com/?q=%s", "https://duckduckgo.com"),
+        SearchEngine("bing", tr("بینگ", "Bing"), "https://www.bing.com/search?q=%s", "https://www.bing.com"),
+        SearchEngine("yandex", tr("یاندکس", "Yandex"), "https://yandex.com/search/?text=%s", "https://yandex.com"),
+    )
 
 /**
  * Helpers for user-defined search engines. The template is the search URL with a `%s` (or

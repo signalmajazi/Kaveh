@@ -90,7 +90,7 @@ fun ParentalScreen(nav: NavState) {
                             )
                             Column {
                                 Text(
-                                    text = "ویژهٔ پلن کاوه خانواده",
+                                    text = tr("ویژهٔ پلن کاوه خانواده", "Exclusive to the Kaveh Family plan"),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = p.text,
@@ -104,8 +104,8 @@ fun ParentalScreen(nav: NavState) {
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "کنترل والدین با فیلتر نشانی‌ها و قفل PIN روی پلن خانواده فعال می‌شود. " +
-                                "فیلتر برای تب جدید، نشانی تایپ‌شده و لینک‌های داخل صفحه اعمال می‌شود.",
+                            text = tr("کنترل والدین با فیلتر نشانی‌ها و قفل PIN روی پلن خانواده فعال می‌شود. ", "Parental controls with address filtering and PIN lock are enabled on the Family plan. ") +
+                                tr("فیلتر برای تب جدید، نشانی تایپ‌شده و لینک‌های داخل صفحه اعمال می‌شود.", "The filter applies to new tabs, typed addresses and links inside pages."),
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textMuted,
                         )
@@ -163,26 +163,26 @@ fun ParentalScreen(nav: NavState) {
                 }
 
                 InfoNote(
-                    text = "فیلتر فقط وقتی فعال است که پلن خانواده معتبر باشد. قوانین شامل دامنه " +
-                        "(مثل example.com) و کلیدواژه در نشانی هستند.",
+                    text = tr("فیلتر فقط وقتی فعال است که پلن خانواده معتبر باشد. قوانین شامل دامنه ", "Filtering is active only with a valid Family plan. Rules include domains ") +
+                        tr("(مثل example.com) و کلیدواژه در نشانی هستند.", "(e.g. example.com) and keywords in the address."),
                 )
                 Spacer(Modifier.height(10.dp))
 
                 GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
                     SwitchRow(
-                        title = "فیلتر محتوا",
-                        subtitle = "مسدودکردن نشانی‌های فهرست‌شده در همهٔ تب‌ها",
+                        title = tr("فیلتر محتوا", "Content filter"),
+                        subtitle = tr("مسدودکردن نشانی‌های فهرست‌شده در همهٔ تب‌ها", "Block listed addresses in all tabs"),
                         checked = parental.enabled,
                         onCheckedChange = { parental.updateEnabled(it) },
                     )
                 }
 
-                SectionTitle(text = "افزودن مورد مسدود")
+                SectionTitle(text = tr("افزودن مورد مسدود", "Add blocked item"))
                 GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
                     KavehTextField(
                         value = ruleInput,
                         onValueChange = { ruleInput = it },
-                        placeholder = "دامنه یا کلیدواژه (مثلاً example.com)",
+                        placeholder = tr("دامنه یا کلیدواژه (مثلاً example.com)", "Domain or keyword (e.g. example.com)"),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -198,9 +198,9 @@ fun ParentalScreen(nav: NavState) {
                     )
                 }
 
-                SectionTitle(text = "فهرست مسدودها (${parental.rules.size})")
+                SectionTitle(text = tr("فهرست مسدودها (${parental.rules.size})", "Blocked list (${parental.rules.size})"))
                 if (parental.rules.isEmpty()) {
-                    InfoNote(text = "هنوز موردی اضافه نشده است؛ هر دامنه یا کلیدواژه‌ای که می‌خواهید مسدود کنید اضافه کنید.")
+                    InfoNote(text = tr("هنوز موردی اضافه نشده است؛ هر دامنه یا کلیدواژه‌ای که می‌خواهید مسدود کنید اضافه کنید.", "No items added yet; add any domain or keyword you want to block."))
                 } else {
                     GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(6.dp)) {
                         parental.rules.forEach { rule ->
@@ -218,7 +218,7 @@ fun ParentalScreen(nav: NavState) {
                                 )
                                 IconCircleButton(
                                     icon = Icons.Outlined.Close,
-                                    contentDescription = "حذف $rule",
+                                    contentDescription = tr("حذف $rule", "Remove $rule"),
                                     size = 34.dp,
                                     tint = p.danger,
                                     onClick = { parental.removeRule(rule) },
@@ -231,8 +231,8 @@ fun ParentalScreen(nav: NavState) {
                 SectionTitle(text = tr("PIN والدین", "Parental PIN"))
                 GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
                     Text(
-                        text = if (parental.pinHash.isBlank()) "PIN تنظیم نشده است."
-                        else "PIN فعال است؛ برای تغییر، PIN جدید وارد کنید.",
+                        text = if (parental.pinHash.isBlank()) tr("PIN تنظیم نشده است.", "No PIN is set.")
+                        else tr("PIN فعال است؛ برای تغییر، PIN جدید وارد کنید.", "PIN is active; enter a new PIN to change it."),
                         style = MaterialTheme.typography.bodySmall,
                         color = p.textMuted,
                     )
@@ -240,18 +240,18 @@ fun ParentalScreen(nav: NavState) {
                     KavehTextField(
                         value = newPin,
                         onValueChange = { newPin = it },
-                        placeholder = "PIN جدید (خالی = حذف PIN)",
+                        placeholder = tr("PIN جدید (خالی = حذف PIN)", "New PIN (blank = remove PIN)"),
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PillButton(
-                            text = "ذخیرهٔ PIN",
+                            text = tr("ذخیرهٔ PIN", "Save PIN"),
                             onClick = {
                                 parental.setPin(newPin)
                                 newPin = ""
-                                pinMessage = if (parental.pinHash.isBlank()) "PIN حذف شد." else "PIN ذخیره شد."
+                                pinMessage = if (parental.pinHash.isBlank()) tr("PIN حذف شد.", "PIN removed.") else tr("PIN ذخیره شد.", "PIN saved.")
                             },
                         )
                         if (pinMessage != null) {

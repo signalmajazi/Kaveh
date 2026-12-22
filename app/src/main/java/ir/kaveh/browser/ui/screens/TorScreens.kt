@@ -473,9 +473,9 @@ fun TorSpaceScreen(nav: NavState) {
                 InfoNote(
                     text = tr(
                         "کاوه فایل اجرایی تور را همراه ندارد. برای کار کردن این فضا باید Orbot (یا " +
-                            "ماژول سازگار با SOCKS5) نصب باشد و پروکسی محلی آن روشن باشد. اگر اتصال " +
-                            "برقرار نشود، کاوه هیچ ترافیکی را مستقیم ارسال نمی‌کند و بارگذاری متوقف می‌شود. " +
-                            "دانلود و تاریخچه در این فضا غیرفعال است.",
+                            tr("ماژول سازگار با SOCKS5) نصب باشد و پروکسی محلی آن روشن باشد. اگر اتصال ", "SOCKS5-compatible module) installed and its local proxy running. If the connection ") +
+                            tr("برقرار نشود، کاوه هیچ ترافیکی را مستقیم ارسال نمی‌کند و بارگذاری متوقف می‌شود. ", "cannot connect, Kaveh sends no traffic directly and loading stops. ") +
+                            tr("دانلود و تاریخچه در این فضا غیرفعال است.", "Downloads and history are disabled in this space."),
                         "Kaveh does not ship a Tor executable. This space needs Orbot (or a SOCKS5-compatible " +
                             "module) installed with its local proxy running. If the connection is not " +
                             "available, Kaveh sends no traffic directly and stops loading. Downloads and " +
@@ -496,7 +496,7 @@ fun TorSpaceScreen(nav: NavState) {
                 Text(
                     text = tr(
                         "با غیرفعال‌سازی، پروکسی قطع می‌شود، همهٔ تب‌ها بسته و داده‌های مرور پاک می‌شوند، " +
-                            "نشانی پروکسی و تنظیمات تور حذف می‌شوند و این فضا تا فعال‌سازی دوباره پنهان می‌ماند.",
+                            tr("نشانی پروکسی و تنظیمات تور حذف می‌شوند و این فضا تا فعال‌سازی دوباره پنهان می‌ماند.", "the proxy address and Tor settings are deleted, and this space stays hidden until enabled again."),
                         "Disabling disconnects the proxy, closes all tabs and clears browsing data, deletes " +
                             "the proxy address and Tor settings, and hides this space until it is enabled again.",
                     ),
@@ -517,7 +517,7 @@ fun TorSpaceScreen(nav: NavState) {
                 Text(
                     tr(
                         "پروکسی قطع می‌شود، همهٔ تب‌ها بسته و داده‌های مرور پاک می‌شوند و تنظیمات و نشانی " +
-                            "پروکسی تور حذف می‌شود. فضای تور تا فعال‌سازی دوباره از منوها پنهان می‌ماند.",
+                            tr("پروکسی تور حذف می‌شود. فضای تور تا فعال‌سازی دوباره از منوها پنهان می‌ماند.", "Tor proxy is deleted. Tor space stays hidden from menus until enabled again."),
                         "The proxy is disconnected, all tabs are closed and browsing data is cleared, and the " +
                             "Tor settings and proxy address are removed. The Tor space stays hidden until you " +
                             "enable it again.",

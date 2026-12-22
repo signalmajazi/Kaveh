@@ -1,5 +1,6 @@
 package ir.kaveh.browser.browser
 
+import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.data.Bookmark
 import ir.kaveh.browser.data.HistoryEntry
 import ir.kaveh.browser.data.QuickLink
@@ -45,10 +46,10 @@ object SearchSuggestions {
             normalized.startsWith("https://", ignoreCase = true)
         out.add(
             SearchSuggestion(
-                text = if (looksLikeUrl) "رفتن به $q" else "جست‌وجو برای «$q»",
+                text = if (looksLikeUrl) tr("رفتن به $q", "Go to $q") else tr("جست‌وجو برای «$q»", "Search for “$q”"),
                 url = normalized,
                 kind = SuggestionKind.SEARCH,
-                subtitle = if (looksLikeUrl) "نشانی وب" else "با ${engine.name}",
+                subtitle = if (looksLikeUrl) tr("نشانی وب", "Web address") else tr("با ${engine.name}", "with ${engine.name}"),
             ),
         )
         seenUrls.add(normalized)
@@ -62,19 +63,19 @@ object SearchSuggestions {
         history.asSequence()
             .filter { it.title.contains(needle, ignoreCase = true) || it.url.contains(needle, ignoreCase = true) }
             .forEach { entry ->
-                add(entry.title.ifBlank { entry.url }, entry.url, SuggestionKind.HISTORY, "تاریخچه")
+                add(entry.title.ifBlank { entry.url }, entry.url, SuggestionKind.HISTORY, tr("تاریخچه", "History"))
             }
 
         bookmarks.asSequence()
             .filter { it.title.contains(needle, ignoreCase = true) || it.url.contains(needle, ignoreCase = true) }
             .forEach { item ->
-                add(item.title.ifBlank { item.url }, item.url, SuggestionKind.BOOKMARK, "بوکمارک")
+                add(item.title.ifBlank { item.url }, item.url, SuggestionKind.BOOKMARK, tr("بوکمارک", "Bookmark"))
             }
 
         quickLinks.asSequence()
             .filter { it.title.contains(needle, ignoreCase = true) || it.url.contains(needle, ignoreCase = true) }
             .forEach { link ->
-                add(link.title.ifBlank { link.url }, link.url, SuggestionKind.QUICK_LINK, "میان‌بر")
+                add(link.title.ifBlank { link.url }, link.url, SuggestionKind.QUICK_LINK, tr("میان‌بر", "Shortcut"))
             }
 
         return out.take(limit)

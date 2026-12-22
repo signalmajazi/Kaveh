@@ -68,7 +68,7 @@ fun ProfilesScreen(nav: NavState, tabs: TabManager) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
                 title = tr("پروفایل‌ها", "Profiles"),
-                subtitle = "فضای دادهٔ جدا برای هر کاربرد",
+                subtitle = tr("فضای دادهٔ جدا برای هر کاربرد", "Separate data space for each use"),
                 onBack = { nav.back() },
             )
             Column(
@@ -89,7 +89,7 @@ fun ProfilesScreen(nav: NavState, tabs: TabManager) {
                             )
                             Column {
                                 Text(
-                                    text = "ویژهٔ پلن کاوه پرو",
+                                    text = tr("ویژهٔ پلن کاوه پرو", "Exclusive to the Kaveh Pro plan"),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = p.text,
@@ -103,8 +103,8 @@ fun ProfilesScreen(nav: NavState, tabs: TabManager) {
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "هر پروفایل بوکمارک، تاریخچه، میان‌بر، دانلود و تنظیمات مستقل " +
-                                "دارد. با تغییر پروفایل، تب‌های باز بسته می‌شوند تا داده بین پروفایل‌ها جابه‌جا نشود.",
+                            text = tr("هر پروفایل بوکمارک، تاریخچه، میان‌بر، دانلود و تنظیمات مستقل ", "Each profile has independent bookmarks, history, shortcuts, downloads and settings ") +
+                                tr("دارد. با تغییر پروفایل، تب‌های باز بسته می‌شوند تا داده بین پروفایل‌ها جابه‌جا نشود.", "each profile. Switching profiles closes open tabs so data is not mixed between profiles."),
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textMuted,
                         )
@@ -119,12 +119,12 @@ fun ProfilesScreen(nav: NavState, tabs: TabManager) {
                 }
 
                 InfoNote(
-                    text = "داده‌های ذخیره‌شده (بوکمارک، تاریخچه، میان‌بر، دانلود و تنظیمات) برای " +
-                        "هر پروفایل جداست. کوکی‌ها و نشست سایت‌ها در WebView دستگاه بین پروفایل‌ها مشترک‌اند.",
+                    text = tr("داده‌های ذخیره‌شده (بوکمارک، تاریخچه، میان‌بر، دانلود و تنظیمات) برای ", "Saved data (bookmarks, history, shortcuts, downloads and settings) is separate for ") +
+                        tr("هر پروفایل جداست. کوکی‌ها و نشست سایت‌ها در WebView دستگاه بین پروفایل‌ها مشترک‌اند.", "Each profile is separate. Cookies and site sessions in the device WebView are shared between profiles."),
                 )
                 Spacer(Modifier.height(12.dp))
 
-                SectionTitle(text = "پروفایل‌ها (${store.profiles.size})")
+                SectionTitle(text = tr("پروفایل‌ها (${store.profiles.size})", "Profiles (${store.profiles.size})"))
                 GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(8.dp)) {
                     store.profiles.forEach { profile ->
                         val active = profile.id == store.activeProfileId
@@ -159,14 +159,14 @@ fun ProfilesScreen(nav: NavState, tabs: TabManager) {
                                     color = p.text,
                                 )
                                 Text(
-                                    text = if (active) tr("فعال", "On") else "برای فعال‌سازی بزنید",
+                                    text = if (active) tr("فعال", "On") else tr("برای فعال‌سازی بزنید", "Tap to activate"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (active) p.accent else p.textMuted,
                                 )
                             }
                             if (!active) {
                                 PillButton(
-                                    text = "انتخاب",
+                                    text = tr("انتخاب", "Select"),
                                     filled = false,
                                     onClick = {
                                         tabs.closeAll()
@@ -183,7 +183,7 @@ fun ProfilesScreen(nav: NavState, tabs: TabManager) {
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Close,
-                                        contentDescription = "حذف ${profile.name}",
+                                        contentDescription = tr("حذف ${profile.name}", "Delete ${profile.name}"),
                                         tint = p.danger,
                                     )
                                 }
@@ -192,12 +192,12 @@ fun ProfilesScreen(nav: NavState, tabs: TabManager) {
                     }
                 }
 
-                SectionTitle(text = "افزودن پروفایل")
+                SectionTitle(text = tr("افزودن پروفایل", "Add profile"))
                 GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
                     KavehTextField(
                         value = name,
                         onValueChange = { name = it },
-                        placeholder = "نام پروفایل (مثلاً کار یا خرید)",
+                        placeholder = tr("نام پروفایل (مثلاً کار یا خرید)", "Profile name (e.g. Work or Shopping)"),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))

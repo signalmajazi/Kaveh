@@ -12,10 +12,19 @@ import ir.kaveh.browser.App
  * Keeping it as a plain function avoids a heavy resource pipeline and works in unit tests.
  */
 object Strings {
+    /** Language read from preferences before [App] finishes booting (used for first-run defaults). */
+    @Volatile
+    var bootLanguage: String? = null
+
+    /**
+     * Falls back to the boot language (or Persian) when the app container has not been
+     * initialised yet (for example in plain JVM unit tests that touch translated labels).
+     */
     val isEnglish: Boolean
-        get() = App.store.language == "en"
+        get() = runCatching { App.store.language }
+            .getOrElse { bootLanguage ?: "fa" } == "en"
 
     fun t(fa: String, en: String): String = if (isEnglish) en else fa
 }
 
-fun tr(fa: String, en: String): String = if (App.store.language == "en") en else fa
+fun tr(fa: String, en: String): String = if (Strings.isEnglish) en else fa

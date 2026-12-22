@@ -1,5 +1,6 @@
 package ir.kaveh.browser.browser
 
+import ir.kaveh.browser.ui.i18n.tr
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
@@ -194,7 +195,7 @@ class TabManager(private val activity: Activity) {
         }
         if (App.tor.isBlocking) {
             // Fail closed: never start a direct request while the Tor space is not connected.
-            pageError = "فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد."
+            pageError = tr("فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد.", "Tor space is not connected; loading stopped to prevent leaks.")
             applyPagePolicy(webView, "")
         } else if (url.isNullOrBlank()) {
             // New tabs open the built-in Chrome-like search page instead of an external site.
@@ -203,7 +204,7 @@ class TabManager(private val activity: Activity) {
         } else {
             val target = url
             if (App.parental.isBlocked(target)) {
-                pageError = "این نشانی توسط کنترل والدین مسدود شده است."
+                pageError = tr("این نشانی توسط کنترل والدین مسدود شده است.", "This address is blocked by parental controls.")
                 applyPagePolicy(webView, "")
             } else {
                 tab.isNewTabPage = false
@@ -304,7 +305,7 @@ class TabManager(private val activity: Activity) {
 
     /** Opens [url] in a fresh colored tab group and returns the group id. */
     fun openLinkInNewGroup(url: String): String {
-        val group = createGroup(name = "گروه ${groups.size + 1}", colorIndex = groups.size)
+        val group = createGroup(name = tr("گروه ${groups.size + 1}", "Group ${groups.size + 1}"), colorIndex = groups.size)
         newTab(url = url, groupId = group.id)
         return group.id
     }
@@ -371,7 +372,7 @@ class TabManager(private val activity: Activity) {
         var groupId = closed.groupId
         if (groupId != null && groups.none { it.id == groupId }) {
             groupId = createGroup(
-                name = closed.groupName ?: "گروه",
+                name = closed.groupName ?: tr("گروه", "Group"),
                 colorIndex = closed.groupColorIndex ?: 0,
             ).id
         }
@@ -400,7 +401,7 @@ class TabManager(private val activity: Activity) {
         tabIds: List<String> = emptyList(),
     ): TabGroup {
         val id = "g-${++groupCounter}"
-        val cleanName = name.trim().ifBlank { "گروه ${groups.size + 1}" }
+        val cleanName = name.trim().ifBlank { tr("گروه ${groups.size + 1}", "Group ${groups.size + 1}") }
         val group = TabGroup(id, cleanName, ((colorIndex % GROUP_COLORS) + GROUP_COLORS) % GROUP_COLORS)
         groups.add(group)
         tabIds.forEach { tid ->
@@ -523,17 +524,17 @@ class TabManager(private val activity: Activity) {
         val text = input.trim()
         if (text.isEmpty()) return
         if (App.tor.isBlocking) {
-            pageError = "فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد."
+            pageError = tr("فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد.", "Tor space is not connected; loading stopped to prevent leaks.")
             return
         }
         val url = UrlUtils.normalize(text, App.store.searchEngine().searchUrl)
         if (url.isBlank()) return
         if (UrlUtils.isOnion(url) && App.tor.power != TorPower.CONNECTED) {
-            pageError = "برای باز کردن نشانی‌های .onion ابتدا فضای تور را روشن کنید."
+            pageError = tr("برای باز کردن نشانی‌های .onion ابتدا فضای تور را روشن کنید.", "To open .onion addresses, turn on Tor space first.")
             return
         }
         if (App.parental.isBlocked(url)) {
-            pageError = "این نشانی توسط کنترل والدین مسدود شده است."
+            pageError = tr("این نشانی توسط کنترل والدین مسدود شده است.", "This address is blocked by parental controls.")
             return
         }
         val tab = tabId?.let { tid -> tabs.firstOrNull { it.id == tid } } ?: activeTab
@@ -857,15 +858,15 @@ class TabManager(private val activity: Activity) {
                     if (!request.isForMainFrame) return false
                     val target = uri.toString()
                     if (App.tor.isBlocking) {
-                        pageError = "فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد."
+                        pageError = tr("فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد.", "Tor space is not connected; loading stopped to prevent leaks.")
                         return true
                     }
                     if (UrlUtils.isOnion(target) && App.tor.power != TorPower.CONNECTED) {
-                        pageError = "برای باز کردن نشانی‌های .onion ابتدا فضای تور را روشن کنید."
+                        pageError = tr("برای باز کردن نشانی‌های .onion ابتدا فضای تور را روشن کنید.", "To open .onion addresses, turn on Tor space first.")
                         return true
                     }
                     if (App.parental.isBlocked(target)) {
-                        pageError = "این نشانی توسط کنترل والدین مسدود شده است."
+                        pageError = tr("این نشانی توسط کنترل والدین مسدود شده است.", "This address is blocked by parental controls.")
                         return true
                     }
                     return false
@@ -934,16 +935,16 @@ class TabManager(private val activity: Activity) {
                 }
                 if (tab.id != activeTabId) return
                 pageError = if (App.tor.isArmed) {
-                    "اتصال از مسیر تور برقرار نشد. وضعیت فضای تور را بررسی کنید."
+                    tr("اتصال از مسیر تور برقرار نشد. وضعیت فضای تور را بررسی کنید.", "Could not connect through Tor. Check the Tor space status.")
                 } else {
-                    "بارگذاری صفحه ممکن نشد: ${error.description}"
+                    tr("بارگذاری صفحه ممکن نشد: ${error.description}", "Could not load the page: ${error.description}")
                 }
             }
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
                 handler.cancel()
                 if (tab.id == activeTabId) {
-                    pageError = "گواهی امنیتی این سایت معتبر نیست؛ برای امنیت شما بارگذاری متوقف شد."
+                    pageError = tr("گواهی امنیتی این سایت معتبر نیست؛ برای امنیت شما بارگذاری متوقف شد.", "This site’s security certificate is not valid; loading stopped for your safety.")
                 }
             }
         }
@@ -1061,11 +1062,11 @@ class TabManager(private val activity: Activity) {
         userAgent: String = defaultUserAgent,
     ) {
         if (App.tor.isArmed) {
-            toast("در فضای تور دانلود غیرفعال است تا ترافیک از مسیر تور خارج نشود.")
+            toast(tr("در فضای تور دانلود غیرفعال است تا ترافیک از مسیر تور خارج نشود.", "Downloads are disabled in Tor space so traffic never leaves the Tor path."))
             return
         }
         if (url.startsWith("data:") || url.startsWith("blob:")) {
-            toast("این نوع دانلود پشتیبانی نمی‌شود.")
+            toast(tr("این نوع دانلود پشتیبانی نمی‌شود.", "This type of download is not supported."))
             return
         }
         runCatching {
@@ -1076,7 +1077,7 @@ class TabManager(private val activity: Activity) {
                 val cookie = CookieManager.getInstance().getCookie(url)
                 if (!cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
                 setTitle(fileName)
-                setDescription("دانلود کاوه")
+                setDescription(tr("دانلود کاوه", "Kaveh Download"))
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, fileName)
             }
@@ -1091,9 +1092,9 @@ class TabManager(private val activity: Activity) {
                     status = DownloadItem.STATUS_RUNNING,
                 ),
             )
-            toast("دانلود شروع شد: $fileName")
+            toast(tr("دانلود شروع شد: $fileName", "Download started: $fileName"))
         }.onFailure {
-            toast("شروع دانلود ممکن نشد.")
+            toast(tr("شروع دانلود ممکن نشد.", "Could not start the download."))
         }
     }
 

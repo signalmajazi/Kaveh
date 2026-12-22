@@ -392,7 +392,7 @@ fun GroupOptionsDialog(
         Text(
             text = tr(
                 "با حذف گروه‌بندی، تب‌ها باز می‌مانند و از گروه خارج می‌شوند. «بستن گروه» همهٔ " +
-                    "تب‌های داخل گروه را می‌بندد.",
+                    tr("تب‌های داخل گروه را می‌بندد.", "closes the tabs inside the group."),
                 "Ungrouping keeps the tabs open and removes them from the group. \"Close group\" " +
                     "closes every tab inside the group.",
             ),

@@ -1,5 +1,6 @@
 package ir.kaveh.browser.util
 
+import ir.kaveh.browser.ui.i18n.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -10,7 +11,7 @@ import android.net.Uri
 object Support {
 
     const val EMAIL = "mihanp20@gmail.com"
-    const val SUBJECT = "پشتیبانی مرورگر کاوه"
+    val SUBJECT: String get() = tr("پشتیبانی مرورگر کاوه", "Kaveh Browser support")
 
     /**
      * Opens the user's mail app addressed to [EMAIL]. If no mail app is available the address is
@@ -22,13 +23,13 @@ object Support {
         val mailto = Uri.parse("mailto:$EMAIL")
         val intent = Intent(Intent.ACTION_SENDTO, mailto).apply {
             putExtra(Intent.EXTRA_SUBJECT, SUBJECT)
-            putExtra(Intent.EXTRA_TEXT, "\n\n— ارسال‌شده از مرورگر کاوه")
+            putExtra(Intent.EXTRA_TEXT, tr("\n\n— ارسال‌شده از مرورگر کاوه", "\n\n— Sent from Kaveh Browser"))
         }
         val opened = runCatching { context.startActivity(intent) }.isSuccess
         if (opened) return true
         runCatching {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            clipboard?.setPrimaryClip(ClipData.newPlainText("ایمیل پشتیبانی کاوه", EMAIL))
+            clipboard?.setPrimaryClip(ClipData.newPlainText(tr("ایمیل پشتیبانی کاوه", "Kaveh support email"), EMAIL))
         }
         return false
     }
@@ -37,7 +38,7 @@ object Support {
     fun copyEmail(context: Context): Boolean = runCatching {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             ?: return false
-        clipboard.setPrimaryClip(ClipData.newPlainText("ایمیل پشتیبانی کاوه", EMAIL))
+        clipboard.setPrimaryClip(ClipData.newPlainText(tr("ایمیل پشتیبانی کاوه", "Kaveh support email"), EMAIL))
         true
     }.getOrDefault(false)
 }

@@ -1,6 +1,7 @@
 package ir.kaveh.browser.ai
 
 import ir.kaveh.browser.BuildConfig
+import ir.kaveh.browser.ui.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -8,10 +9,17 @@ import java.io.BufferedReader
 import java.net.HttpURLConnection
 import java.net.URL
 
-enum class AiTask(val id: String, val title: String) {
+enum class AiTask(val id: String, val titleFa: String) {
     SUMMARY("summary", "خلاصهٔ صفحه"),
     ASK("ask", "پرسش"),
-    TRANSLATE("translate", "ترجمه"),
+    TRANSLATE("translate", "ترجمه");
+
+    val title: String
+        get() = tr(titleFa, when (this) {
+            SUMMARY -> "Page summary"
+            ASK -> "Ask"
+            TRANSLATE -> "Translate"
+        })
 }
 
 data class AiRequest(
@@ -41,7 +49,7 @@ object AiClient {
         runCatching {
             val base = effectiveBaseUrl().trimEnd('/')
             if (base.isBlank()) {
-                throw IllegalStateException("سرویس هوش کاوه هنوز روی سرور پیکربندی نشده است.")
+                throw IllegalStateException(tr("سرویس هوش کاوه هنوز روی سرور پیکربندی نشده است.", "The Kaveh AI service is not configured on the server yet."))
             }
             val body = JSONObject()
                 .put("task", request.task.id)
@@ -72,12 +80,12 @@ object AiClient {
                     val message = runCatching { JSONObject(raw).optString("error") }.getOrNull()
                     throw IllegalStateException(
                         message?.takeIf { it.isNotBlank() }
-                            ?: "سرویس هوش کاوه پاسخ داد (کد $code).",
+                            ?: tr("سرویس هوش کاوه پاسخ داد (کد $code).", "The Kaveh AI service responded (code $code)."),
                     )
                 }
                 val json = JSONObject(raw)
                 val result = json.optString("result").ifBlank { json.optString("text") }
-                if (result.isBlank()) throw IllegalStateException("پاسخ خالی از سرویس هوش کاوه دریافت شد.")
+                if (result.isBlank()) throw IllegalStateException(tr("پاسخ خالی از سرویس هوش کاوه دریافت شد.", "An empty response was received from the Kaveh AI service."))
                 result
             } finally {
                 connection.disconnect()

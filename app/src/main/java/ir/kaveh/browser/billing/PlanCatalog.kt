@@ -1,5 +1,7 @@
 package ir.kaveh.browser.billing
 
+import ir.kaveh.browser.ui.i18n.tr
+
 /**
  * The commercial model of Kaveh.
  *
@@ -7,16 +9,32 @@ package ir.kaveh.browser.billing
  * optional Tor space are always FREE. Subscriptions exist only for features that carry a
  * real server cost: AI, encrypted sync, cloud storage, automation and family controls.
  */
-enum class Plan(val title: String, val tagline: String) {
+enum class Plan(val titleFa: String, val taglineFa: String) {
     FREE("رایگان", "همهٔ چیزهای اصلی برای همیشه"),
     PLUS("کاوه پلاس", "هوش مصنوعی و همگام‌سازی"),
     PRO("کاوه پرو", "اتوماسیون و ابزار حرفه‌ای"),
-    FAMILY("کاوه خانواده", "تا ۵ عضو، همراه با کنترل والدین"),
+    FAMILY("کاوه خانواده", "تا ۵ عضو، همراه با کنترل والدین");
+
+    val title: String
+        get() = tr(titleFa, when (this) {
+            FREE -> "Free"
+            PLUS -> "Kaveh Plus"
+            PRO -> "Kaveh Pro"
+            FAMILY -> "Kaveh Family"
+        })
+
+    val tagline: String
+        get() = tr(taglineFa, when (this) {
+            FREE -> "All the essentials, forever"
+            PLUS -> "AI and sync"
+            PRO -> "Automation and professional tools"
+            FAMILY -> "Up to 5 members, with parental controls"
+        })
 }
 
 enum class Feature(
-    val title: String,
-    val description: String,
+    val titleFa: String,
+    val descriptionFa: String,
     val requiredPlan: Plan,
 ) {
     CORE(
@@ -78,7 +96,45 @@ enum class Feature(
         "اشتراک خانوادگی",
         "استفادهٔ هم‌زمان تا ۵ عضو خانواده",
         Plan.FAMILY,
-    ),
+    );
+
+    val title: String
+        get() = tr(titleFa, TITLE_EN[this] ?: titleFa)
+
+    val description: String
+        get() = tr(descriptionFa, DESCRIPTION_EN[this] ?: descriptionFa)
+
+    private companion object {
+        val TITLE_EN: Map<Feature, String> = mapOf(
+            CORE to "Basic browsing and privacy",
+            THEMES to "Full appearance customization",
+            TOR_SPACE to "Tor space (optional)",
+            AI_SUMMARY to "Smart summaries of pages and files",
+            AI_SEARCH to "Smart search",
+            SYNC to "Encrypted sync",
+            CLOUD_BACKUP to "Cloud backup",
+            AUTOMATION to "Automation and web agent",
+            MULTI_PROFILE to "Separate profiles",
+            DEVTOOLS to "Developer tools",
+            PARENTAL to "Parental controls",
+            FAMILY_SHARING to "Family sharing",
+        )
+
+        val DESCRIPTION_EN: Map<Feature, String> = mapOf(
+            CORE to "Tabs, blocker, private mode, downloads, bookmarks, history",
+            THEMES to "Themes, colors, backgrounds, glass, font and corners",
+            TOR_SPACE to "A separate, hidden button; once enabled it works with a local Tor module",
+            AI_SUMMARY to "Article summaries, translation and questions about page content",
+            AI_SEARCH to "Direct answers with sources and semantic search",
+            SYNC to "Bookmarks, history and settings on all devices",
+            CLOUD_BACKUP to "Encrypted backup and restore",
+            AUTOMATION to "Repeating tasks and comparing several tabs",
+            MULTI_PROFILE to "Work, personal and shopping spaces with independent data",
+            DEVTOOLS to "User scripts, advanced tools and automation",
+            PARENTAL to "Content filter, time limits and activity reports",
+            FAMILY_SHARING to "Use by up to 5 family members at once",
+        )
+    }
 }
 
 data class PlanInfo(
@@ -105,53 +161,54 @@ object PlanCatalog {
 
     fun featuresFor(plan: Plan): List<Feature> = Feature.entries.filter { includes(plan, it) }
 
-    val plans: List<PlanInfo> = listOf(
-        PlanInfo(
-            plan = Plan.FREE,
-            priceNote = "همیشه رایگان",
-            highlights = listOf(
-                "مرور نامحدود با موتور کرومیوم دستگاه",
-                "مسدودساز تبلیغ و ردیاب",
-                "حالت ناشناس و پاک‌سازی هنگام خروج",
-                "شخصی‌سازی کامل تم و پس‌زمینه",
-                "فضای تور اختیاری (با ماژول جداگانه)",
-                "بوکمارک، تاریخچه، دانلودر و میان‌برها",
+    val plans: List<PlanInfo>
+        get() = listOf(
+            PlanInfo(
+                plan = Plan.FREE,
+                priceNote = tr("همیشه رایگان", "Always free"),
+                highlights = listOf(
+                    tr("مرور نامحدود با موتور کرومیوم دستگاه", "Unlimited browsing with the device’s Chromium engine"),
+                    tr("مسدودساز تبلیغ و ردیاب", "Ad and tracker blocker"),
+                    tr("حالت ناشناس و پاک‌سازی هنگام خروج", "Private mode and clear on exit"),
+                    tr("شخصی‌سازی کامل تم و پس‌زمینه", "Full theme and background customization"),
+                    tr("فضای تور اختیاری (با ماژول جداگانه)", "Optional Tor space (with a separate module)"),
+                    tr("بوکمارک، تاریخچه، دانلودر و میان‌برها", "Bookmarks, history, downloads and shortcuts"),
+                ),
             ),
-        ),
-        PlanInfo(
-            plan = Plan.PLUS,
-            priceNote = "اشتراک ماهانه یا سالانه",
-            recommended = true,
-            highlights = listOf(
-                "همهٔ امکانات رایگان",
-                "خلاصهٔ هوشمند صفحه و فایل",
-                "جست‌وجوی هوشمند با ذکر منبع",
-                "همگام‌سازی رمزنگاری‌شده",
-                "پشتیبان ابری",
-                "سهمیهٔ ماهانهٔ هوش مصنوعی",
+            PlanInfo(
+                plan = Plan.PLUS,
+                priceNote = tr("اشتراک ماهانه یا سالانه", "Monthly or yearly subscription"),
+                recommended = true,
+                highlights = listOf(
+                    tr("همهٔ امکانات رایگان", "All free features"),
+                    tr("خلاصهٔ هوشمند صفحه و فایل", "Smart summaries of pages and files"),
+                    tr("جست‌وجوی هوشمند با ذکر منبع", "Smart search with sources"),
+                    tr("همگام‌سازی رمزنگاری‌شده", "Encrypted sync"),
+                    tr("پشتیبان ابری", "Cloud backup"),
+                    tr("سهمیهٔ ماهانهٔ هوش مصنوعی", "Monthly AI quota"),
+                ),
             ),
-        ),
-        PlanInfo(
-            plan = Plan.PRO,
-            priceNote = "اشتراک ماهانه یا سالانه",
-            highlights = listOf(
-                "همهٔ امکانات پلاس",
-                "سهمیهٔ بیشتر هوش مصنوعی",
-                "اتوماسیون و عامل وب",
-                "پروفایل‌های جداگانه",
-                "ابزار توسعه‌دهنده و یوزراسکریپت",
+            PlanInfo(
+                plan = Plan.PRO,
+                priceNote = tr("اشتراک ماهانه یا سالانه", "Monthly or yearly subscription"),
+                highlights = listOf(
+                    tr("همهٔ امکانات پلاس", "All Plus features"),
+                    tr("سهمیهٔ بیشتر هوش مصنوعی", "More AI quota"),
+                    tr("اتوماسیون و عامل وب", "Automation and web agent"),
+                    tr("پروفایل‌های جداگانه", "Separate profiles"),
+                    tr("ابزار توسعه‌دهنده و یوزراسکریپت", "Developer tools and user scripts"),
+                ),
             ),
-        ),
-        PlanInfo(
-            plan = Plan.FAMILY,
-            priceNote = "اشتراک ماهانه یا سالانه برای خانواده",
-            highlights = listOf(
-                "همهٔ امکانات پرو",
-                "اشتراک هم‌زمان تا ۵ عضو",
-                "کنترل والدین و پروفایل کودک",
-                "فیلتر محتوا و محدودیت زمان",
-                "گزارش فعالیت هفتگی",
+            PlanInfo(
+                plan = Plan.FAMILY,
+                priceNote = tr("اشتراک ماهانه یا سالانه برای خانواده", "Monthly or yearly family subscription"),
+                highlights = listOf(
+                    tr("همهٔ امکانات پرو", "All Pro features"),
+                    tr("اشتراک هم‌زمان تا ۵ عضو", "Shared by up to 5 members at once"),
+                    tr("کنترل والدین و پروفایل کودک", "Parental controls and child profile"),
+                    tr("فیلتر محتوا و محدودیت زمان", "Content filter and time limits"),
+                    tr("گزارش فعالیت هفتگی", "Weekly activity report"),
+                ),
             ),
-        ),
-    )
+        )
 }

@@ -162,8 +162,8 @@ fun SyncScreen(nav: NavState) {
                             InfoNote(
                                 text = tr(
                                     "داده‌های همگام‌شونده: ${store.bookmarks.size} بوکمارک، ${store.history.size} تاریخچه، " +
-                                        "${store.readingList.size} فهرست خواندن، ${store.quickLinks.size} میان‌بر، " +
-                                        "${store.siteRatings.size} امتیاز سایت و تنظیمات مرورگر.",
+                                        tr("${store.readingList.size} فهرست خواندن، ${store.quickLinks.size} میان‌بر، ", "${store.readingList.size} reading-list items, ${store.quickLinks.size} shortcuts, ") +
+                                        tr("${store.siteRatings.size} امتیاز سایت و تنظیمات مرورگر.", "${store.siteRatings.size} site ratings and browser settings."),
                                     "Data kept in sync: ${store.bookmarks.size} bookmarks, ${store.history.size} history items, " +
                                         "${store.readingList.size} reading list items, ${store.quickLinks.size} shortcuts, " +
                                         "${store.siteRatings.size} site ratings and browser settings.",
@@ -347,8 +347,8 @@ fun SyncScreen(nav: NavState) {
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "پشتیبان رمزنگاری‌شده از بوکمارک‌ها، تاریخچه و میان‌برها با " +
-                                "گذرواژهٔ خودتان ساخته می‌شود. گذرواژه نه ذخیره می‌شود و نه ارسال می‌شود.",
+                            text = tr("پشتیبان رمزنگاری‌شده از بوکمارک‌ها، تاریخچه و میان‌برها با ", "An encrypted backup of bookmarks, history and shortcuts with ") +
+                                tr("گذرواژهٔ خودتان ساخته می‌شود. گذرواژه نه ذخیره می‌شود و نه ارسال می‌شود.", "You choose your own password. It is never stored or sent."),
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textMuted,
                         )
@@ -364,14 +364,14 @@ fun SyncScreen(nav: NavState) {
 
                 if (BuildConfig.BILLING_BASE_URL.isBlank()) {
                     InfoNote(
-                        text = "سرور همگام‌سازی ابری هنوز پیکربندی نشده است؛ در این نسخه پشتیبان " +
-                            "رمزنگاری‌شده به‌صورت فایل محلی ذخیره و بازیابی می‌شود.",
+                        text = tr("سرور همگام‌سازی ابری هنوز پیکربندی نشده است؛ در این نسخه پشتیبان ", "No cloud sync server is configured yet; in this version ") +
+                            tr("رمزنگاری‌شده به‌صورت فایل محلی ذخیره و بازیابی می‌شود.", "backup is saved and restored as an encrypted local file."),
                         tint = p.warning,
                     )
                 } else {
                     InfoNote(
-                        text = "سرور اشتراک فعال است، اما همگام‌سازی ابری خودکار هنوز در سرور پیاده‌سازی " +
-                            "نشده است؛ فعلاً از فایل پشتیبان رمزنگاری‌شده استفاده کنید.",
+                        text = tr("سرور اشتراک فعال است، اما همگام‌سازی ابری خودکار هنوز در سرور پیاده‌سازی ", "The subscription server is running, but automatic cloud sync is not yet implemented on the server; ") +
+                            tr("نشده است؛ فعلاً از فایل پشتیبان رمزنگاری‌شده استفاده کنید.", "is not implemented yet; for now use the encrypted backup file."),
                         tint = p.warning,
                     )
                 }
@@ -388,7 +388,7 @@ fun SyncScreen(nav: NavState) {
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "این گذرواژه فقط روی دستگاه برای رمزنگاری استفاده می‌شود و قابل بازیابی نیست.",
+                        text = tr("این گذرواژه فقط روی دستگاه برای رمزنگاری استفاده می‌شود و قابل بازیابی نیست.", "This password is used only on this device for encryption and cannot be recovered."),
                         style = MaterialTheme.typography.bodySmall,
                         color = p.textMuted,
                     )
@@ -454,8 +454,8 @@ fun SyncScreen(nav: NavState) {
                                 color = p.text,
                             )
                             Text(
-                                text = "برای فعال‌سازی به سرور همگام‌سازی و احراز هویت نیاز است و " +
-                                    "تا آن زمان هیچ داده‌ای خودکار ارسال نمی‌شود.",
+                                text = tr("برای فعال‌سازی به سرور همگام‌سازی و احراز هویت نیاز است و ", "Activation needs a sync and authentication server, and ") +
+                                    tr("تا آن زمان هیچ داده‌ای خودکار ارسال نمی‌شود.", "Until then, no data is sent automatically."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = p.textMuted,
                             )

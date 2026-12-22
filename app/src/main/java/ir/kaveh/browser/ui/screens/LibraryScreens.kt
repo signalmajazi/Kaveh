@@ -108,8 +108,8 @@ fun BookmarksScreen(nav: NavState, tabs: TabManager) {
                 if (store.bookmarks.isEmpty()) {
                     EmptyState(
                         icon = Icons.Outlined.Star,
-                        title = "هنوز بوکمارکی ندارید",
-                        subtitle = "از منوی مرورگر، صفحهٔ مورد علاقه را ذخیره کنید.",
+                        title = tr("هنوز بوکمارکی ندارید", "No bookmarks yet"),
+                        subtitle = tr("از منوی مرورگر، صفحهٔ مورد علاقه را ذخیره کنید.", "From the browser menu, save the page you like."),
                     )
                 } else {
                     GlassCard(
@@ -158,7 +158,7 @@ fun HistoryScreen(nav: NavState, tabs: TabManager) {
                     if (store.history.isNotEmpty()) {
                         IconCircleButton(
                             icon = Icons.Outlined.Delete,
-                            contentDescription = "پاک‌کردن تاریخچه",
+                            contentDescription = tr("پاک‌کردن تاریخچه", "Clear history"),
                             onClick = { store.clearHistory() },
                         )
                     }
@@ -173,15 +173,15 @@ fun HistoryScreen(nav: NavState, tabs: TabManager) {
             ) {
                 if (!store.saveHistory) {
                     InfoNote(
-                        text = "ذخیرهٔ تاریخچه خاموش است؛ موارد جدید ثبت نمی‌شوند.",
+                        text = tr("ذخیرهٔ تاریخچه خاموش است؛ موارد جدید ثبت نمی‌شوند.", "History saving is off; new visits are not recorded."),
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
                 if (store.history.isEmpty()) {
                     EmptyState(
                         icon = Icons.Outlined.History,
-                        title = "تاریخچه خالی است",
-                        subtitle = "صفحه‌هایی که باز می‌کنید اینجا نشان داده می‌شوند.",
+                        title = tr("تاریخچه خالی است", "History is empty"),
+                        subtitle = tr("صفحه‌هایی که باز می‌کنید اینجا نشان داده می‌شوند.", "Pages you open appear here."),
                     )
                 } else {
                     GlassCard(
@@ -663,7 +663,7 @@ fun ReadingListScreen(nav: NavState, tabs: TabManager) {
                     if (store.readingList.isNotEmpty()) {
                         IconCircleButton(
                             icon = Icons.Outlined.Delete,
-                            contentDescription = "پاک‌کردن فهرست خواندن",
+                            contentDescription = tr("پاک‌کردن فهرست خواندن", "Clear reading list"),
                             onClick = { store.clearReadingList() },
                         )
                     }
@@ -677,15 +677,15 @@ fun ReadingListScreen(nav: NavState, tabs: TabManager) {
                     .padding(horizontal = 16.dp),
             ) {
                 InfoNote(
-                    text = "پیوندهایی که برای خواندن بعدی نگه داشته‌اید اینجا می‌مانند؛ " +
-                        "برای هر پیوند در صفحه نگه دارید و «افزودن به فهرست خواندن» را بزنید.",
+                    text = tr("پیوندهایی که برای خواندن بعدی نگه داشته‌اید اینجا می‌مانند؛ ", "Links you save for later reading stay here; ") +
+                        tr("برای هر پیوند در صفحه نگه دارید و «افزودن به فهرست خواندن» را بزنید.", "Long-press any link on a page and tap “Add to reading list”."),
                     modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
                 )
                 if (store.readingList.isEmpty()) {
                     EmptyState(
                         icon = Icons.Outlined.MenuBook,
-                        title = "فهرست خواندن خالی است",
-                        subtitle = "روی هر پیوند در صفحه نگه دارید و «افزودن به فهرست خواندن» را بزنید.",
+                        title = tr("فهرست خواندن خالی است", "Reading list is empty"),
+                        subtitle = tr("روی هر پیوند در صفحه نگه دارید و «افزودن به فهرست خواندن» را بزنید.", "Long-press any link on a page and tap “Add to reading list”."),
                     )
                 } else {
                     GlassCard(

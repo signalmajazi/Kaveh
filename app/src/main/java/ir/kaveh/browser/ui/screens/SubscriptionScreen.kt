@@ -71,7 +71,7 @@ fun SubscriptionScreen(nav: NavState) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
                 title = tr("اشتراک کاوه", "Kaveh subscription"),
-                subtitle = "هستهٔ مرور همیشه رایگان است",
+                subtitle = tr("هستهٔ مرور همیشه رایگان است", "The browser core is always free"),
                 onBack = { nav.back() },
             )
             Column(
@@ -82,10 +82,10 @@ fun SubscriptionScreen(nav: NavState) {
                     .padding(horizontal = 16.dp),
             ) {
                 InfoNote(
-                    text = "مرور، حریم خصوصی، مسدودسازی تبلیغات، شخصی‌سازی کامل ظاهر و فضای تور " +
-                        "رایگان‌اند و هیچ اشتراکی لازم ندارند. اشتراک فقط برای قابلیت‌هایی است که " +
-                        "هزینهٔ سرور دارند: هوش مصنوعی، همگام‌سازی رمزنگاری‌شده، پشتیبان ابری، " +
-                        "اتوماسیون و کنترل والدین.",
+                    text = tr("مرور، حریم خصوصی، مسدودسازی تبلیغات، شخصی‌سازی کامل ظاهر و فضای تور ", "Browsing, privacy, ad blocking, full appearance customization and Tor space ") +
+                        tr("رایگان‌اند و هیچ اشتراکی لازم ندارند. اشتراک فقط برای قابلیت‌هایی است که ", "are free and need no subscription. The subscription is only for features that ") +
+                        tr("هزینهٔ سرور دارند: هوش مصنوعی، همگام‌سازی رمزنگاری‌شده، پشتیبان ابری، ", "have server costs: AI, encrypted sync, cloud backup, ") +
+                        tr("اتوماسیون و کنترل والدین.", "automation and parental controls."),
                 )
 
                 Spacer(Modifier.height(12.dp))
@@ -93,7 +93,7 @@ fun SubscriptionScreen(nav: NavState) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "پلن فعلی: ${plan.title}",
+                                text = tr("پلن فعلی: ${plan.title}", "Current plan: ${plan.title}"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = p.text,
@@ -101,17 +101,17 @@ fun SubscriptionScreen(nav: NavState) {
                             if (plan != Plan.FREE) {
                                 Text(
                                     text = when {
-                                        entitlement.isExpired -> "این اشتراک منقضی شده است."
+                                        entitlement.isExpired -> tr("این اشتراک منقضی شده است.", "This subscription has expired.")
                                         entitlement.expiresAt > 0L ->
-                                            "معتبر تا ${JalaliDate.formatMillis(entitlement.expiresAt)}"
-                                        else -> "اشتراک فعال است."
+                                            tr("معتبر تا ${JalaliDate.formatMillis(entitlement.expiresAt)}", "Valid until ${JalaliDate.formatMillis(entitlement.expiresAt)}")
+                                        else -> tr("اشتراک فعال است.", "Subscription is active.")
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (entitlement.isExpired) p.warning else p.textMuted,
                                 )
                             } else {
                                 Text(
-                                    text = "همهٔ امکانات پایه برای شما فعال است.",
+                                    text = tr("همهٔ امکانات پایه برای شما فعال است.", "All basic features are active for you."),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = p.textMuted,
                                 )
@@ -121,18 +121,18 @@ fun SubscriptionScreen(nav: NavState) {
                     if (plan != Plan.FREE) {
                         Spacer(Modifier.height(8.dp))
                         PillButton(
-                            text = "لغو فعال‌سازی روی این دستگاه",
+                            text = tr("لغو فعال‌سازی روی این دستگاه", "Deactivate on this device"),
                             filled = false,
                             onClick = {
                                 entitlement.clearEntitlement()
-                                resultMessage = "پلن این دستگاه به رایگان برگشت."
+                                resultMessage = tr("پلن این دستگاه به رایگان برگشت.", "This device is back on the Free plan.")
                                 resultOk = true
                             },
                         )
                     }
                 }
 
-                SectionTitle(text = "پلن‌ها")
+                SectionTitle(text = tr("پلن‌ها", "Plans"))
                 PlanCatalog.plans.forEach { info ->
                     val current = info.plan == plan
                     GlassCard(
@@ -152,11 +152,11 @@ fun SubscriptionScreen(nav: NavState) {
                                 modifier = Modifier.weight(1f),
                             )
                             if (current) {
-                                Badge(text = "پلن فعلی", color = p.accent)
+                                Badge(text = tr("پلن فعلی", "Current plan"), color = p.accent)
                                 Spacer(Modifier.width(6.dp))
                             }
                             if (info.recommended) {
-                                Badge(text = "پیشنهادی", color = p.accent2)
+                                Badge(text = tr("پیشنهادی", "Recommended"), color = p.accent2)
                             }
                         }
                         Spacer(Modifier.height(2.dp))
@@ -194,7 +194,7 @@ fun SubscriptionScreen(nav: NavState) {
                     }
                 }
 
-                SectionTitle(text = "مقایسهٔ قابلیت‌ها")
+                SectionTitle(text = tr("مقایسهٔ قابلیت‌ها", "Compare features"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -222,13 +222,13 @@ fun SubscriptionScreen(nav: NavState) {
                             Spacer(Modifier.width(8.dp))
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = if (feature.requiredPlan == Plan.FREE) "رایگان" else feature.requiredPlan.title,
+                                    text = if (feature.requiredPlan == Plan.FREE) tr("رایگان", "Free") else feature.requiredPlan.title,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = if (included) p.success else p.textMuted,
                                 )
                                 Text(
-                                    text = if (included) tr("فعال", "On") else "نیاز به ارتقا",
+                                    text = if (included) tr("فعال", "On") else tr("نیاز به ارتقا", "Requires upgrade"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (included) p.success else p.textMuted,
                                 )
@@ -237,19 +237,19 @@ fun SubscriptionScreen(nav: NavState) {
                     }
                 }
 
-                SectionTitle(text = "فعال‌سازی با کد")
+                SectionTitle(text = tr("فعال‌سازی با کد", "Activate with code"))
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     if (!configured) {
                         Text(
-                            text = "سرویس اشتراک هنوز به سرور متصل نشده است. پس از راه‌اندازی سرویس " +
-                                "اشتراک (پوشهٔ server در مخزن) و تنظیم آدرس آن هنگام ساخت، کد " +
-                                "فعال‌سازی اینجا کار می‌کند.",
+                            text = tr("سرویس اشتراک هنوز به سرور متصل نشده است. پس از راه‌اندازی سرویس ", "The subscription service is not connected to a server yet. After setting up the ") +
+                                tr("اشتراک (پوشهٔ server در مخزن) و تنظیم آدرس آن هنگام ساخت، کد ", "subscription service (the server folder in the repo) is set up and its address is configured at build time, the ") +
+                                tr("فعال‌سازی اینجا کار می‌کند.", "activation works here."),
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textMuted,
                         )
                     } else {
                         Text(
-                            text = "کد فعال‌سازی را وارد کنید.",
+                            text = tr("کد فعال‌سازی را وارد کنید.", "Enter the activation code."),
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textMuted,
                         )
@@ -257,12 +257,12 @@ fun SubscriptionScreen(nav: NavState) {
                         KavehTextField(
                             value = code,
                             onValueChange = { code = it },
-                            placeholder = "مثلاً KV-XXXX-XXXX-XXXX",
+                            placeholder = tr("مثلاً KV-XXXX-XXXX-XXXX", "e.g. KV-XXXX-XXXX-XXXX"),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(10.dp))
                         PillButton(
-                            text = if (busy) "در حال بررسی…" else "فعال‌سازی",
+                            text = if (busy) tr("در حال بررسی…", "Checking…") else tr("فعال‌سازی", "Activate"),
                             enabled = code.isNotBlank() && !busy,
                             onClick = {
                                 if (busy) return@PillButton
@@ -272,7 +272,7 @@ fun SubscriptionScreen(nav: NavState) {
                                     val result = entitlement.redeem(code)
                                     resultOk = result.isSuccess
                                     resultMessage = result.getOrElse {
-                                        it.message ?: "فعال‌سازی ناموفق بود."
+                                        it.message ?: tr("فعال‌سازی ناموفق بود.", "Activation failed.")
                                     }
                                     busy = false
                                     if (result.isSuccess) code = ""
@@ -293,9 +293,9 @@ fun SubscriptionScreen(nav: NavState) {
 
                 Spacer(Modifier.height(12.dp))
                 InfoNote(
-                    text = "پرداخت درون‌برنامه‌ای فروشگاه‌ها (کافه‌بازار، مایکت) هنوز متصل نیست و " +
-                        "قیمتی در این صفحه نشان داده نمی‌شود. قیمت واقعی هنگام اتصال درگاه " +
-                        "و انتشار نسخهٔ فروشگاه اعلام می‌شود.",
+                    text = tr("پرداخت درون‌برنامه‌ای فروشگاه‌ها (کافه‌بازار، مایکت) هنوز متصل نیست و ", "In-app store payments (Cafe Bazaar, Myket) are not connected yet and ") +
+                        tr("قیمتی در این صفحه نشان داده نمی‌شود. قیمت واقعی هنگام اتصال درگاه ", "No price is shown on this page. The real price will be announced when the payment gateway ") +
+                        tr("و انتشار نسخهٔ فروشگاه اعلام می‌شود.", "and the store release is published."),
                 )
                 Spacer(Modifier.height(24.dp))
             }

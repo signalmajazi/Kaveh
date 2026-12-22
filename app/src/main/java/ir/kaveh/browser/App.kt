@@ -33,6 +33,17 @@ object App {
 
     fun init(context: Context) {
         if (::store.isInitialized) return
+        // Read the saved UI language before the store is built so first-run default names
+        // (profile, quick links, engine labels) are created in the right language.
+        runCatching {
+            val app = context.applicationContext
+            val profileId = app.getSharedPreferences("kaveh_profiles", Context.MODE_PRIVATE)
+                .getString("active_profile", "default") ?: "default"
+            val prefsName = if (profileId == "default") "kaveh_data" else "kaveh_data_$profileId"
+            ir.kaveh.browser.ui.i18n.Strings.bootLanguage = app
+                .getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+                .getString("language", "fa")
+        }
         store = BrowserStore(context.applicationContext)
         theme = ThemeRepository(context.applicationContext)
         tor = TorController(context.applicationContext)

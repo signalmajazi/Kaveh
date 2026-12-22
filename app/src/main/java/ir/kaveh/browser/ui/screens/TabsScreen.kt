@@ -105,11 +105,12 @@ import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.KavehBrandColor
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import ir.kaveh.browser.ui.theme.kavehScreenBackground
 import ir.kaveh.browser.ui.theme.kavehFontFamily
 import ir.kaveh.browser.util.JalaliDate
 import kotlinx.coroutines.delay
 
-private val TabsBackground: Color @Composable get() = LocalKavehPalette.current.bgBase
+private val TabsBackground: Color @Composable get() = kavehScreenBackground(LocalKavehPalette.current.bgBase)
 private val TabsCardBorder: Color @Composable get() = LocalKavehPalette.current.border
 private val TabsChip: Color @Composable get() = LocalKavehPalette.current.glass
 private val TabsInk: Color @Composable get() = LocalKavehPalette.current.text
