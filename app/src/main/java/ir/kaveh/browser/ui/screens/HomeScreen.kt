@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Star
@@ -67,6 +68,7 @@ import ir.kaveh.browser.ui.components.GlassCard
 import ir.kaveh.browser.ui.components.KavehLogo
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import ir.kaveh.browser.ui.theme.kavehScreenBackground
 import ir.kaveh.browser.util.JalaliDate
 import ir.kaveh.browser.util.Support
 
@@ -105,7 +107,7 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(NtpBackground),
+                .background(kavehScreenBackground(NtpBackground)),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 ChromeStartPage(
@@ -193,6 +195,10 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                             HomeMenuItem(Icons.Outlined.Star, tr("بوکمارک‌ها", "Bookmarks")) {
                                 showMenu = false
                                 nav.go(KavehScreen.BOOKMARKS)
+                            }
+                            HomeMenuItem(Icons.Outlined.Public, tr("وب‌سایت‌های پربازدید", "Popular websites")) {
+                                showMenu = false
+                                nav.go(KavehScreen.POPULAR_SITES)
                             }
                             HomeMenuItem(Icons.Outlined.History, tr("تاریخچه", "History")) {
                                 showMenu = false

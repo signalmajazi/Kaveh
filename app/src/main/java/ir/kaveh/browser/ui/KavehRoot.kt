@@ -1,5 +1,6 @@
 package ir.kaveh.browser.ui
 
+import ir.kaveh.browser.ui.i18n.tr
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import ir.kaveh.browser.ui.screens.HistoryScreen
 import ir.kaveh.browser.ui.screens.HomeScreen
 import ir.kaveh.browser.ui.screens.LockScreen
 import ir.kaveh.browser.ui.screens.ParentalScreen
+import ir.kaveh.browser.ui.screens.PopularSitesScreen
 import ir.kaveh.browser.ui.screens.ProfilesScreen
 import ir.kaveh.browser.ui.screens.ReadingListScreen
 import ir.kaveh.browser.ui.screens.SettingsScreen
@@ -64,6 +66,7 @@ enum class KavehScreen {
     SYNC,
     PROFILES,
     AD_BLOCK_STATS,
+    POPULAR_SITES,
 }
 
 class NavState {
@@ -185,8 +188,8 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
                 privateLocked -> {
                     LockScreen(
                         activity = fragmentActivity,
-                        title = "تب ناشناس قفل است",
-                        subtitle = "برای دیدن تب‌های ناشناس، رمز یا اثر انگشت را وارد کنید.",
+                        title = tr("تب ناشناس قفل است", "Private tabs are locked"),
+                        subtitle = tr("برای دیدن تب‌های ناشناس، رمز یا اثر انگشت را وارد کنید.", "Enter your password or fingerprint to view private tabs."),
                         allowBiometric = store.biometricEnabled,
                         onUnlocked = { AppLockState.unlockPrivate() },
                     )
@@ -209,6 +212,7 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
                     KavehScreen.SYNC -> SyncScreen(nav = nav)
                     KavehScreen.PROFILES -> ProfilesScreen(nav = nav, tabs = tabs)
                     KavehScreen.AD_BLOCK_STATS -> AdBlockStatsScreen(nav = nav)
+                    KavehScreen.POPULAR_SITES -> PopularSitesScreen(nav = nav, tabs = tabs)
                 }
             }
         }

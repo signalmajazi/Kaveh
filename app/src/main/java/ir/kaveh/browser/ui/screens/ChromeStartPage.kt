@@ -89,6 +89,7 @@ import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.KavehBrandColor
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import ir.kaveh.browser.ui.theme.kavehScreenBackground
 import ir.kaveh.browser.ui.theme.ThemeCatalog
 import ir.kaveh.browser.ui.theme.kavehFontFamily
 
@@ -219,7 +220,7 @@ fun ChromeStartPage(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(NtpBackground)
+            .background(kavehScreenBackground(NtpBackground))
             .verticalScroll(scrollState),
     ) {
         if (header != null) {
@@ -485,6 +486,8 @@ fun ChromeStartPage(
         } else {
             Spacer(Modifier.height(14.dp))
             AdBlockPill(onClick = { nav.go(KavehScreen.AD_BLOCK_STATS) }, modifier = Modifier.padding(horizontal = 16.dp))
+            Spacer(Modifier.height(10.dp))
+            PopularSitesEntry(onClick = { nav.go(KavehScreen.POPULAR_SITES) })
             Spacer(Modifier.height(14.dp))
 
             if (quickEdit) {
@@ -640,6 +643,65 @@ private fun KavehWordmark() {
                 fontWeight = FontWeight.Bold,
                 fontFamily = kavehFontFamily(),
             ),
+        )
+    }
+}
+
+@Composable
+private fun PopularSitesEntry(onClick: () -> Unit) {
+    val p = LocalKavehPalette.current
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NtpCard)
+            .border(1.dp, Color(0xFFE5E9F0), shape)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+            val preview = listOf(
+                0xFFE0244A, 0xFF1A8FE3, 0xFF2BB24C, 0xFFE0A21B,
+            )
+            preview.forEach { tone ->
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(Color(tone).copy(alpha = 0.16f))
+                        .border(2.dp, NtpCard, CircleShape),
+                )
+            }
+        }
+        Spacer(Modifier.width(11.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = tr("وب‌سایت‌های پربازدید", "Popular websites"),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = ChromeInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = tr(
+                    "دیجی‌کالا، ترب، اسنپ و سایت‌های پرمصرف ایرانی",
+                    "Digikala, Torob, Snapp and other popular Iranian sites",
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFF566862),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            imageVector = Icons.Outlined.ChevronLeft,
+            contentDescription = tr("وب‌سایت‌های پربازدید", "Popular websites"),
+            tint = p.accent,
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -852,7 +914,7 @@ private fun DiscoverCard(
                 Text(
                     text = tr(
                         "موتور جست‌وجوی دلخواهت را از تنظیمات انتخاب کن؛ بوکمارک‌ها، تاریخچه و " +
-                            "میان‌برهایت روی همین دستگاه می‌مانند و چیزی به سرور فرستاده نمی‌شود.",
+                            tr("میان‌برهایت روی همین دستگاه می‌مانند و چیزی به سرور فرستاده نمی‌شود.", "your shortcuts stay on this device and nothing is sent to a server."),
                         "Pick your favorite search engine in Settings; your bookmarks, history and " +
                             "shortcuts stay on this device and nothing is sent to a server.",
                     ),

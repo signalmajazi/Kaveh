@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import ir.kaveh.browser.App
 import ir.kaveh.browser.R
@@ -238,6 +240,16 @@ fun KavehTheme(config: ThemeConfig, content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * Flat background color for a full-screen root. Returns [fallback] normally, or transparent
+ * when the user picked a photo or a built-in scene so [KavehBackground] shows through.
+ */
+@Composable
+fun kavehScreenBackground(fallback: Color): Color {
+    val hasBackdrop = runCatching { App.theme.config.hasBackdrop }.getOrDefault(false)
+    return if (hasBackdrop) Color.Transparent else fallback
+}
+
 @Composable
 fun KavehBackground(config: ThemeConfig) {
     val p = LocalKavehPalette.current
@@ -247,6 +259,20 @@ fun KavehBackground(config: ThemeConfig) {
             start = Offset.Zero,
             end = Offset(900f, 1900f),
         )
+    }
+    val dayOfYear = remember {
+        java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+    }
+    val scene = if (config.backgroundUri.isNullOrBlank()) {
+        ThemeCatalog.sceneFor(config, dayOfYear)
+    } else {
+        null
+    }
+    val blurDp = config.backgroundBlur.coerceIn(0f, 24f)
+    val contentModifier = if (blurDp > 0.5f) {
+        Modifier.fillMaxSize().blur(blurDp.dp)
+    } else {
+        Modifier.fillMaxSize()
     }
     Box(modifier = Modifier.fillMaxSize().background(brush)) {
         val uri = config.backgroundUri
@@ -258,12 +284,14 @@ fun KavehBackground(config: ThemeConfig) {
             }
             val image = bitmap
             if (image != null) {
-                Image(
-                    bitmap = image,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
+                Box(modifier = contentModifier) {
+                    Image(
+                        bitmap = image,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -277,6 +305,24 @@ fun KavehBackground(config: ThemeConfig) {
                         ),
                 )
             }
+        } else if (scene != null) {
+            Box(modifier = contentModifier) {
+                SceneBackdrop(sceneId = scene.id, modifier = Modifier.fillMaxSize())
+            }
+            // Soft veil so the top bar, cards and labels stay readable over the picture.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.Black.copy(alpha = if (p.dark) 0.30f else 0.10f),
+                                Color.Transparent,
+                                p.bgBase.copy(alpha = if (p.dark) 0.35f else 0.18f),
+                            ),
+                        ),
+                    ),
+            )
         }
         if (config.backgroundDim > 0f) {
             Box(
@@ -288,19 +334,27 @@ fun KavehBackground(config: ThemeConfig) {
     }
 }
 
-private fun loadBackgroundBitmap(context: Context, uriString: String): ImageBitmap? = runCatching {
+private fun openBackgroundStream(context: Context, uriString: String): InputStream? {
     val uri = Uri.parse(uriString)
-    val resolver = context.contentResolver
+    return if (uri.scheme == "file") {
+        uri.path?.let { java.io.File(it).inputStream() }
+    } else {
+        context.contentResolver.openInputStream(uri)
+    }
+}
+
+private fun loadBackgroundBitmap(context: Context, uriString: String): ImageBitmap? = runCatching {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    openBackgroundStream(context, uriString)?.use { BitmapFactory.decodeStream(it, null, bounds) }
     val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+    if (maxSide <= 0) return@runCatching null
     var sample = 1
     while (maxSide / sample > 1440) sample *= 2
     val opts = BitmapFactory.Options().apply {
         inSampleSize = sample
         inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
     }
-    val bitmap: android.graphics.Bitmap? = resolver.openInputStream(uri)?.use { input: InputStream ->
+    val bitmap: android.graphics.Bitmap? = openBackgroundStream(context, uriString)?.use { input: InputStream ->
         BitmapFactory.decodeStream(input, null, opts)
     }
     bitmap?.asImageBitmap()
