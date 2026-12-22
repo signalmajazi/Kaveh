@@ -26,21 +26,27 @@
 
 ### امضای نسخهٔ ریلیز
 
+شناسهٔ برنامه `ir.kaveh.bor` است (نسخهٔ دیباگ: `ir.kaveh.bor.debug`). namespace کد Kotlin همچنان `ir.kaveh.browser` است.
+
 اگر Secretهای زیر تنظیم نشوند، `app-release.apk` با کلید دیباگ امضا می‌شود (فقط برای تست). برای امضای واقعی:
 
 ```bash
-keytool -genkeypair -v -keystore kaveh-release.jks -alias kaveh \
+keytool -genkeypair -v -keystore kaveh-release.jks -alias ir.kaveh.bor \
   -keyalg RSA -keysize 4096 -validity 10000
 base64 -w0 kaveh-release.jks > kaveh-release.jks.b64
 ```
+
+اگر `KAVEH_KEY_ALIAS` تنظیم نشود، برنامه alias پیش‌فرض `ir.kaveh.bor` را استفاده می‌کند.
 
 سپس در GitHub → Settings → Secrets and variables → Actions:
 
 - Secret `KAVEH_KEYSTORE_BASE64` = محتوای `kaveh-release.jks.b64`
 - Secret `KAVEH_KEYSTORE_PASSWORD`
-- Secret `KAVEH_KEY_ALIAS`
+- Secret `KAVEH_KEY_ALIAS` (اختیاری؛ پیش‌فرض `ir.kaveh.bor`)
 - Secret `KAVEH_KEY_PASSWORD`
 - (اختیاری) Variable `KAVEH_BILLING_BASE_URL` = آدرس سرور اشتراک
+- (اختیاری) Variable `KAVEH_AI_BASE_URL` = آدرس سرور هوش کاوه (`POST /v1/ai/complete`)
+- (اختیاری) Variable `KAVEH_AD_SLOT_ID` = شناسهٔ جایگاه تبلیغات برای اتصال بعدی
 
 فایل keystore و نسخهٔ base64 آن را هرگز در مخزن commit نکنید.
 

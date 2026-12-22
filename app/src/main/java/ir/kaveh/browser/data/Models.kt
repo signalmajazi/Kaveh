@@ -26,6 +26,12 @@ data class DownloadItem(
     val startedAt: Long = System.currentTimeMillis(),
 )
 
+data class Profile(
+    val id: String,
+    val name: String,
+    val colorIndex: Int = 0,
+)
+
 data class SearchEngine(
     val id: String,
     val name: String,

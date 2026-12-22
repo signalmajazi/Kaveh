@@ -66,6 +66,8 @@ jobs:
         shell: bash
         env:
           KAVEH_BILLING_BASE_URL: ${{ vars.KAVEH_BILLING_BASE_URL }}
+          KAVEH_AD_SLOT_ID: ${{ vars.KAVEH_AD_SLOT_ID }}
+          KAVEH_AI_BASE_URL: ${{ vars.KAVEH_AI_BASE_URL }}
           KAVEH_KEYSTORE_FILE: ${{ runner.temp }}/signing/kaveh-release.jks
           KAVEH_KEYSTORE_PASSWORD: ${{ secrets.KAVEH_KEYSTORE_PASSWORD }}
           KAVEH_KEY_ALIAS: ${{ secrets.KAVEH_KEY_ALIAS }}

@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PowerSettingsNew
@@ -320,7 +320,7 @@ fun TorSpaceScreen(nav: NavState) {
                         if (tor.power == TorPower.CONNECTED) {
                             PillButton(
                                 text = "ورود به مرور تور",
-                                icon = Icons.Outlined.ArrowBack,
+                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
                                 onClick = { nav.go(KavehScreen.BROWSER) },
                             )
                         }

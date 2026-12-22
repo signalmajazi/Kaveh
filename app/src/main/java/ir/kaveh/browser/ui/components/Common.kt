@@ -19,7 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ir.kaveh.browser.BuildConfig
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 
 @Composable
@@ -80,7 +82,7 @@ fun ScreenTopBar(
     ) {
         if (onBack != null) {
             IconCircleButton(
-                icon = Icons.Outlined.ArrowForward,
+                icon = Icons.AutoMirrored.Outlined.ArrowBack,
                 contentDescription = "بازگشت",
                 onClick = onBack,
             )
@@ -361,6 +363,80 @@ fun InfoNote(text: String, modifier: Modifier = Modifier, tint: Color? = null) {
             style = MaterialTheme.typography.bodySmall,
             color = p.textMuted,
         )
+    }
+}
+
+/**
+ * Reserved advertising slot. It renders a clean, labeled placeholder now and will be wired to an
+ * ad SDK later using the configured slot id (BuildConfig.AD_SLOT_ID / KAVEH_AD_SLOT_ID).
+ */
+@Composable
+fun AdSlot(
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    slotId: String = BuildConfig.AD_SLOT_ID,
+) {
+    val p = LocalKavehPalette.current
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(p.glass)
+            .border(1.dp, p.accent.copy(alpha = 0.28f), shape)
+            .padding(horizontal = 12.dp, vertical = if (compact) 10.dp else 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(if (compact) 34.dp else 40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(p.accent.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Campaign,
+                contentDescription = null,
+                tint = p.accent,
+                modifier = Modifier.size(if (compact) 18.dp else 21.dp),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "جایگاه تبلیغات",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = p.text,
+                )
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(p.accent.copy(alpha = 0.14f))
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = if (slotId.isBlank()) "رزرو شده" else "آمادهٔ اتصال",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.accent,
+                    )
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (slotId.isBlank()) {
+                    "این فضا برای نمایش تبلیغات در نظر گرفته شده و فعلاً خالی است."
+                } else {
+                    "این فضا به جایگاه تبلیغاتی پیکربندی‌شده وصل می‌شود."
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = p.textMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

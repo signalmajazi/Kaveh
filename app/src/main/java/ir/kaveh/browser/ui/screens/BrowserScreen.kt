@@ -1,6 +1,9 @@
 package ir.kaveh.browser.ui.screens
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -30,10 +33,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FindInPage
@@ -43,12 +48,14 @@ import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Tab
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +75,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import ir.kaveh.browser.App
+import ir.kaveh.browser.billing.Feature
 import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.browser.UrlUtils
 import ir.kaveh.browser.tor.TorPower
@@ -94,6 +103,7 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
     val p = LocalKavehPalette.current
     val store = App.store
     val tor = App.tor
+    val context = LocalContext.current
     val focus = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val interaction = remember { MutableInteractionSource() }
@@ -103,6 +113,10 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
     var showMenu by remember { mutableStateOf(false) }
     var showFind by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
+    var readerLoading by remember { mutableStateOf(false) }
+    var readerTitle by remember { mutableStateOf<String?>(null) }
+    var readerText by remember { mutableStateOf("") }
+    var readerFont by remember { mutableStateOf(17f) }
 
     val tab = tabs.activeTab
 
@@ -121,6 +135,12 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
 
     BackHandler(enabled = tabs.canGoBack()) {
         tabs.goBack()
+    }
+
+    BackHandler(enabled = readerLoading || readerTitle != null) {
+        readerLoading = false
+        readerTitle = null
+        readerText = ""
     }
 
     fun submitAddress() {
@@ -153,6 +173,33 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
         }
     }
 
+    fun copyReaderText() {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val copied = runCatching {
+            clipboard?.setPrimaryClip(ClipData.newPlainText("متن صفحه", readerText))
+        }.isSuccess && clipboard != null
+        toast(if (copied) "متن کپی شد." else "کپی متن ممکن نشد.")
+    }
+
+    fun openReader() {
+        readerLoading = true
+        readerTitle = ""
+        readerText = ""
+        tabs.extractArticle { title, text ->
+            readerLoading = false
+            if (text.isBlank()) {
+                readerTitle = null
+                readerText = ""
+                toast("متنی برای حالت مطالعه در این صفحه پیدا نشد.")
+            } else {
+                readerTitle = title.ifBlank {
+                    tabs.activeTab?.title?.ifBlank { "حالت مطالعه" } ?: "حالت مطالعه"
+                }
+                readerText = text
+            }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(p.bgBase)) {
     Column(
         modifier = Modifier
@@ -169,7 +216,7 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconCircleButton(
-                icon = Icons.Outlined.ArrowForward,
+                icon = Icons.AutoMirrored.Outlined.ArrowBack,
                 contentDescription = "بازگشت",
                 onClick = {
                     if (tabs.canGoBack()) tabs.goBack() else nav.back()
@@ -411,48 +458,39 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
 
         // ---------------------------------------------------------------- bottom bar
         if (App.theme.config.showBottomBar) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BrowserBarButton(
-                icon = Icons.Outlined.ArrowForward,
-                label = "قبلی",
-                enabled = tabs.canGoBack(),
-                onClick = { tabs.goBack() },
-                modifier = Modifier.weight(1f),
-            )
-            BrowserBarButton(
-                icon = Icons.Outlined.ArrowBack,
-                label = "بعدی",
-                enabled = tabs.canGoForward(),
-                onClick = { tabs.goForward() },
-                modifier = Modifier.weight(1f),
-            )
-            BrowserBarButton(
-                icon = Icons.Outlined.Home,
-                label = "خانه",
-                enabled = true,
-                onClick = { nav.home() },
-                modifier = Modifier.weight(1f),
-            )
-            BrowserBarButton(
-                icon = Icons.Outlined.Tab,
-                label = "تب‌ها (${tabs.tabs.size})",
-                enabled = true,
-                onClick = { nav.go(KavehScreen.TABS) },
-                modifier = Modifier.weight(1f),
-            )
-            BrowserBarButton(
-                icon = Icons.Outlined.Menu,
-                label = "منو",
-                enabled = true,
-                onClick = { showMenu = true },
-                modifier = Modifier.weight(1f),
-            )
-        }
+            val barShape = RoundedCornerShape(26.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .clip(barShape)
+                    .background(p.glass)
+                    .border(1.dp, p.border, barShape)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BrowserBarButton(
+                    icon = Icons.Outlined.Home,
+                    label = "خانه",
+                    enabled = true,
+                    onClick = { nav.home() },
+                    modifier = Modifier.weight(1f),
+                )
+                BrowserBarButton(
+                    icon = Icons.Outlined.Tab,
+                    label = "تب‌ها (${tabs.tabs.size})",
+                    enabled = true,
+                    onClick = { nav.go(KavehScreen.TABS) },
+                    modifier = Modifier.weight(1f),
+                )
+                BrowserBarButton(
+                    icon = Icons.Outlined.Menu,
+                    label = "منو",
+                    enabled = true,
+                    onClick = { showMenu = true },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 
@@ -540,6 +578,28 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
                         },
                     )
                     MenuItem(
+                        icon = Icons.Outlined.Article,
+                        title = "حالت مطالعه",
+                        subtitle = "نمایش تمیز متن صفحه",
+                        onClick = {
+                            showMenu = false
+                            openReader()
+                        },
+                    )
+                    MenuItem(
+                        icon = Icons.Outlined.AutoAwesome,
+                        title = "هوش کاوه",
+                        subtitle = if (App.entitlement.has(Feature.AI_SUMMARY)) {
+                            "خلاصه و پرسش هوشمند"
+                        } else {
+                            "در پلن کاوه پلاس"
+                        },
+                        onClick = {
+                            showMenu = false
+                            nav.go(KavehScreen.AI)
+                        },
+                    )
+                    MenuItem(
                         icon = Icons.Outlined.Share,
                         title = "اشتراک‌گذاری نشانی",
                         onClick = {
@@ -610,6 +670,118 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
                             nav.go(KavehScreen.SETTINGS)
                         },
                     )
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- reader overlay
+    if (readerLoading || readerTitle != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(p.bgBase.copy(alpha = 0.98f))
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .clickable(interactionSource = interaction, indication = null) {},
+        ) {
+            if (readerLoading) {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CircularProgressIndicator(color = p.accent)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "در حال آماده‌سازی متن…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = p.textMuted,
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconCircleButton(
+                            icon = Icons.Outlined.Close,
+                            contentDescription = "بستن حالت مطالعه",
+                            onClick = {
+                                readerTitle = null
+                                readerText = ""
+                            },
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = readerTitle ?: "حالت مطالعه",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = p.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "حالت مطالعه",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = p.accent,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconCircleButton(
+                            icon = Icons.Outlined.Remove,
+                            contentDescription = "کوچک‌تر",
+                            size = 36.dp,
+                            onClick = { readerFont = (readerFont - 1f).coerceIn(13f, 26f) },
+                        )
+                        Text(
+                            text = "${readerFont.toInt()}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = p.textMuted,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                        IconCircleButton(
+                            icon = Icons.Outlined.Add,
+                            contentDescription = "بزرگ‌تر",
+                            size = 36.dp,
+                            onClick = { readerFont = (readerFont + 1f).coerceIn(13f, 26f) },
+                        )
+                        Spacer(Modifier.weight(1f))
+                        IconCircleButton(
+                            icon = Icons.Outlined.ContentCopy,
+                            contentDescription = "کپی متن",
+                            size = 36.dp,
+                            onClick = { copyReaderText() },
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        radius = 22.dp,
+                        contentPadding = PaddingValues(16.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(bottom = 20.dp),
+                        ) {
+                            Text(
+                                text = readerText,
+                                style = TextStyle(
+                                    color = p.text,
+                                    fontSize = readerFont.sp,
+                                    lineHeight = (readerFont * 1.9f).sp,
+                                ),
+                            )
+                        }
+                    }
                 }
             }
         }

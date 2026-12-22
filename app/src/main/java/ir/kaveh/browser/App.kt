@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import ir.kaveh.browser.billing.EntitlementRepository
 import ir.kaveh.browser.data.BrowserStore
+import ir.kaveh.browser.parental.ParentalRepository
 import ir.kaveh.browser.tor.TorController
 import ir.kaveh.browser.ui.theme.ThemeRepository
 
@@ -27,6 +28,8 @@ object App {
         private set
     lateinit var entitlement: EntitlementRepository
         private set
+    lateinit var parental: ParentalRepository
+        private set
 
     fun init(context: Context) {
         if (::store.isInitialized) return
@@ -34,5 +37,6 @@ object App {
         theme = ThemeRepository(context.applicationContext)
         tor = TorController(context.applicationContext)
         entitlement = EntitlementRepository(context.applicationContext)
+        parental = ParentalRepository(context.applicationContext)
     }
 }

@@ -92,8 +92,13 @@ class TabManager(private val activity: Activity) {
             applyPagePolicy(webView, "")
         } else {
             val target = if (url.isNullOrBlank()) App.store.searchEngine().homeUrl else url
-            applyPagePolicy(webView, target)
-            webView.loadUrl(target)
+            if (App.parental.isBlocked(target)) {
+                pageError = "این نشانی توسط کنترل والدین مسدود شده است."
+                applyPagePolicy(webView, "")
+            } else {
+                applyPagePolicy(webView, target)
+                webView.loadUrl(target)
+            }
         }
         return tab
     }
@@ -155,6 +160,10 @@ class TabManager(private val activity: Activity) {
         if (url.isBlank()) return
         if (UrlUtils.isOnion(url) && App.tor.power != TorPower.CONNECTED) {
             pageError = "برای باز کردن نشانی‌های .onion ابتدا فضای تور را روشن کنید."
+            return
+        }
+        if (App.parental.isBlocked(url)) {
+            pageError = "این نشانی توسط کنترل والدین مسدود شده است."
             return
         }
         val tab = activeTab
@@ -256,6 +265,49 @@ class TabManager(private val activity: Activity) {
         activeTab?.webView?.clearMatches()
     }
 
+    // ------------------------------------------------------------------ reader mode
+
+    /**
+     * Extracts the visible readable text of the active page with a small DOM script. Returns an
+     * empty string when JavaScript is disabled (e.g. Tor SAFEST) or when extraction fails.
+     */
+    fun extractArticle(onResult: (title: String, text: String) -> Unit) {
+        val w = activeTab?.webView
+        if (w == null || !w.settings.javaScriptEnabled) {
+            onResult("", "")
+            return
+        }
+        val script = """
+            (function(){
+              try {
+                var root = document.querySelector('article') || document.querySelector('main') || document.body;
+                if (!root) return JSON.stringify({t: document.title || '', x: ''});
+                var clone = root.cloneNode(true);
+                var junk = clone.querySelectorAll('script,style,nav,footer,header,aside,form,noscript,iframe,svg,button');
+                for (var i = 0; i < junk.length; i++) { junk[i].remove(); }
+                var text = (clone.innerText || clone.textContent || '')
+                  .replace(/[ \t]+/g, ' ')
+                  .replace(/\n{3,}/g, '\n\n')
+                  .trim();
+                if (text.length > 30000) text = text.substring(0, 30000);
+                return JSON.stringify({t: document.title || '', x: text});
+              } catch (e) {
+                return JSON.stringify({t: '', x: ''});
+              }
+            })()
+        """.trimIndent()
+        runCatching {
+            w.evaluateJavascript(script) { raw ->
+                val result = runCatching {
+                    val decoded = org.json.JSONArray("[$raw]").optString(0)
+                    val obj = org.json.JSONObject(decoded)
+                    obj.optString("t") to obj.optString("x")
+                }.getOrDefault("" to "")
+                onResult(result.first, result.second)
+            }
+        }.onFailure { onResult("", "") }
+    }
+
     // ------------------------------------------------------------------ screenshot
 
     fun captureScreenshot(): String? {
@@ -327,6 +379,10 @@ class TabManager(private val activity: Activity) {
                     }
                     if (UrlUtils.isOnion(target) && App.tor.power != TorPower.CONNECTED) {
                         pageError = "برای باز کردن نشانی‌های .onion ابتدا فضای تور را روشن کنید."
+                        return true
+                    }
+                    if (App.parental.isBlocked(target)) {
+                        pageError = "این نشانی توسط کنترل والدین مسدود شده است."
                         return true
                     }
                     return false

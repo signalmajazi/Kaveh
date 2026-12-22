@@ -29,8 +29,10 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -182,6 +184,37 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         title = "اشتراک کاوه",
                         subtitle = "پلن فعلی: ${App.entitlement.effectivePlan.title}",
                         onClick = { nav.go(KavehScreen.SUBSCRIPTION) },
+                    )
+                }
+
+                SectionTitle(text = "کاوه و خانواده")
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(6.dp),
+                ) {
+                    ActionRow(
+                        icon = Icons.Outlined.Person,
+                        title = "پروفایل‌ها",
+                        subtitle = "پروفایل فعال: ${store.profiles.firstOrNull { it.id == store.activeProfileId }?.name ?: "پیش‌فرض"}",
+                        onClick = { nav.go(KavehScreen.PROFILES) },
+                    )
+                    ActionRow(
+                        icon = Icons.Outlined.Shield,
+                        title = "کنترل والدین",
+                        subtitle = if (App.parental.isActive) "فیلتر فعال است" else "فیلتر و قفل PIN",
+                        onClick = { nav.go(KavehScreen.PARENTAL) },
+                    )
+                    ActionRow(
+                        icon = Icons.Outlined.Sync,
+                        title = "پشتیبان و همگام‌سازی",
+                        subtitle = "پشتیبان رمزنگاری‌شدهٔ محلی",
+                        onClick = { nav.go(KavehScreen.SYNC) },
+                    )
+                    ActionRow(
+                        icon = Icons.Outlined.AutoAwesome,
+                        title = "هوش کاوه",
+                        subtitle = "خلاصه، پرسش و ترجمه",
+                        onClick = { nav.go(KavehScreen.AI) },
                     )
                 }
 

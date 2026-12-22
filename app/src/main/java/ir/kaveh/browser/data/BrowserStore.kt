@@ -14,7 +14,15 @@ import org.json.JSONObject
  */
 class BrowserStore(context: Context) {
 
-    private val prefs = context.getSharedPreferences("kaveh_data", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val profilePrefs = appContext.getSharedPreferences("kaveh_profiles", Context.MODE_PRIVATE)
+
+    val profiles = mutableStateListOf<Profile>()
+
+    var activeProfileId by mutableStateOf(profilePrefs.getString(KEY_ACTIVE_PROFILE, DEFAULT_PROFILE_ID) ?: DEFAULT_PROFILE_ID)
+        private set
+
+    private var prefs = openDataPrefs(activeProfileId)
 
     val bookmarks = mutableStateListOf<Bookmark>()
     val history = mutableStateListOf<HistoryEntry>()
@@ -35,7 +43,184 @@ class BrowserStore(context: Context) {
         private set
 
     init {
+        loadProfiles()
         loadAll()
+    }
+
+    // ---------------------------------------------------------------- profiles
+
+    private fun openDataPrefs(profileId: String) = appContext.getSharedPreferences(
+        if (profileId == DEFAULT_PROFILE_ID) "kaveh_data" else "kaveh_data_$profileId",
+        Context.MODE_PRIVATE,
+    )
+
+    private fun loadProfiles() {
+        profiles.clear()
+        runCatching {
+            val arr = JSONArray(profilePrefs.getString(KEY_PROFILES, "[]"))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                profiles.add(
+                    Profile(
+                        o.optString("id"),
+                        o.optString("name"),
+                        o.optInt("colorIndex"),
+                    ),
+                )
+            }
+        }
+        if (profiles.none { it.id == DEFAULT_PROFILE_ID }) {
+            profiles.add(0, Profile(DEFAULT_PROFILE_ID, "پیش‌فرض", 0))
+        }
+        if (profiles.none { it.id == activeProfileId }) {
+            activeProfileId = DEFAULT_PROFILE_ID
+            profilePrefs.edit().putString(KEY_ACTIVE_PROFILE, activeProfileId).apply()
+        }
+        prefs = openDataPrefs(activeProfileId)
+        persistProfiles()
+    }
+
+    private fun persistProfiles() {
+        val arr = JSONArray()
+        profiles.forEach {
+            arr.put(JSONObject().put("id", it.id).put("name", it.name).put("colorIndex", it.colorIndex))
+        }
+        profilePrefs.edit()
+            .putString(KEY_PROFILES, arr.toString())
+            .putString(KEY_ACTIVE_PROFILE, activeProfileId)
+            .apply()
+    }
+
+    fun addProfile(name: String): Profile {
+        val clean = name.trim().ifBlank { "پروفایل ${profiles.size + 1}" }
+        val profile = Profile("p-${System.currentTimeMillis()}", clean, profiles.size % 8)
+        profiles.add(profile)
+        persistProfiles()
+        return profile
+    }
+
+    fun switchProfile(id: String) {
+        if (profiles.none { it.id == id }) return
+        if (id == activeProfileId) return
+        activeProfileId = id
+        profilePrefs.edit().putString(KEY_ACTIVE_PROFILE, id).apply()
+        prefs = openDataPrefs(id)
+        reloadFromPrefs()
+    }
+
+    fun deleteProfile(id: String) {
+        if (id == DEFAULT_PROFILE_ID) return
+        if (profiles.none { it.id == id }) return
+        profiles.removeAll { it.id == id }
+        appContext.getSharedPreferences("kaveh_data_$id", Context.MODE_PRIVATE).edit().clear().apply()
+        if (activeProfileId == id) {
+            activeProfileId = DEFAULT_PROFILE_ID
+            prefs = openDataPrefs(activeProfileId)
+            reloadFromPrefs()
+        }
+        persistProfiles()
+    }
+
+    private fun reloadFromPrefs() {
+        bookmarks.clear()
+        history.clear()
+        quickLinks.clear()
+        downloads.clear()
+        searchEngineId = prefs.getString(KEY_SEARCH_ENGINE, "google") ?: "google"
+        adBlockEnabled = prefs.getBoolean(KEY_ADBLOCK, true)
+        saveHistory = prefs.getBoolean(KEY_SAVE_HISTORY, true)
+        clearOnExit = prefs.getBoolean(KEY_CLEAR_ON_EXIT, false)
+        dataSaver = prefs.getBoolean(KEY_DATA_SAVER, false)
+        desktopMode = prefs.getBoolean(KEY_DESKTOP_MODE, false)
+        loadAll()
+    }
+
+
+    // ---------------------------------------------------------------- backup
+
+    fun backupJson(): String {
+        val root = JSONObject()
+        root.put("version", 1)
+        root.put("exportedAt", System.currentTimeMillis())
+        root.put("bookmarks", JSONArray().also { arr ->
+            bookmarks.forEach {
+                arr.put(JSONObject().put("title", it.title).put("url", it.url).put("addedAt", it.addedAt))
+            }
+        })
+        root.put("history", JSONArray().also { arr ->
+            history.forEach {
+                arr.put(JSONObject().put("title", it.title).put("url", it.url).put("visitedAt", it.visitedAt))
+            }
+        })
+        root.put("quickLinks", JSONArray().also { arr ->
+            quickLinks.forEach {
+                arr.put(
+                    JSONObject()
+                        .put("id", it.id)
+                        .put("title", it.title)
+                        .put("url", it.url)
+                        .put("colorIndex", it.colorIndex),
+                )
+            }
+        })
+        return root.toString()
+    }
+
+    /** Restores a decrypted backup into the active profile. Returns the number of restored rows. */
+    fun restoreBackupJson(raw: String): Int {
+        val root = JSONObject(raw)
+        val restoredBookmarks = mutableListOf<Bookmark>()
+        val restoredHistory = mutableListOf<HistoryEntry>()
+        val restoredQuick = mutableListOf<QuickLink>()
+        runCatching {
+            val arr = root.optJSONArray("bookmarks") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val url = o.optString("url")
+                if (url.isNotBlank()) {
+                    restoredBookmarks.add(
+                        Bookmark(o.optString("title"), url, o.optLong("addedAt")),
+                    )
+                }
+            }
+        }
+        runCatching {
+            val arr = root.optJSONArray("history") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val url = o.optString("url")
+                if (url.isNotBlank()) {
+                    restoredHistory.add(
+                        HistoryEntry(o.optString("title"), url, o.optLong("visitedAt")),
+                    )
+                }
+            }
+        }
+        runCatching {
+            val arr = root.optJSONArray("quickLinks") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val url = o.optString("url")
+                if (url.isNotBlank()) {
+                    restoredQuick.add(
+                        QuickLink(
+                            o.optString("id").ifBlank { "q-restored-$i" },
+                            o.optString("title"),
+                            url,
+                            o.optInt("colorIndex"),
+                        ),
+                    )
+                }
+            }
+        }
+        if (restoredBookmarks.isEmpty() && restoredHistory.isEmpty() && restoredQuick.isEmpty()) {
+            throw IllegalArgumentException("فایل پشتیبان داده‌ای برای بازیابی ندارد.")
+        }
+        bookmarks.clear(); bookmarks.addAll(restoredBookmarks)
+        history.clear(); history.addAll(restoredHistory)
+        quickLinks.clear(); if (restoredQuick.isNotEmpty()) quickLinks.addAll(restoredQuick) else quickLinks.addAll(defaultQuickLinks())
+        persistBookmarks(); persistHistory(); persistQuickLinks()
+        return restoredBookmarks.size + restoredHistory.size + restoredQuick.size
     }
 
     // ---------------------------------------------------------------- search engine
@@ -250,6 +435,9 @@ class BrowserStore(context: Context) {
     )
 
     private companion object {
+        const val DEFAULT_PROFILE_ID = "default"
+        const val KEY_PROFILES = "profiles_json"
+        const val KEY_ACTIVE_PROFILE = "active_profile"
         const val KEY_SEARCH_ENGINE = "search_engine"
         const val KEY_ADBLOCK = "adblock"
         const val KEY_SAVE_HISTORY = "save_history"

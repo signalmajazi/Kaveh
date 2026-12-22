@@ -14,29 +14,49 @@ val billingBaseUrl: String = providers.gradleProperty("KAVEH_BILLING_BASE_URL")
     .orElse("")
     .get()
 
+val adSlotId: String = providers.gradleProperty("KAVEH_AD_SLOT_ID")
+    .orElse(providers.environmentVariable("KAVEH_AD_SLOT_ID"))
+    .orElse("")
+    .get()
+
+val aiBaseUrl: String = providers.gradleProperty("KAVEH_AI_BASE_URL")
+    .orElse(providers.environmentVariable("KAVEH_AI_BASE_URL"))
+    .orElse("")
+    .get()
+
 android {
     namespace = "ir.kaveh.browser"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "ir.kaveh.browser"
+        // Public app id requested for Kaveh. The Kotlin namespace stays ir.kaveh.browser so the
+        // source tree remains stable while the installed package (and signing identity) is
+        // ir.kaveh.bor.
+        applicationId = "ir.kaveh.bor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         buildConfigField("String", "BILLING_BASE_URL", quoted(billingBaseUrl.trim()))
+        buildConfigField("String", "AD_SLOT_ID", quoted(adSlotId.trim()))
+        buildConfigField("String", "AI_BASE_URL", quoted(aiBaseUrl.trim()))
         buildConfigField("String", "TOR_STORAGE", quoted(""))
     }
 
     signingConfigs {
         val keyStorePath = System.getenv("KAVEH_KEYSTORE_FILE")
         if (!keyStorePath.isNullOrBlank() && file(keyStorePath).exists()) {
+            val storePasswordValue = System.getenv("KAVEH_KEYSTORE_PASSWORD")
+            val keyPasswordValue = System.getenv("KAVEH_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+                ?: storePasswordValue
             create("release") {
                 storeFile = file(keyStorePath)
-                storePassword = System.getenv("KAVEH_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KAVEH_KEY_ALIAS")
-                keyPassword = System.getenv("KAVEH_KEY_PASSWORD")
+                storePassword = storePasswordValue
+                // Default alias matches the requested signing/scaling identity unless explicitly
+                // overridden by KAVEH_KEY_ALIAS.
+                keyAlias = System.getenv("KAVEH_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "ir.kaveh.bor"
+                keyPassword = keyPasswordValue
             }
         }
     }

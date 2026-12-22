@@ -1,0 +1,271 @@
+package ir.kaveh.browser.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.dp
+import ir.kaveh.browser.App
+import ir.kaveh.browser.billing.Feature
+import ir.kaveh.browser.ui.KavehScreen
+import ir.kaveh.browser.ui.NavState
+import ir.kaveh.browser.ui.components.GlassCard
+import ir.kaveh.browser.ui.components.IconCircleButton
+import ir.kaveh.browser.ui.components.InfoNote
+import ir.kaveh.browser.ui.components.KavehTextField
+import ir.kaveh.browser.ui.components.PillButton
+import ir.kaveh.browser.ui.components.ScreenTopBar
+import ir.kaveh.browser.ui.components.SectionTitle
+import ir.kaveh.browser.ui.components.SwitchRow
+import ir.kaveh.browser.ui.theme.LocalKavehPalette
+
+@Composable
+fun ParentalScreen(nav: NavState) {
+    val p = LocalKavehPalette.current
+    val parental = App.parental
+    val unlocked = App.entitlement.has(Feature.PARENTAL)
+
+    var pinInput by remember { mutableStateOf("") }
+    var verified by remember { mutableStateOf(parental.pinHash.isBlank()) }
+    var ruleInput by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var pinMessage by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            ScreenTopBar(
+                title = "کنترل والدین",
+                subtitle = if (parental.isActive) "فیلتر فعال است" else "فیلتر غیرفعال است",
+                onBack = { nav.back() },
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+            ) {
+                if (!unlocked) {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = p.accent,
+                                modifier = Modifier.padding(end = 10.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = "ویژهٔ پلن کاوه خانواده",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = p.text,
+                                )
+                                Text(
+                                    text = "پلن فعلی: ${App.entitlement.effectivePlan.title}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = p.textMuted,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "کنترل والدین با فیلتر نشانی‌ها و قفل PIN روی پلن خانواده فعال می‌شود. " +
+                                "فیلتر برای تب جدید، نشانی تایپ‌شده و لینک‌های داخل صفحه اعمال می‌شود.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        PillButton(
+                            text = "مشاهدهٔ پلن‌ها",
+                            onClick = { nav.go(KavehScreen.SUBSCRIPTION) },
+                        )
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    return@Column
+                }
+
+                if (!verified) {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+                        Text(
+                            text = "ورود با PIN",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = p.text,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        KavehTextField(
+                            value = pinInput,
+                            onValueChange = { pinInput = it },
+                            placeholder = "PIN والدین",
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        error?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.warning,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        PillButton(
+                            text = "باز کردن",
+                            icon = Icons.Outlined.Shield,
+                            onClick = {
+                                if (parental.verifyPin(pinInput)) {
+                                    verified = true
+                                    error = null
+                                    pinInput = ""
+                                } else {
+                                    error = "PIN درست نیست."
+                                }
+                            },
+                        )
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    return@Column
+                }
+
+                InfoNote(
+                    text = "فیلتر فقط وقتی فعال است که پلن خانواده معتبر باشد. قوانین شامل دامنه " +
+                        "(مثل example.com) و کلیدواژه در نشانی هستند.",
+                )
+                Spacer(Modifier.height(10.dp))
+
+                GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+                    SwitchRow(
+                        title = "فیلتر محتوا",
+                        subtitle = "مسدودکردن نشانی‌های فهرست‌شده در همهٔ تب‌ها",
+                        checked = parental.enabled,
+                        onCheckedChange = { parental.setEnabled(it) },
+                    )
+                }
+
+                SectionTitle(text = "افزودن مورد مسدود")
+                GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
+                    KavehTextField(
+                        value = ruleInput,
+                        onValueChange = { ruleInput = it },
+                        placeholder = "دامنه یا کلیدواژه (مثلاً example.com)",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PillButton(
+                        text = "افزودن",
+                        icon = Icons.Outlined.Add,
+                        onClick = {
+                            if (ruleInput.isNotBlank()) {
+                                parental.addRule(ruleInput)
+                                ruleInput = ""
+                            }
+                        },
+                    )
+                }
+
+                SectionTitle(text = "فهرست مسدودها (${parental.rules.size})")
+                if (parental.rules.isEmpty()) {
+                    InfoNote(text = "هنوز موردی اضافه نشده است؛ هر دامنه یا کلیدواژه‌ای که می‌خواهید مسدود کنید اضافه کنید.")
+                } else {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(6.dp)) {
+                        parental.rules.forEach { rule ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = rule,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = p.text,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconCircleButton(
+                                    icon = Icons.Outlined.Close,
+                                    contentDescription = "حذف $rule",
+                                    size = 34.dp,
+                                    tint = p.danger,
+                                    onClick = { parental.removeRule(rule) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle(text = "PIN والدین")
+                GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
+                    Text(
+                        text = if (parental.pinHash.isBlank()) "PIN تنظیم نشده است."
+                        else "PIN فعال است؛ برای تغییر، PIN جدید وارد کنید.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textMuted,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    KavehTextField(
+                        value = newPin,
+                        onValueChange = { newPin = it },
+                        placeholder = "PIN جدید (خالی = حذف PIN)",
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillButton(
+                            text = "ذخیرهٔ PIN",
+                            onClick = {
+                                parental.setPin(newPin)
+                                newPin = ""
+                                pinMessage = if (parental.pinHash.isBlank()) "PIN حذف شد." else "PIN ذخیره شد."
+                            },
+                        )
+                        if (pinMessage != null) {
+                            Text(
+                                text = pinMessage ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.accent,
+                                modifier = Modifier.align(Alignment.CenterVertically),
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}

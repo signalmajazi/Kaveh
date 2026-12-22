@@ -13,13 +13,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import ir.kaveh.browser.App
 import ir.kaveh.browser.browser.TabManager
+import ir.kaveh.browser.ui.screens.AiScreen
 import ir.kaveh.browser.ui.screens.BookmarksScreen
 import ir.kaveh.browser.ui.screens.BrowserScreen
 import ir.kaveh.browser.ui.screens.DownloadsScreen
 import ir.kaveh.browser.ui.screens.HistoryScreen
 import ir.kaveh.browser.ui.screens.HomeScreen
+import ir.kaveh.browser.ui.screens.ParentalScreen
+import ir.kaveh.browser.ui.screens.ProfilesScreen
 import ir.kaveh.browser.ui.screens.SettingsScreen
 import ir.kaveh.browser.ui.screens.SubscriptionScreen
+import ir.kaveh.browser.ui.screens.SyncScreen
 import ir.kaveh.browser.ui.screens.TabsScreen
 import ir.kaveh.browser.ui.screens.ThemeStudioScreen
 import ir.kaveh.browser.ui.screens.TorGateScreen
@@ -39,12 +43,19 @@ enum class KavehScreen {
     SUBSCRIPTION,
     TOR_GATE,
     TOR_SPACE,
+    AI,
+    PARENTAL,
+    SYNC,
+    PROFILES,
 }
 
 class NavState {
     val stack = mutableStateListOf<KavehScreen>()
 
     var current by mutableStateOf(KavehScreen.HOME)
+
+    /** Pre-filled question passed from smart search on the home screen to the AI screen. */
+    var aiQuery by mutableStateOf("")
 
     fun go(screen: KavehScreen) {
         if (screen == current) return
@@ -93,6 +104,10 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
                 KavehScreen.SUBSCRIPTION -> SubscriptionScreen(nav = nav)
                 KavehScreen.TOR_GATE -> TorGateScreen(nav = nav)
                 KavehScreen.TOR_SPACE -> TorSpaceScreen(nav = nav)
+                KavehScreen.AI -> AiScreen(nav = nav, tabs = tabs)
+                KavehScreen.PARENTAL -> ParentalScreen(nav = nav)
+                KavehScreen.SYNC -> SyncScreen(nav = nav)
+                KavehScreen.PROFILES -> ProfilesScreen(nav = nav, tabs = tabs)
             }
         }
     }

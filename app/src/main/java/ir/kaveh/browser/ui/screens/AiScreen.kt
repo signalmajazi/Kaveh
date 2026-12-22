@@ -1,0 +1,283 @@
+package ir.kaveh.browser.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ir.kaveh.browser.App
+import ir.kaveh.browser.ai.AiClient
+import ir.kaveh.browser.ai.AiRequest
+import ir.kaveh.browser.ai.AiTask
+import ir.kaveh.browser.billing.Feature
+import ir.kaveh.browser.browser.TabManager
+import ir.kaveh.browser.ui.KavehScreen
+import ir.kaveh.browser.ui.NavState
+import ir.kaveh.browser.ui.components.GlassCard
+import ir.kaveh.browser.ui.components.InfoNote
+import ir.kaveh.browser.ui.components.KavehTextField
+import ir.kaveh.browser.ui.components.OptionChip
+import ir.kaveh.browser.ui.components.PillButton
+import ir.kaveh.browser.ui.components.ScreenTopBar
+import ir.kaveh.browser.ui.components.SectionTitle
+import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import kotlinx.coroutines.launch
+
+@Composable
+fun AiScreen(nav: NavState, tabs: TabManager) {
+    val p = LocalKavehPalette.current
+    val entitlement = App.entitlement
+    val unlocked = entitlement.has(Feature.AI_SUMMARY) || entitlement.has(Feature.AI_SEARCH)
+    val scope = rememberCoroutineScope()
+
+    var task by remember { mutableStateOf(if (nav.aiQuery.isNotBlank()) AiTask.ASK else AiTask.SUMMARY) }
+    var input by remember { mutableStateOf(nav.aiQuery) }
+    var text by remember { mutableStateOf("") }
+    var language by remember { mutableStateOf("fa") }
+    var loading by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun extractPage() {
+        error = null
+        tabs.extractArticle { title, body ->
+            if (body.isBlank()) {
+                error = "متنی از صفحهٔ فعلی استخراج نشد؛ ممکن است صفحه هنوز باز نشده یا جاوااسکریپت غیرفعال باشد."
+            } else {
+                text = if (title.isBlank()) body else "$title\n\n$body"
+            }
+        }
+    }
+
+    fun submit() {
+        if (loading) return
+        error = null
+        result = null
+        if (!unlocked) {
+            error = "این قابلیت در پلن کاوه پلاس و بالاتر فعال است."
+            return
+        }
+        if (text.isBlank() && input.isBlank()) {
+            error = "متن صفحه را بخوانید یا پرسش خود را بنویسید."
+            return
+        }
+        if (!AiClient.isConfigured) {
+            error = "پلن شما فعال است، اما سرویس هوش کاوه هنوز به سرور متصل نشده است."
+            return
+        }
+        loading = true
+        scope.launch {
+            val response = AiClient.run(
+                AiRequest(task = task, text = text, input = input, language = language),
+            )
+            loading = false
+            response.onSuccess { result = it }
+                .onFailure { error = it.message ?: "ارتباط با سرویس هوش کاوه ممکن نشد." }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            ScreenTopBar(
+                title = "هوش کاوه",
+                subtitle = "خلاصه، پرسش و ترجمه با سرور اختیاری کاوه",
+                onBack = { nav.back() },
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+            ) {
+                if (!unlocked) {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = p.accent,
+                                modifier = Modifier.padding(end = 10.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = "ویژهٔ پلن کاوه پلاس و بالاتر",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = p.text,
+                                )
+                                Text(
+                                    text = "پلن فعلی: ${entitlement.effectivePlan.title}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = p.textMuted,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "خلاصهٔ صفحه، پرسش از محتوا و ترجمه وقتی فعال می‌شوند که اشتراک " +
+                                "کاوه پلاس فعال باشد و سرویس هوش روی سرور پیکربندی شده باشد.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        PillButton(
+                            text = "مشاهدهٔ پلن‌ها",
+                            onClick = { nav.go(KavehScreen.SUBSCRIPTION) },
+                        )
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    return@Column
+                }
+
+                if (!AiClient.isConfigured) {
+                    InfoNote(
+                        text = "سرویس هوش کاوه هنوز روی سرور پیکربندی نشده است. پس از تنظیم " +
+                            "KAVEH_AI_BASE_URL در ساخت، همین صفحه به سرویس واقعی وصل می‌شود. " +
+                            "در این فاصله می‌توانید متن صفحه را بخوانید و با «حالت مطالعه» ببینید.",
+                        tint = p.warning,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+
+                SectionTitle(text = "نوع کار")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AiTask.entries.forEach { item ->
+                        OptionChip(
+                            text = item.title,
+                            selected = task == item,
+                            onClick = { task = item },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                SectionTitle(text = "متن صفحه")
+                GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (tabs.activeTab?.url.isNullOrBlank()) {
+                                "صفحه‌ای باز نیست"
+                            } else {
+                                tabs.activeTab?.title?.ifBlank { tabs.activeTab?.url } ?: ""
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                        )
+                        Spacer(Modifier.padding(horizontal = 4.dp))
+                        PillButton(
+                            text = "خواندن صفحه",
+                            filled = false,
+                            icon = Icons.Outlined.Article,
+                            onClick = { extractPage() },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    KavehTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        placeholder = "متن صفحه اینجا قرار می‌گیرد یا خودتان وارد کنید",
+                        singleLine = false,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                if (task == AiTask.ASK) {
+                    SectionTitle(text = "پرسش شما")
+                    KavehTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        placeholder = "از این صفحه چه می‌خواهید بدانید؟",
+                        singleLine = false,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                if (task == AiTask.TRANSLATE) {
+                    SectionTitle(text = "زبان مقصد")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("fa" to "فارسی", "en" to "انگلیسی", "ar" to "عربی").forEach { (id, title) ->
+                            OptionChip(
+                                text = title,
+                                selected = language == id,
+                                onClick = { language = id },
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+                PillButton(
+                    text = if (loading) "در حال انجام…" else "اجرا",
+                    onClick = { submit() },
+                    enabled = !loading && unlocked,
+                    icon = Icons.Outlined.AutoAwesome,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (loading) {
+                    Spacer(Modifier.height(12.dp))
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = p.accent)
+                    }
+                }
+
+                error?.let {
+                    Spacer(Modifier.height(12.dp))
+                    InfoNote(text = it, tint = p.warning)
+                }
+
+                result?.let {
+                    Spacer(Modifier.height(14.dp))
+                    SectionTitle(text = "پاسخ کاوه")
+                    GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.text,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
