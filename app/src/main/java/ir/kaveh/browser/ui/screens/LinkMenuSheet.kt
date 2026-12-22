@@ -164,15 +164,18 @@ object LinkPreviewFetcher {
         return ""
     }
 
+    private val tagRegex = Regex("<[^>]+>")
+    private val spaceRegex = Regex("\\s+")
+
     private fun cleanHtml(raw: String): String = raw
-        .replace(Pattern.compile("<[^>]+>"), " ")
+        .replace(tagRegex, " ")
         .replace("&nbsp;", " ")
         .replace("&amp;", "&")
         .replace("&quot;", "\"")
         .replace("&#39;", "'")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
-        .replace(Pattern.compile("\\s+"), " ")
+        .replace(spaceRegex, " ")
         .trim()
         .take(240)
 }

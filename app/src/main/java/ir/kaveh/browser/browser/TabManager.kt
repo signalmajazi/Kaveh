@@ -18,7 +18,7 @@ import android.os.Message
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.CookieManager
-import android.webkit.HitTestResult
+import android.webkit.WebView.HitTestResult
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
