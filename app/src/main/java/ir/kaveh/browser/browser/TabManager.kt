@@ -68,6 +68,17 @@ data class TabGroup(
     val collapsed: Boolean = false,
 )
 
+/** Snapshot kept after closing a regular tab so the user can undo the close. */
+data class ClosedTab(
+    val title: String,
+    val url: String,
+    val groupId: String?,
+    val groupName: String?,
+    val groupColorIndex: Int?,
+    val parentId: String?,
+    val isNewTabPage: Boolean,
+)
+
 /**
  * Owns WebView instances and tab state. One shared [WebView] engine per tab; tabs stay alive
  * while the user moves between Compose screens because the WebView objects live here.
@@ -86,6 +97,13 @@ class TabManager(private val activity: Activity) {
     var pageError by mutableStateOf<String?>(null)
 
     var blockedAds by mutableStateOf(0)
+
+    /** Last regular tab that was closed, for the "undo close" bar in the tab switcher. */
+    var lastClosed by mutableStateOf<ClosedTab?>(null)
+        private set
+
+    /** Small cached preview bitmaps (by tab id) used by the Chrome-style tab grid. */
+    private val previews = mutableMapOf<String, Bitmap>()
 
     private var counter = 0
     private var groupCounter = 0
@@ -175,6 +193,21 @@ class TabManager(private val activity: Activity) {
     fun closeTab(id: String) {
         val tab = tabs.firstOrNull { it.id == id } ?: return
         val groupId = tab.groupId
+        val group = groupId?.let { gid -> groups.firstOrNull { it.id == gid } }
+        // Private and Tor tabs are never restorable, so closing them really wipes their state.
+        if (!tab.isPrivate && !tab.isTorSpace) {
+            lastClosed = ClosedTab(
+                title = tab.title,
+                url = tab.url,
+                groupId = groupId,
+                groupName = group?.name,
+                groupColorIndex = group?.colorIndex,
+                parentId = tab.parentId,
+                isNewTabPage = tab.isNewTabPage,
+            )
+        } else {
+            lastClosed = null
+        }
         // Promote nested children to the closed tab's parent so they are not orphaned.
         tabs.forEach { child ->
             if (child.parentId == tab.id) child.parentId = tab.parentId
@@ -200,6 +233,37 @@ class TabManager(private val activity: Activity) {
         activeTabId = null
         progress = 0
         pageError = null
+        lastClosed = null
+    }
+
+    fun clearLastClosed() {
+        lastClosed = null
+    }
+
+    /**
+     * Re-opens the last closed regular tab, restoring its group (re-creating it if needed) and
+     * its parent when still available. Returns the restored tab.
+     */
+    fun restoreLastClosed(): BrowserTab? {
+        val closed = lastClosed ?: return null
+        lastClosed = null
+        var groupId = closed.groupId
+        if (groupId != null && groups.none { it.id == groupId }) {
+            groupId = createGroup(
+                name = closed.groupName ?: "گروه",
+                colorIndex = closed.groupColorIndex ?: 0,
+            ).id
+        }
+        val parentId = closed.parentId?.takeIf { pid -> tabs.any { it.id == pid } }
+        val tab = newTab(
+            url = if (closed.isNewTabPage) null else closed.url.ifBlank { null },
+            select = true,
+            groupId = groupId,
+            parentId = parentId,
+        )
+        if (closed.title.isNotBlank()) tab.title = closed.title
+        groupId?.let { setGroupCollapsed(it, false) }
+        return tab
     }
 
     // ------------------------------------------------------------------ tab groups & nesting
@@ -323,6 +387,7 @@ class TabManager(private val activity: Activity) {
     }
 
     private fun detachAndDestroy(tab: BrowserTab) {
+        previews.remove(tab.id)
         (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
         runCatching {
             tab.webView.stopLoading()
@@ -360,6 +425,7 @@ class TabManager(private val activity: Activity) {
         tab.isNewTabPage = false
         tab.title = ""
         tab.url = url
+        previews.remove(tab.id)
         progress = 30
         applyPagePolicy(tab.webView, url)
         tab.webView.loadUrl(url)
@@ -499,6 +565,35 @@ class TabManager(private val activity: Activity) {
 
     // ------------------------------------------------------------------ screenshot
 
+    /** Cached preview bitmap for the tab grid, when one has been captured. */
+    fun previewOf(tabId: String): Bitmap? = previews[tabId]
+
+    /**
+     * Captures a small scaled snapshot of [tab]'s WebView while it is laid out and attached.
+     * Called when leaving the browser and shortly after a page finishes loading.
+     */
+    fun capturePreview(tab: BrowserTab? = activeTab) {
+        val target = tab ?: return
+        if (target.isNewTabPage || target.url.isBlank()) {
+            previews.remove(target.id)
+            return
+        }
+        val view = target.webView
+        val w = view.width
+        val h = view.height
+        if (w <= 0 || h <= 0) return
+        runCatching {
+            val outW = 300
+            val outH = (outW.toFloat() * h / w).toInt().coerceIn(120, 900)
+            val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.RGB_565)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.WHITE)
+            canvas.scale(outW.toFloat() / w, outH.toFloat() / h)
+            view.draw(canvas)
+            previews[target.id] = bitmap
+        }
+    }
+
     fun captureScreenshot(): String? {
         val w = activeTab?.webView ?: return null
         if (w.width <= 0 || w.height <= 0) return null
@@ -617,6 +712,12 @@ class TabManager(private val activity: Activity) {
                     App.store.addHistory(tab.title, current)
                 }
                 if (tab.id == activeTabId) progress = 100
+                // Grab a small preview once the page has painted, for the tab grid.
+                runCatching {
+                    view.postDelayed({
+                        if (tabs.any { it.id == tab.id }) capturePreview(tab)
+                    }, 450)
+                }
             }
 
             override fun onReceivedError(

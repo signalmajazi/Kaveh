@@ -1,14 +1,24 @@
 package ir.kaveh.browser.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.widget.Toast
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,16 +33,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SubdirectoryArrowLeft
 import androidx.compose.material.icons.outlined.Tab
@@ -41,6 +51,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,28 +59,57 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ir.kaveh.browser.R
 import ir.kaveh.browser.browser.BrowserTab
+import ir.kaveh.browser.browser.ClosedTab
 import ir.kaveh.browser.browser.TabGroup
 import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.browser.TabTree
 import ir.kaveh.browser.browser.UrlUtils
 import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
-import ir.kaveh.browser.ui.components.EmptyState
-import ir.kaveh.browser.ui.components.IconCircleButton
-import ir.kaveh.browser.ui.components.InfoNote
+import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import ir.kaveh.browser.ui.theme.kavehFontFamily
+import ir.kaveh.browser.util.JalaliDate
+import kotlinx.coroutines.delay
+
+private val TabsBackground = Color(0xFFEEF1F6)
+private val TabsCardBorder = Color(0xFFE1E5EC)
+private val TabsChip = Color(0xFFE3E8F0)
+private val TabsInk = Color(0xFF22324B)
+private val TabsMuted = Color(0xFF5F6368)
+
+private const val KEY_TIPS_DISMISSED = "tabs_tip_dismissed"
 
 /**
- * Chrome-style tab switcher: a top bar with new-tab / incognito / close-all actions, coloured
- * collapsible tab groups, and nested tabs drawn with indentation and a connector. Groups and
- * nesting are stored in [TabManager]; ordering comes from the pure [TabTree] helper.
+ * Chrome-style grid tab switcher: physical top row (menu circle, grid/count segmented control,
+ * blue new-tab button), dismissible navy tooltip pointing at the count pill, an inactive-groups
+ * card, and a two-column grid of rounded tab cards with live page previews. Coloured
+ * collapsible groups, nested tabs, private tabs, long-press tab actions and undo-close are
+ * preserved on top of the new Chrome look.
  */
 @Composable
 fun TabsScreen(nav: NavState, tabs: TabManager) {
@@ -80,131 +120,83 @@ fun TabsScreen(nav: NavState, tabs: TabManager) {
 
 @Composable
 private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
-    val p = LocalKavehPalette.current
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("kaveh_ui_prefs", Context.MODE_PRIVATE)
+    }
 
     var groupDialogFor by remember { mutableStateOf<String?>(null) }
     var groupOptionsFor by remember { mutableStateOf<String?>(null) }
     var parentDialogFor by remember { mutableStateOf<String?>(null) }
     var tabMenuFor by remember { mutableStateOf<String?>(null) }
+    var showTopMenu by remember { mutableStateOf(false) }
+    var tipDismissed by remember { mutableStateOf(prefs.getBoolean(KEY_TIPS_DISMISSED, false)) }
+
+    fun dismissTip() {
+        tipDismissed = true
+        runCatching { prefs.edit().putBoolean(KEY_TIPS_DISMISSED, true).apply() }
+    }
 
     fun openBrowserOn(tab: BrowserTab) {
+        tabs.capturePreview()
         tabs.selectTab(tab.id)
         nav.replace(KavehScreen.BROWSER)
+    }
+
+    fun openNewTab(isPrivate: Boolean) {
+        tabs.capturePreview()
+        tabs.newTab(null, isPrivate = isPrivate)
+        nav.replace(KavehScreen.BROWSER)
+    }
+
+    // Auto-hide the undo bar after a few seconds.
+    val closed = tabs.lastClosed
+    LaunchedEffect(closed) {
+        if (closed != null) {
+            delay(6000)
+            if (tabs.lastClosed === closed) tabs.clearLastClosed()
+        }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(TabsBackground)
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // ------------------------------------------------------------ Chrome tab top bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconCircleButton(
-                    icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "بازگشت",
-                    size = 40.dp,
-                    tint = p.text,
-                    onClick = {
-                        if (!nav.back()) nav.home()
-                    },
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "تب‌ها",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = p.text,
-                    )
-                    Text(
-                        text = "${tabs.tabs.size} تب باز",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = p.textMuted,
-                    )
-                }
-                IconCircleButton(
-                    icon = Icons.Outlined.Lock,
-                    contentDescription = "تب ناشناس",
-                    size = 40.dp,
-                    tint = p.text,
-                    onClick = {
-                        tabs.newTab(null, isPrivate = true)
-                        nav.replace(KavehScreen.BROWSER)
-                    },
-                )
-                Spacer(Modifier.width(6.dp))
-                IconCircleButton(
-                    icon = Icons.Outlined.Delete,
-                    contentDescription = "بستن همه",
-                    size = 40.dp,
-                    tint = if (tabs.tabs.isEmpty()) p.textMuted.copy(alpha = 0.4f) else p.text,
-                    onClick = { if (tabs.tabs.isNotEmpty()) tabs.closeAll() },
-                )
-                Spacer(Modifier.width(6.dp))
-                IconCircleButton(
-                    icon = Icons.Outlined.Add,
-                    contentDescription = "تب جدید",
-                    filled = true,
-                    size = 40.dp,
-                    onClick = {
-                        tabs.newTab()
-                        nav.replace(KavehScreen.BROWSER)
-                    },
-                )
+            TabsTopRow(
+                tabCount = tabs.tabs.size,
+                onMenu = { showTopMenu = true },
+                onNewTab = { openNewTab(isPrivate = false) },
+            )
+
+            if (!tipDismissed) {
+                TabsTooltip(onDismiss = { dismissTip() })
             }
 
-            // ------------------------------------------------------------ quick actions
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ChromeActionChip(
-                    icon = Icons.Outlined.Add,
-                    text = "تب جدید",
+            val collapsedGroups = tabs.groups.filter { it.collapsed }
+            val emptyGroups = tabs.groups.filter { g -> tabs.tabs.none { it.groupId == g.id } }
+            val inactiveCount = collapsedGroups.size + emptyGroups.size
+            if (inactiveCount > 0) {
+                Spacer(Modifier.height(4.dp))
+                GroupSuggestionCard(
+                    count = inactiveCount,
                     onClick = {
-                        tabs.newTab()
-                        nav.replace(KavehScreen.BROWSER)
-                    },
-                )
-                ChromeActionChip(
-                    icon = Icons.Outlined.Lock,
-                    text = "تب ناشناس",
-                    onClick = {
-                        tabs.newTab(null, isPrivate = true)
-                        nav.replace(KavehScreen.BROWSER)
-                    },
-                )
-                ChromeActionChip(
-                    icon = Icons.Outlined.Folder,
-                    text = "گروه جدید",
-                    onClick = {
-                        val group = tabs.createGroup(
-                            name = "گروه ${tabs.groups.size + 1}",
-                            colorIndex = tabs.groups.size % TabGroupColors.size,
-                        )
-                        groupOptionsFor = group.id
+                        if (collapsedGroups.isNotEmpty()) {
+                            collapsedGroups.forEach { tabs.setGroupCollapsed(it.id, false) }
+                        } else {
+                            emptyGroups.firstOrNull()?.let { groupOptionsFor = it.id }
+                        }
                     },
                 )
             }
 
             if (tabs.tabs.isEmpty() && tabs.groups.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Outlined.Tab,
-                    title = "تبی باز نیست",
-                    subtitle = "یک تب جدید یا ناشناس باز کنید.",
-                    modifier = Modifier.padding(top = 60.dp),
+                EmptyTabsState(
+                    onNewTab = { openNewTab(isPrivate = false) },
+                    onPrivateTab = { openNewTab(isPrivate = true) },
                 )
             } else {
                 Column(
@@ -212,91 +204,140 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                         .fillMaxWidth()
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 14.dp)
-                        .padding(top = 8.dp, bottom = 24.dp),
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 6.dp, bottom = 28.dp),
                 ) {
                     val tabList = tabs.tabs.toList()
-                    val ordered = TabTree.order(tabList, { it.id }, { it.parentId })
-                    val orderedTabs = ordered.map { it.first }
-                    val depthOf = ordered.associate { it.first.id to it.second }
-                    val seenGroups = mutableSetOf<String>()
+                    val ungrouped = tabList.filter { it.groupId == null }
+                    val ungroupedOrdered = TabTree.order(
+                        ungrouped,
+                        idOf = { it.id },
+                        parentOf = { tab -> tab.parentId?.takeIf { pid -> ungrouped.any { it.id == pid } } },
+                    )
+                    val normal = ungroupedOrdered.filter { !it.first.isPrivate }
+                    val privateTabs = ungroupedOrdered.filter { it.first.isPrivate }
 
-                    fun subtree(root: BrowserTab): List<Pair<BrowserTab, Int>> {
-                        val start = orderedTabs.indexOfFirst { it.id == root.id }
-                        if (start < 0) return emptyList()
-                        val out = mutableListOf<Pair<BrowserTab, Int>>()
-                        for (i in start + 1 until orderedTabs.size) {
-                            val d = depthOf[orderedTabs[i].id] ?: 0
-                            if (d <= 0) break
-                            out.add(orderedTabs[i] to d)
-                        }
-                        return out
+                    if (normal.isNotEmpty()) {
+                        TabGrid(
+                            tabs = normal,
+                            manager = tabs,
+                            activeId = tabs.activeTabId,
+                            onOpen = { openBrowserOn(it) },
+                            onClose = { tabs.closeTab(it.id) },
+                            onMenu = { tabMenuFor = it.id },
+                        )
+                        Spacer(Modifier.height(10.dp))
                     }
 
-                    val roots = ordered.filter { it.second == 0 }.map { it.first }
-                    roots.forEach rootLoop@{ root ->
-                        val gid = root.groupId
-                        if (gid == null) {
-                            TabRowItem(
-                                tab = root,
-                                depth = 0,
-                                active = root.id == tabs.activeTabId,
-                                onOpen = { openBrowserOn(root) },
-                                onClose = { tabs.closeTab(root.id) },
-                                onMenu = { tabMenuFor = root.id },
-                                nested = false,
-                            )
-                            subtree(root).forEach { (child, depth) ->
-                                TabRowItem(
-                                    tab = child,
-                                    depth = depth,
-                                    active = child.id == tabs.activeTabId,
-                                    onOpen = { openBrowserOn(child) },
-                                    onClose = { tabs.closeTab(child.id) },
-                                    onMenu = { tabMenuFor = child.id },
-                                    nested = true,
-                                )
-                            }
-                        } else if (seenGroups.add(gid)) {
-                            val group = tabs.groups.firstOrNull { it.id == gid } ?: return@rootLoop
-                            GroupBlock(
-                                group = group,
-                                tabs = tabs,
-                                onOpenTab = { openBrowserOn(it) },
-                                onCloseTab = { tabs.closeTab(it.id) },
-                                onTabMenu = { tabMenuFor = it.id },
-                                onGroupMenu = { groupOptionsFor = group.id },
-                            )
-                        }
+                    if (privateTabs.isNotEmpty()) {
+                        SectionHeader(
+                            icon = Icons.Outlined.Lock,
+                            title = "تب‌های ناشناس",
+                            count = privateTabs.size,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        TabGrid(
+                            tabs = privateTabs,
+                            manager = tabs,
+                            activeId = tabs.activeTabId,
+                            onOpen = { openBrowserOn(it) },
+                            onClose = { tabs.closeTab(it.id) },
+                            onMenu = { tabMenuFor = it.id },
+                        )
+                        Spacer(Modifier.height(10.dp))
                     }
 
-                    // Empty groups (just created, or all their tabs were closed) are still shown
-                    // so the user can add tabs or remove the group.
                     tabs.groups.toList().forEach { group ->
-                        if (group.id !in seenGroups) {
-                            GroupBlock(
-                                group = group,
-                                tabs = tabs,
-                                onOpenTab = { openBrowserOn(it) },
-                                onCloseTab = { tabs.closeTab(it.id) },
-                                onTabMenu = { tabMenuFor = it.id },
-                                onGroupMenu = { groupOptionsFor = group.id },
-                            )
-                        }
+                        val inGroup = tabs.tabsInGroup(group.id)
+                        val ordered = TabTree.order(
+                            inGroup,
+                            idOf = { it.id },
+                            parentOf = { tab ->
+                                tab.parentId?.takeIf { pid -> inGroup.any { it.id == pid } }
+                            },
+                        )
+                        GroupSection(
+                            group = group,
+                            ordered = ordered,
+                            manager = tabs,
+                            activeId = tabs.activeTabId,
+                            onOpen = { openBrowserOn(it) },
+                            onClose = { tabs.closeTab(it.id) },
+                            onTabMenu = { tabMenuFor = it.id },
+                            onGroupMenu = { groupOptionsFor = group.id },
+                        )
+                        Spacer(Modifier.height(12.dp))
                     }
 
-                    InfoNote(
-                        text = "گروه‌ها قابل باز و بسته شدن هستند و هر تب می‌تواند داخل تب دیگری " +
-                            "قرار بگیرد. تب ناشناس در تاریخچه ذخیره نمی‌شود و با بستنش کوکی‌های " +
-                            "نشست پاک می‌شوند.",
-                        modifier = Modifier.padding(top = 10.dp),
+                    Text(
+                        text = "برای گروه‌بندی یا تودرتو کردن تب‌ها، روی کارت آن نگه دارید.",
+                        fontSize = 11.5.sp,
+                        color = TabsMuted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 6.dp),
                     )
                 }
             }
         }
+
+        // ---------------------------------------------------------------- undo close bar
+        val closedTab = tabs.lastClosed
+        if (closedTab != null && !closedTab.isNewTabPage) {
+            UndoCloseBar(
+                closed = closedTab,
+                onUndo = {
+                    val restored = tabs.restoreLastClosed()
+                    if (restored != null) {
+                        tabs.selectTab(restored.id)
+                        nav.replace(KavehScreen.BROWSER)
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            )
+        }
     }
 
     // ---------------------------------------------------------------- dialogs
+    if (showTopMenu) {
+        ChromeDialogCard(title = "گزینه‌ها", onDismiss = { showTopMenu = false }) {
+            DialogActionRow(Icons.AutoMirrored.Outlined.ArrowBack, "بازگشت") {
+                showTopMenu = false
+                if (!nav.back()) nav.home()
+            }
+            DialogActionRow(Icons.Outlined.Tab, "تب جدید") {
+                showTopMenu = false
+                openNewTab(isPrivate = false)
+            }
+            DialogActionRow(Icons.Outlined.Lock, "تب ناشناس") {
+                showTopMenu = false
+                openNewTab(isPrivate = true)
+            }
+            DialogActionRow(Icons.Outlined.Folder, "گروه جدید") {
+                showTopMenu = false
+                val group = tabs.createGroup(
+                    name = "گروه ${tabs.groups.size + 1}",
+                    colorIndex = tabs.groups.size % TabGroupColors.size,
+                )
+                groupOptionsFor = group.id
+            }
+            if (tabs.tabs.isNotEmpty()) {
+                DialogActionRow(
+                    icon = Icons.Outlined.Delete,
+                    title = "بستن همهٔ تب‌ها",
+                    tint = LocalKavehPalette.current.danger,
+                    onClick = {
+                        showTopMenu = false
+                        tabs.closeAll()
+                    },
+                )
+            }
+        }
+    }
+
     tabMenuFor?.let { tabId ->
         TabMenuDialog(
             tabId = tabId,
@@ -304,15 +345,13 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
             onOpen = {
                 tabMenuFor = null
                 val tab = tabs.tabs.firstOrNull { it.id == tabId }
-                if (tab != null) {
-                    tabs.selectTab(tab.id)
-                    nav.replace(KavehScreen.BROWSER)
-                }
+                if (tab != null) openBrowserOn(tab)
             },
             onNewChild = {
                 tabMenuFor = null
                 val tab = tabs.tabs.firstOrNull { it.id == tabId }
                 if (tab != null) {
+                    tabs.capturePreview()
                     val child = tabs.openChildTab("", tab.id)
                     tabs.selectTab(child.id)
                     nav.replace(KavehScreen.BROWSER)
@@ -363,301 +402,760 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
     }
 }
 
+// -------------------------------------------------------------------- top chrome
+
 @Composable
-private fun ChromeActionChip(
-    icon: ImageVector,
-    text: String,
-    onClick: () -> Unit,
+private fun TabsTopRow(
+    tabCount: Int,
+    onMenu: () -> Unit,
+    onNewTab: () -> Unit,
 ) {
-    val p = LocalKavehPalette.current
-    val shape = RoundedCornerShape(50)
+    // Chrome keeps this row physical (menu on the left, blue + on the right) even in RTL.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(TabsChip)
+                        .clickable { onMenu() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_kv_menu),
+                        contentDescription = "گزینه‌ها",
+                        tint = TabsInk,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+
+            // Segmented control: grid glyph + white tab-count pill.
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(TabsChip)
+                    .padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_kv_grid),
+                        contentDescription = "نمایش شبکه‌ای",
+                        tint = TabsInk,
+                        modifier = Modifier.size(23.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Color.White)
+                        .border(1.5.dp, TabsInk, RoundedCornerShape(13.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_kv_tab),
+                            contentDescription = "شمار تب‌ها",
+                            tint = TabsInk,
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Text(
+                            text = JalaliDate.toPersianDigits(tabCount.toString()),
+                            color = TabsInk,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ChromeNavy)
+                        .clickable { onNewTab() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_kv_plus),
+                        contentDescription = "تب جدید",
+                        tint = Color.White,
+                        modifier = Modifier.size(25.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabsTooltip(onDismiss: () -> Unit) {
+    // The navy bubble hangs under the top row with a small upward pointer aligned with the
+    // round menu button on the physical left.
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .clickable { onDismiss() },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Canvas(
+                modifier = Modifier
+                    .padding(start = 22.dp)
+                    .size(width = 22.dp, height = 11.dp),
+            ) {
+                val path = Path().apply {
+                    moveTo(0f, size.height)
+                    lineTo(size.width, size.height)
+                    lineTo(size.width / 2f, 0f)
+                    close()
+                }
+                drawPath(path, ChromeNavy)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(ChromeNavy)
+                .padding(horizontal = 18.dp, vertical = 15.dp),
+        ) {
+            Text(
+                text = "اکنون می‌توانید به‌راحتی به گروه‌های اینجا برگه اضافه کنید",
+                color = Color.White,
+                fontSize = 15.sp,
+                lineHeight = 25.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = kavehFontFamily(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupSuggestionCard(count: Int, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(26.dp)
     Row(
         modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp)
             .clip(shape)
-            .background(Color(0xFFF1F3F4))
+            .background(Color(0xFFF5F7FB))
+            .border(1.dp, Color(0xFFE3E7F0), shape)
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InactiveGroupsIcon()
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "گروه‌ها و تب‌های استفاده‌نشده یا تکراری",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = ChromeInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "(${JalaliDate.toPersianDigits(count.toString())}) مورد غیرفعال",
+                fontSize = 12.5.sp,
+                color = TabsMuted,
+            )
+        }
+        Icon(
+            painter = painterResource(R.drawable.ic_kv_chevron_left),
+            contentDescription = "باز کردن گروه‌ها",
+            tint = Color(0xFF3C4043),
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+@Composable
+private fun InactiveGroupsIcon() {
+    val ink = ChromeNavy
+    Canvas(modifier = Modifier.size(32.dp)) {
+        val d = density
+        val dashed = Stroke(
+            width = 2.1f * d,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * d, 5f * d)),
+        )
+        drawRoundRect(
+            color = ink,
+            topLeft = Offset(2.5f * d, 2.5f * d),
+            size = Size(27f * d, 27f * d),
+            cornerRadius = CornerRadius(8.5f * d, 8.5f * d),
+            style = dashed,
+        )
+        drawRoundRect(
+            color = ink,
+            topLeft = Offset(9.5f * d, 10f * d),
+            size = Size(10f * d, 9f * d),
+            cornerRadius = CornerRadius(2.5f * d, 2.5f * d),
+            style = Stroke(width = 1.9f * d),
+        )
+        drawRoundRect(
+            color = ink,
+            topLeft = Offset(13.5f * d, 13.5f * d),
+            size = Size(9f * d, 8f * d),
+            cornerRadius = CornerRadius(2.5f * d, 2.5f * d),
+            style = Stroke(width = 1.9f * d),
+        )
+    }
+}
+
+// -------------------------------------------------------------------- grid & cards
+
+@Composable
+private fun SectionHeader(icon: ImageVector, title: String, count: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = p.text,
+            tint = TabsMuted,
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = p.text,
-            fontWeight = FontWeight.Medium,
+            text = title,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = ChromeInk,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = "${JalaliDate.toPersianDigits(count.toString())} تب",
+            fontSize = 11.5.sp,
+            color = TabsMuted,
         )
     }
 }
 
 @Composable
-private fun GroupBlock(
+private fun TabGrid(
+    tabs: List<Pair<BrowserTab, Int>>,
+    manager: TabManager,
+    activeId: String?,
+    onOpen: (BrowserTab) -> Unit,
+    onClose: (BrowserTab) -> Unit,
+    onMenu: (BrowserTab) -> Unit,
+    groupColor: Color? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tabs.chunked(2).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                row.forEach { (tab, depth) ->
+                    TabCard(
+                        tab = tab,
+                        depth = depth,
+                        active = tab.id == activeId,
+                        preview = manager.previewOf(tab.id),
+                        groupColor = groupColor,
+                        onOpen = { onOpen(tab) },
+                        onClose = { onClose(tab) },
+                        onMenu = { onMenu(tab) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TabCard(
+    tab: BrowserTab,
+    depth: Int,
+    active: Boolean,
+    preview: Bitmap?,
+    groupColor: Color?,
+    onOpen: () -> Unit,
+    onClose: () -> Unit,
+    onMenu: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    val coloredHeader = active || groupColor != null
+    val headerBg = when {
+        active -> ChromeNavy
+        groupColor != null -> groupColor
+        else -> Color.White
+    }
+    val headerFg = if (coloredHeader) Color.White else ChromeInk
+    val borderColor = when {
+        active -> ChromeNavy
+        groupColor != null -> groupColor
+        else -> TabsCardBorder
+    }
+    val title = tab.title.ifBlank {
+        if (tab.isNewTabPage || tab.url.isBlank()) "صفحهٔ جدید" else UrlUtils.hostOf(tab.url) ?: tab.url
+    }
+    val image = remember(preview) { preview?.asImageBitmap() }
+
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(Color.White)
+            .border(if (coloredHeader) 2.dp else 1.dp, borderColor, shape)
+            .combinedClickable(onClick = onOpen, onLongClick = onMenu),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .background(headerBg)
+                .padding(start = 8.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TabFavicon(tab = tab, fg = headerFg)
+            Spacer(Modifier.width(6.dp))
+            if (depth > 0) {
+                Icon(
+                    imageVector = Icons.Outlined.SubdirectoryArrowLeft,
+                    contentDescription = "تب تودرتو",
+                    tint = headerFg.copy(alpha = 0.85f),
+                    modifier = Modifier.size(13.dp),
+                )
+                Spacer(Modifier.width(2.dp))
+            }
+            Text(
+                text = title,
+                color = headerFg,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = kavehFontFamily(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable { onClose() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_kv_close),
+                    contentDescription = "بستن تب",
+                    tint = if (coloredHeader) Color.White else TabsMuted,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(6.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(NtpBackground)
+                .aspectRatio(0.72f),
+        ) {
+            when {
+                tab.isNewTabPage || tab.url.isBlank() -> MiniNtpPreview()
+                image != null -> Image(
+                    bitmap = image,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                else -> PagePlaceholder(
+                    host = UrlUtils.hostOf(tab.url) ?: tab.url,
+                    private = tab.isPrivate,
+                    tor = tab.isTorSpace,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabFavicon(tab: BrowserTab, fg: Color) {
+    when {
+        tab.isPrivate -> Icon(
+            imageVector = Icons.Outlined.Lock,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(17.dp),
+        )
+        tab.isTorSpace -> Icon(
+            imageVector = Icons.Outlined.Shield,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(17.dp),
+        )
+        tab.isNewTabPage || tab.url.isBlank() -> Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(Color.White),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "ک",
+                color = Color(0xFF1A73E8),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        else -> {
+            val host = UrlUtils.hostOf(tab.url) ?: tab.url
+            val toneList = listOf(
+                Color(0xFF4285F4),
+                Color(0xFF188038),
+                Color(0xFFD93025),
+                Color(0xFF9334E6),
+                Color(0xFFE37400),
+                Color(0xFF12A4AF),
+            )
+            val hash = host.hashCode().let { if (it < 0) -it else it }
+            val tone = toneList[hash % toneList.size]
+            val letter = host.removePrefix("www.").trim().take(1).uppercase().ifEmpty { "•" }
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(tone),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = letter,
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniNtpPreview() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "کاوه",
+            style = TextStyle(
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        Color(0xFF4285F4),
+                        Color(0xFFEA4335),
+                        Color(0xFFFBBC05),
+                        Color(0xFF34A853),
+                    ),
+                ),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = kavehFontFamily(),
+            ),
+        )
+        Spacer(Modifier.height(8.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(18.dp)
+                .clip(RoundedCornerShape(50))
+                .background(NtpPill),
+        )
+        Spacer(Modifier.height(9.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(NtpCard)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            repeat(4) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE3E8F0)),
+                )
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(NtpCard)
+                .padding(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.6f)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color(0xFFD5DCE8)),
+            )
+            Spacer(Modifier.height(5.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0xFFE1E6EF)),
+            )
+            Spacer(Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.8f)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0xFFE1E6EF)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PagePlaceholder(host: String, private: Boolean, tor: Boolean) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = when {
+                private -> Icons.Outlined.Lock
+                tor -> Icons.Outlined.Shield
+                else -> Icons.Outlined.Public
+            },
+            contentDescription = null,
+            tint = Color(0xFF9AA0A6),
+            modifier = Modifier.size(26.dp),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = host,
+            fontSize = 10.5.sp,
+            color = TabsMuted,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun GroupSection(
     group: TabGroup,
-    tabs: TabManager,
-    onOpenTab: (BrowserTab) -> Unit,
-    onCloseTab: (BrowserTab) -> Unit,
+    ordered: List<Pair<BrowserTab, Int>>,
+    manager: TabManager,
+    activeId: String?,
+    onOpen: (BrowserTab) -> Unit,
+    onClose: (BrowserTab) -> Unit,
     onTabMenu: (BrowserTab) -> Unit,
     onGroupMenu: () -> Unit,
 ) {
-    val p = LocalKavehPalette.current
     val color = groupColor(group.colorIndex)
-    val inGroup = tabs.tabsInGroup(group.id)
-    val ordered = TabTree.order(
-        inGroup,
-        idOf = { it.id },
-        parentOf = { tab ->
-            tab.parentId?.takeIf { pid -> inGroup.any { it.id == pid } }
-        },
-    )
-    val shape = RoundedCornerShape(18.dp)
-
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 10.dp)
             .clip(shape)
             .background(color.copy(alpha = 0.10f))
-            .border(1.dp, color.copy(alpha = 0.35f), shape)
+            .border(1.dp, color.copy(alpha = 0.30f), shape)
             .padding(8.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { manager.toggleGroupCollapsed(group.id) }
+                .padding(horizontal = 6.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { tabs.toggleGroupCollapsed(group.id) }
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = if (group.collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
-                    contentDescription = if (group.collapsed) "باز کردن گروه" else "بستن گروه",
-                    tint = p.text,
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(color),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = group.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = p.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = "${inGroup.size} تب",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = p.textMuted,
-                )
-            }
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(width = 13.dp, height = 22.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(color),
+            )
+            Spacer(Modifier.width(9.dp))
+            Text(
+                text = group.name,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = ChromeInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${JalaliDate.toPersianDigits(ordered.size.toString())} تب",
+                fontSize = 11.5.sp,
+                color = TabsMuted,
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = if (group.collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
+                contentDescription = if (group.collapsed) "باز کردن گروه" else "بستن گروه",
+                tint = Color(0xFF3C4043),
+                modifier = Modifier.size(22.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
                     .clip(CircleShape)
                     .clickable { onGroupMenu() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.MoreVert,
+                    painter = painterResource(R.drawable.ic_kv_menu),
                     contentDescription = "گزینه‌های گروه",
-                    tint = p.textMuted,
-                    modifier = Modifier.size(20.dp),
+                    tint = Color(0xFF3C4043),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
-
         if (!group.collapsed) {
             Spacer(Modifier.height(6.dp))
             if (ordered.isEmpty()) {
                 Text(
-                    text = "این گروه هنوز تبی ندارد. از منوی گروه «تب جدید در گروه» را بزنید.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted,
+                    text = "این گروه هنوز تبی ندارد. از منوی گروه «تب جدید در گروه» را انتخاب کنید.",
+                    fontSize = 12.5.sp,
+                    color = TabsMuted,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 )
             } else {
-                ordered.forEach { (tab, depth) ->
-                    TabRowItem(
-                        tab = tab,
-                        depth = depth,
-                        active = tab.id == tabs.activeTabId,
-                        onOpen = { onOpenTab(tab) },
-                        onClose = { onCloseTab(tab) },
-                        onMenu = { onTabMenu(tab) },
-                        nested = depth > 0,
-                        groupTint = color,
-                    )
-                }
+                TabGrid(
+                    tabs = ordered,
+                    manager = manager,
+                    activeId = activeId,
+                    onOpen = onOpen,
+                    onClose = onClose,
+                    onMenu = onTabMenu,
+                    groupColor = color,
+                )
             }
         }
+    }
+}
+
+// -------------------------------------------------------------------- undo bar & empty
+
+@Composable
+private fun UndoCloseBar(
+    closed: ClosedTab,
+    onUndo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF2B2F36))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "«${closed.title.ifBlank { UrlUtils.hostOf(closed.url) ?: "تب" }}» بسته شد",
+            color = Color.White,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = "واگرد",
+            color = Color(0xFF8AB4F8),
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { onUndo() }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
     }
 }
 
 @Composable
-private fun TabRowItem(
-    tab: BrowserTab,
-    depth: Int,
-    active: Boolean,
-    onOpen: () -> Unit,
-    onClose: () -> Unit,
-    onMenu: () -> Unit,
-    nested: Boolean,
-    groupTint: Color? = null,
+private fun EmptyTabsState(
+    onNewTab: () -> Unit,
+    onPrivateTab: () -> Unit,
 ) {
-    val p = LocalKavehPalette.current
-    val shape = RoundedCornerShape(16.dp)
-    val bg = when {
-        active -> p.accent.copy(alpha = 0.10f)
-        else -> Color.White
-    }
-    val borderColor = when {
-        active -> p.accent.copy(alpha = 0.45f)
-        groupTint != null -> groupTint.copy(alpha = 0.30f)
-        else -> Color(0xFFE8EAED)
-    }
-    val title = tab.title.ifBlank {
-        if (tab.isNewTabPage || tab.url.isBlank()) "صفحهٔ جدید" else UrlUtils.hostOf(tab.url) ?: tab.url
-    }
-    val subtitle = when {
-        tab.isNewTabPage || tab.url.isBlank() -> "صفحهٔ جست‌وجوی کاوه"
-        else -> UrlUtils.hostOf(tab.url) ?: tab.url
-    }
-
-    Row(
+    Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = (depth * 14).dp, bottom = 8.dp)
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, borderColor, shape)
-            .clickable { onOpen() }
-            .padding(horizontal = 8.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .fillMaxSize()
+            .padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        if (nested) {
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(26.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(p.accent2.copy(alpha = 0.55f)),
-            )
-            Spacer(Modifier.width(6.dp))
-        }
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(78.dp)
                 .clip(CircleShape)
-                .background(
-                    when {
-                        tab.isPrivate -> Color(0xFF5F6368).copy(alpha = 0.14f)
-                        tab.isTorSpace -> Color(0xFF9334E6).copy(alpha = 0.14f)
-                        active -> p.accent.copy(alpha = 0.16f)
-                        else -> Color(0xFFF1F3F4)
-                    },
-                ),
+                .background(TabsChip),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = when {
-                    tab.isPrivate -> Icons.Outlined.Lock
-                    tab.isTorSpace -> Icons.Outlined.Shield
-                    else -> Icons.Outlined.Language
-                },
+                painter = painterResource(R.drawable.ic_kv_tab),
                 contentDescription = null,
-                tint = when {
-                    tab.isPrivate -> Color(0xFF5F6368)
-                    tab.isTorSpace -> Color(0xFF9334E6)
-                    active -> p.accent
-                    else -> p.textMuted
-                },
-                modifier = Modifier.size(18.dp),
+                tint = TabsInk,
+                modifier = Modifier.size(34.dp),
             )
         }
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                color = p.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (nested) {
-                    Icon(
-                        imageVector = Icons.Outlined.SubdirectoryArrowLeft,
-                        contentDescription = "تب تودرتو",
-                        tint = p.accent2,
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Spacer(Modifier.width(3.dp))
-                }
-                Text(
-                    text = if (nested) "تب داخلی • $subtitle" else subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = p.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (active) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(p.accent),
-            )
-            Spacer(Modifier.width(4.dp))
-        }
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .clickable { onClose() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Close,
-                contentDescription = "بستن تب",
-                tint = p.textMuted,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .clickable { onMenu() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.MoreVert,
-                contentDescription = "گزینه‌های تب",
-                tint = p.textMuted,
-                modifier = Modifier.size(18.dp),
-            )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "تبی باز نیست",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = ChromeInk,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "برای شروع یک تب جدید یا ناشناس باز کنید.",
+            style = MaterialTheme.typography.bodySmall,
+            color = TabsMuted,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(text = "تب جدید", onClick = onNewTab)
+            PillButton(text = "تب ناشناس", filled = false, onClick = onPrivateTab)
         }
     }
 }
+
+// -------------------------------------------------------------------- dialogs
 
 @Composable
 private fun TabMenuDialog(
@@ -671,12 +1169,33 @@ private fun TabMenuDialog(
     onDismiss: () -> Unit,
 ) {
     val p = LocalKavehPalette.current
+    val context = LocalContext.current
     val tab = tabs.tabs.firstOrNull { it.id == tabId } ?: return
     ChromeDialogCard(
         title = tab.title.ifBlank { if (tab.isNewTabPage) "صفحهٔ جدید" else "تب" },
         onDismiss = onDismiss,
     ) {
         DialogActionRow(Icons.Outlined.OpenInNew, "باز کردن تب", onOpen)
+        if (!tab.isNewTabPage && tab.url.isNotBlank()) {
+            DialogActionRow(Icons.Outlined.ContentCopy, "کپی نشانی") {
+                runCatching {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("نشانی", tab.url))
+                    Toast.makeText(context, "نشانی کپی شد.", Toast.LENGTH_SHORT).show()
+                }
+                onDismiss()
+            }
+            DialogActionRow(Icons.Outlined.Share, "هم‌رسانی نشانی") {
+                runCatching {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, tab.url)
+                    }
+                    context.startActivity(Intent.createChooser(send, "هم‌رسانی نشانی"))
+                }
+                onDismiss()
+            }
+        }
         DialogActionRow(Icons.Outlined.SubdirectoryArrowLeft, "تب جدید داخل این تب", onNewChild)
         DialogActionRow(Icons.Outlined.Folder, "افزودن به گروه…", onGroup)
         DialogActionRow(Icons.Outlined.Tab, "تغییر تب والد…", onParent)

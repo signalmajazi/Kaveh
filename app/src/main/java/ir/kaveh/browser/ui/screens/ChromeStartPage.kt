@@ -1,13 +1,17 @@
 package ir.kaveh.browser.ui.screens
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,11 +34,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Star
@@ -50,26 +51,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.kaveh.browser.App
+import ir.kaveh.browser.R
 import ir.kaveh.browser.billing.Feature
 import ir.kaveh.browser.browser.SearchSuggestions
 import ir.kaveh.browser.browser.SuggestionKind
 import ir.kaveh.browser.browser.UrlUtils
 import ir.kaveh.browser.data.QuickLink
+import ir.kaveh.browser.data.SearchEngine
 import ir.kaveh.browser.tor.TorPower
 import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
@@ -77,15 +81,31 @@ import ir.kaveh.browser.ui.components.AdSlot
 import ir.kaveh.browser.ui.components.KavehLogo
 import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
+import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.ui.theme.ThemeCatalog
 import ir.kaveh.browser.ui.theme.kavehFontFamily
 
+/** Light grey-blue Chrome new-tab background. */
+val NtpBackground = Color(0xFFF0F4F9)
+/** Slightly brighter card surface used on the new-tab page. */
+val NtpCard = Color(0xFFF8FAFD)
+/** Soft pill surface for the omnibox and small chips. */
+val NtpPill = Color(0xFFE4E9F2)
+/** Dark navy used by Chrome's tab-switcher control and active tab header. */
+val ChromeNavy = Color(0xFF1F3A70)
+/** Text colour on the light Chrome surfaces. */
+val ChromeInk = Color(0xFF202124)
+
+private const val UI_PREFS = "kaveh_ui_prefs"
+private const val KEY_FEED_DISMISSED = "home_feed_dismissed"
+
 /**
- * Chrome-like start/search page shared by the home screen and the built-in new-tab page of
- * every tab: rounded omnibox with microphone, local suggestions while typing, most-visited
- * shortcuts grid with add/edit, and a compact row of browser tools. The advertising slot is
- * only shown when the user turns it on in Settings.
+ * Chrome-style start/search page shared by the home screen and the built-in new-tab page of
+ * every tab. Clean light grey-blue surface, coloured Kaveh wordmark, pill omnibox with lens,
+ * voice search and engine badge, a rounded shortcuts card, a dismissible Discover-like card,
+ * a continue-browsing card and local suggestions while typing. The advertising slot is only
+ * shown when the user turns it on in Settings.
  */
 @Composable
 fun ChromeStartPage(
@@ -100,6 +120,7 @@ fun ChromeStartPage(
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val scrollState = rememberScrollState()
+    val prefs = remember(context) { context.getSharedPreferences(UI_PREFS, android.content.Context.MODE_PRIVATE) }
 
     var query by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
@@ -107,6 +128,7 @@ fun ChromeStartPage(
     var quickEdit by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
     var newUrl by remember { mutableStateOf("") }
+    var feedDismissed by remember { mutableStateOf(prefs.getBoolean(KEY_FEED_DISMISSED, false)) }
 
     val voiceLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -157,6 +179,11 @@ fun ChromeStartPage(
         }
     }
 
+    fun dismissFeed() {
+        feedDismissed = true
+        runCatching { prefs.edit().putBoolean(KEY_FEED_DISMISSED, true).apply() }
+    }
+
     val engine = store.searchEngine()
     val historySnapshot = store.history.toList()
     val bookmarkSnapshot = store.bookmarks.toList()
@@ -175,60 +202,45 @@ fun ChromeStartPage(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(horizontal = 16.dp),
+            .background(NtpBackground)
+            .verticalScroll(scrollState),
     ) {
         if (header != null) {
-            header()
-        }
-
-        Spacer(Modifier.height(if (header == null) 26.dp else 18.dp))
-
-        // ------------------------------------------------------------ brand
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            KavehLogo(68.dp)
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                header()
+            }
             Spacer(Modifier.height(10.dp))
-            Text(
-                text = "کاوه",
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                color = p.text,
-                fontFamily = kavehFontFamily(),
-            )
+        } else {
+            Spacer(Modifier.height(18.dp))
         }
 
-        Spacer(Modifier.height(20.dp))
+        if (!searching) {
+            // ------------------------------------------------------------ brand
+            KavehWordmark()
+            Spacer(Modifier.height(20.dp))
+        } else {
+            Spacer(Modifier.height(4.dp))
+        }
 
         // ------------------------------------------------------------ Chrome omnibox
-        val barShape = RoundedCornerShape(28.dp)
+        val barShape = RoundedCornerShape(50)
         Row(
             modifier = Modifier
+                .padding(horizontal = 16.dp)
                 .fillMaxWidth()
-                .shadow(5.dp, barShape, clip = false)
+                .height(58.dp)
                 .clip(barShape)
-                .background(Color.White)
-                .border(1.dp, Color(0xFFDADCE0), barShape)
-                .padding(horizontal = 6.dp, vertical = 5.dp),
+                .background(NtpPill),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(Modifier.width(8.dp))
-            // Small search-engine badge, like Chrome's coloured "G".
+            // Coloured engine badge on the leading (start) side, like Chrome's "G".
             Box(
                 modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF4285F4), Color(0xFF34A853)))),
+                    .padding(start = 8.dp)
+                    .size(36.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = engine.name.trim().take(1).ifEmpty { "ک" },
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                EngineBadge(engine = engine, size = 28.dp)
             }
             BasicTextField(
                 value = query,
@@ -238,9 +250,9 @@ fun ChromeStartPage(
                 },
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 10.dp, vertical = 13.dp),
+                    .padding(horizontal = 8.dp, vertical = 14.dp),
                 textStyle = TextStyle(
-                    color = p.text,
+                    color = ChromeInk,
                     fontSize = 16.sp,
                     fontFamily = kavehFontFamily(),
                 ),
@@ -252,9 +264,10 @@ fun ChromeStartPage(
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
                             Text(
-                                text = "جست‌وجو یا تایپ نشانی اینترنتی",
-                                color = p.textMuted,
+                                text = "جست‌وجو در ${engine.name} یا تایپ…",
+                                color = Color(0xFF5F6368),
                                 fontSize = 15.sp,
+                                fontFamily = kavehFontFamily(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -266,23 +279,22 @@ fun ChromeStartPage(
             if (query.isNotEmpty()) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .clickable { query = "" },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Close,
+                        painter = painterResource(R.drawable.ic_kv_close),
                         contentDescription = "پاک‌کردن",
-                        tint = p.textMuted,
-                        modifier = Modifier.size(20.dp),
+                        tint = Color(0xFF5F6368),
+                        modifier = Modifier.size(17.dp),
                     )
                 }
-                Spacer(Modifier.width(2.dp))
             }
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
                     .clickable { startVoiceSearch() },
                 contentAlignment = Alignment.Center,
@@ -290,11 +302,25 @@ fun ChromeStartPage(
                 Icon(
                     imageVector = Icons.Outlined.Mic,
                     contentDescription = "جست‌وجوی صوتی",
-                    tint = p.accent,
+                    tint = ChromeInk,
                     modifier = Modifier.size(22.dp),
                 )
             }
-            Spacer(Modifier.width(4.dp))
+            Box(
+                modifier = Modifier
+                    .padding(end = 6.dp)
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .clickable { openUrl("https://lens.google.com") },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_kv_lens),
+                    contentDescription = "جست‌وجوی تصویری",
+                    tint = ChromeInk,
+                    modifier = Modifier.size(23.dp),
+                )
+            }
         }
 
         val note = message
@@ -304,7 +330,7 @@ fun ChromeStartPage(
                 text = note,
                 style = MaterialTheme.typography.bodySmall,
                 color = p.warning,
-                modifier = Modifier.padding(horizontal = 6.dp),
+                modifier = Modifier.padding(horizontal = 22.dp),
             )
         }
 
@@ -312,17 +338,19 @@ fun ChromeStartPage(
             // -------------------------------------------------------- suggestions
             if (store.adsEnabled) {
                 Spacer(Modifier.height(12.dp))
-                AdSlot(modifier = Modifier.fillMaxWidth(), compact = true)
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    AdSlot(modifier = Modifier.fillMaxWidth(), compact = true)
+                }
             }
             Spacer(Modifier.height(12.dp))
-            val cardShape = RoundedCornerShape(24.dp)
+            val cardShape = RoundedCornerShape(26.dp)
             Column(
                 modifier = Modifier
+                    .padding(horizontal = 16.dp)
                     .fillMaxWidth()
-                    .shadow(4.dp, cardShape, clip = false)
                     .clip(cardShape)
-                    .background(Color.White)
-                    .border(1.dp, Color(0xFFE8EAED), cardShape),
+                    .background(NtpCard)
+                    .border(1.dp, Color(0xFFE5E9F0), cardShape),
             ) {
                 suggestions.forEachIndexed { index, item ->
                     val icon = when (item.kind) {
@@ -341,15 +369,15 @@ fun ChromeStartPage(
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = if (item.kind == SuggestionKind.SEARCH) p.accent else p.textMuted,
-                            modifier = Modifier.size(21.dp),
+                            tint = if (item.kind == SuggestionKind.SEARCH) p.accent else Color(0xFF5F6368),
+                            modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = item.text,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = p.text,
+                                color = ChromeInk,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -357,7 +385,7 @@ fun ChromeStartPage(
                                 Text(
                                     text = item.subtitle,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = p.textMuted,
+                                    color = Color(0xFF5F6368),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -367,7 +395,7 @@ fun ChromeStartPage(
                             Icon(
                                 imageVector = Icons.Outlined.ChevronLeft,
                                 contentDescription = null,
-                                tint = p.textMuted,
+                                tint = Color(0xFF5F6368),
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -378,7 +406,7 @@ fun ChromeStartPage(
                         HorizontalDivider(
                             color = Color(0xFFE8EAED),
                             thickness = 1.dp,
-                            modifier = Modifier.padding(start = 52.dp),
+                            modifier = Modifier.padding(start = 50.dp),
                         )
                     }
                 }
@@ -399,19 +427,19 @@ fun ChromeStartPage(
                             imageVector = Icons.Outlined.AutoAwesome,
                             contentDescription = null,
                             tint = p.accent,
-                            modifier = Modifier.size(21.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "پرسش هوشمند از کاوه",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = p.text,
+                                color = ChromeInk,
                             )
                             Text(
                                 text = "پاسخ با هوش مصنوعی کاوه",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = p.textMuted,
+                                color = Color(0xFF5F6368),
                             )
                         }
                         Icon(
@@ -423,54 +451,47 @@ fun ChromeStartPage(
                     }
                 }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
         } else {
-            // The advertising slot is only shown here when the user enabled ads in Settings.
-            if (store.adsEnabled) {
-                Spacer(Modifier.height(12.dp))
-                AdSlot(modifier = Modifier.fillMaxWidth(), compact = true)
-            }
-
-            // -------------------------------------------------------- shortcuts
             Spacer(Modifier.height(18.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "میان‌برها",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = p.text,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = if (quickEdit) "تمام" else "ویرایش",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = p.accent,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable {
-                            quickEdit = !quickEdit
-                            addingQuick = false
-                        }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-            }
-            Spacer(Modifier.height(8.dp))
 
-            if (addingQuick) {
-                val formShape = RoundedCornerShape(22.dp)
-                Column(
+            if (quickEdit) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(3.dp, formShape, clip = false)
+                        .padding(horizontal = 22.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "روی میان‌بر بزنید تا حذف شود",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF5F6368),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "تمام",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = p.accent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { quickEdit = false }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+
+            // -------------------------------------------------------- add form
+            if (addingQuick) {
+                val formShape = RoundedCornerShape(26.dp)
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth()
                         .clip(formShape)
-                        .background(Color.White)
-                        .border(1.dp, Color(0xFFE8EAED), formShape)
+                        .background(NtpCard)
+                        .border(1.dp, Color(0xFFE5E9F0), formShape)
                         .padding(14.dp),
                 ) {
                     KavehTextField(
@@ -517,130 +538,359 @@ fun ChromeStartPage(
                 Spacer(Modifier.height(10.dp))
             }
 
-            if (quickEdit) {
-                Text(
-                    text = "برای حذف، روی میان‌بر بزنید.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+            // -------------------------------------------------------- shortcuts card
+            ShortcutsCard(
+                quickLinks = quickSnapshot,
+                editing = quickEdit,
+                onOpen = { openUrl(it.url) },
+                onDelete = { store.removeQuickLink(it.id) },
+                onLongPress = { quickEdit = true },
+                onAdd = {
+                    quickEdit = false
+                    addingQuick = !addingQuick
+                },
+                onEdit = { quickEdit = !quickEdit; addingQuick = false },
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            // -------------------------------------------------------- Discover-like feed card
+            if (!feedDismissed) {
+                DiscoverCard(
+                    onLearnMore = { nav.go(KavehScreen.SETTINGS) },
+                    onDismiss = { dismissFeed() },
                 )
+                Spacer(Modifier.height(14.dp))
             }
 
-            val cells: List<QuickLink?> = quickSnapshot + listOf<QuickLink?>(null)
-            cells.chunked(4).forEachIndexed { rowIndex, row ->
-                if (rowIndex > 0) Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    row.forEach { link ->
-                        if (link == null) {
-                            AddQuickTile(
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    quickEdit = false
-                                    addingQuick = !addingQuick
-                                },
-                            )
-                        } else {
-                            QuickLinkTile(
-                                link = link,
-                                modifier = Modifier.weight(1f),
-                                editable = quickEdit,
-                                onOpen = { openUrl(link.url) },
-                                onDelete = { store.removeQuickLink(link.id) },
-                            )
-                        }
-                    }
-                    repeat(4 - row.size) {
-                        Spacer(Modifier.weight(1f))
-                    }
+            // The advertising slot is only shown here when the user enabled ads in Settings.
+            if (store.adsEnabled) {
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    AdSlot(modifier = Modifier.fillMaxWidth(), compact = true)
                 }
+                Spacer(Modifier.height(14.dp))
             }
 
-            // -------------------------------------------------------- tools
+            // -------------------------------------------------------- continue browsing
+            val recent = historySnapshot.firstOrNull { !it.url.startsWith("about:") && it.url.isNotBlank() }
+            if (recent != null) {
+                ContinueCard(
+                    title = recent.title.ifBlank { UrlUtils.hostOf(recent.url) ?: recent.url },
+                    host = UrlUtils.hostOf(recent.url) ?: recent.url,
+                    onClick = { openUrl(recent.url) },
+                )
+                Spacer(Modifier.height(14.dp))
+            }
+
             Spacer(Modifier.height(20.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFFF8F9FA))
-                    .padding(vertical = 10.dp),
-            ) {
-                ChromeTool("بوکمارک‌ها", Icons.Outlined.Star, Modifier.weight(1f)) {
-                    nav.go(KavehScreen.BOOKMARKS)
-                }
-                ChromeTool("تاریخچه", Icons.Outlined.History, Modifier.weight(1f)) {
-                    nav.go(KavehScreen.HISTORY)
-                }
-                ChromeTool("دانلودها", Icons.Outlined.Download, Modifier.weight(1f)) {
-                    nav.go(KavehScreen.DOWNLOADS)
-                }
-                ChromeTool("تم و ظاهر", Icons.Outlined.Palette, Modifier.weight(1f)) {
-                    nav.go(KavehScreen.APPEARANCE)
-                }
-            }
-            Spacer(Modifier.height(28.dp))
         }
     }
 }
 
 @Composable
+private fun KavehWordmark() {
+    val colors = listOf(
+        Color(0xFF4285F4),
+        Color(0xFFEA4335),
+        Color(0xFFFBBC05),
+        Color(0xFF34A853),
+        Color(0xFF4285F4),
+    )
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "کاوه",
+            style = TextStyle(
+                brush = Brush.horizontalGradient(colors),
+                fontSize = 50.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = kavehFontFamily(),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun EngineBadge(engine: SearchEngine, size: Dp) {
+    data class Badge(val bg: Color, val fg: Color, val letter: String, val outline: Boolean)
+    val badge = when (engine.id) {
+        "google" -> Badge(Color.White, Color(0xFF4285F4), "G", true)
+        "duckduckgo" -> Badge(Color(0xFFDE5833), Color.White, "D", false)
+        "bing" -> Badge(Color(0xFF008373), Color.White, "B", false)
+        "yandex" -> Badge(Color(0xFFFC3F1D), Color.White, "Y", false)
+        else -> {
+            val palette = listOf(
+                Color(0xFF4285F4),
+                Color(0xFF188038),
+                Color(0xFF9334E6),
+                Color(0xFFE37400),
+                Color(0xFFD93025),
+            )
+            val tone = palette[((engine.id.hashCode() % palette.size) + palette.size) % palette.size]
+            Badge(tone, Color.White, engine.name.trim().take(1).ifEmpty { "ک" }, false)
+        }
+    }
+    val shape = CircleShape
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(shape)
+            .background(badge.bg)
+            .then(if (badge.outline) Modifier.border(1.dp, Color(0xFFDADCE0), shape) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = badge.letter,
+            color = badge.fg,
+            fontSize = (size.value * 0.56f).sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+private fun ShortcutsCard(
+    quickLinks: List<QuickLink>,
+    editing: Boolean,
+    onOpen: (QuickLink) -> Unit,
+    onDelete: (QuickLink) -> Unit,
+    onLongPress: () -> Unit,
+    onAdd: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NtpCard)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        quickLinks.forEach { link ->
+            QuickLinkTile(
+                link = link,
+                editable = editing,
+                onOpen = { onOpen(link) },
+                onDelete = { onDelete(link) },
+                onLongPress = onLongPress,
+            )
+        }
+        AddQuickTile(onClick = onAdd)
+        if (!editing) {
+            IconQuickTile(
+                title = "ویرایش",
+                painter = painterResource(R.drawable.ic_kv_edit),
+                tint = Color(0xFF5F6368),
+                onClick = onEdit,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DiscoverCard(
+    onLearnMore: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    Column(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NtpCard)
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "جست‌وجوی تمیزتر در کاوه",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ChromeInk,
+                    fontFamily = kavehFontFamily(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "موتور جست‌وجوی دلخواهت را از تنظیمات انتخاب کن؛ بوکمارک‌ها، تاریخچه و " +
+                        "میان‌برهایت روی همین دستگاه می‌مانند و چیزی به سرور فرستاده نمی‌شود.",
+                    fontSize = 13.5.sp,
+                    lineHeight = 22.sp,
+                    color = Color(0xFF3C4043),
+                    fontFamily = kavehFontFamily(),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(Color(0xFFEEF2F8)),
+                contentAlignment = Alignment.Center,
+            ) {
+                KavehLogo(34.dp)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FeedChip(text = "بیشتر بدانید", onClick = onLearnMore)
+            FeedChip(text = "متوجه شدم", onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun FeedChip(text: String, onClick: () -> Unit) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        color = ChromeInk,
+        fontFamily = kavehFontFamily(),
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(NtpPill)
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    )
+}
+
+@Composable
+private fun ContinueCard(
+    title: String,
+    host: String,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NtpCard)
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "ادامهٔ مرور",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFF5F6368),
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = ChromeInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = host,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFF5F6368),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(Color(0xFFE8EEF8)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.History,
+                contentDescription = null,
+                tint = Color(0xFF1F3A70),
+                modifier = Modifier.size(23.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
 private fun QuickLinkTile(
     link: QuickLink,
-    modifier: Modifier,
     editable: Boolean,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
+    onLongPress: () -> Unit,
 ) {
-    val p = LocalKavehPalette.current
     val colors = ThemeCatalog.quickLinkColors
     val color = Color(colors[link.colorIndex.mod(colors.size)])
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { if (editable) onDelete() else onOpen() }
-            .padding(vertical = 5.dp),
+        modifier = Modifier
+            .width(80.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .combinedClickable(
+                onClick = { if (editable) onDelete() else onOpen() },
+                onLongClick = onLongPress,
+            )
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box {
             Box(
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(58.dp)
                     .clip(CircleShape)
-                    .background(color.copy(alpha = 0.16f)),
+                    .background(Color(0xFFEEF2F8)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = link.title.trim().take(1).ifEmpty { "•" },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = color,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(color.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = link.title.trim().take(1).ifEmpty { "•" },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = color,
+                    )
+                }
             }
             if (editable) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(20.dp)
+                        .size(21.dp)
                         .clip(CircleShape)
-                        .background(p.danger),
+                        .background(Color(0xFFD93025)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Close,
+                        painter = painterResource(R.drawable.ic_kv_close),
                         contentDescription = "حذف",
                         tint = Color.White,
-                        modifier = Modifier.size(13.dp),
+                        modifier = Modifier.size(12.dp),
                     )
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(7.dp))
         Text(
             text = link.title,
             style = MaterialTheme.typography.labelSmall,
-            color = p.text,
+            color = ChromeInk,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -649,77 +899,59 @@ private fun QuickLinkTile(
 }
 
 @Composable
-private fun AddQuickTile(
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val p = LocalKavehPalette.current
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { onClick() }
-            .padding(vertical = 5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .clip(CircleShape)
-                .background(Color(0xFFF1F3F4)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Add,
-                contentDescription = "افزودن میان‌بر",
-                tint = p.accent,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "افزودن",
-            style = MaterialTheme.typography.labelSmall,
-            color = p.textMuted,
-            maxLines = 1,
-        )
-    }
+private fun AddQuickTile(onClick: () -> Unit) {
+    IconQuickTile(
+        title = "افزودن",
+        icon = Icons.Outlined.Add,
+        tint = Color(0xFF1F3A70),
+        onClick = onClick,
+    )
 }
 
 @Composable
-private fun ChromeTool(
+private fun IconQuickTile(
     title: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    painter: androidx.compose.ui.graphics.painter.Painter? = null,
+    tint: Color,
     onClick: () -> Unit,
 ) {
-    val p = LocalKavehPalette.current
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+        modifier = Modifier
+            .width(80.dp)
+            .clip(RoundedCornerShape(18.dp))
             .clickable { onClick() }
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
+                .size(58.dp)
                 .clip(CircleShape)
-                .background(Color.White)
-                .border(1.dp, Color(0xFFE8EAED), CircleShape),
+                .background(Color(0xFFE8EDF5)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = p.accent,
-                modifier = Modifier.size(21.dp),
-            )
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = tint,
+                    modifier = Modifier.size(25.dp),
+                )
+            } else if (painter != null) {
+                Icon(
+                    painter = painter,
+                    contentDescription = title,
+                    tint = tint,
+                    modifier = Modifier.size(23.dp),
+                )
+            }
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(7.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall,
-            color = p.text,
+            color = Color(0xFF5F6368),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

@@ -81,9 +81,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -92,6 +94,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import ir.kaveh.browser.App
+import ir.kaveh.browser.R
 import ir.kaveh.browser.billing.Feature
 import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.browser.UrlUtils
@@ -105,6 +108,7 @@ import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.components.SwitchRow
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import ir.kaveh.browser.util.JalaliDate
 import ir.kaveh.browser.util.Support
 
 @Composable
@@ -354,7 +358,10 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     ChromeIconButton(
                         icon = Icons.Outlined.Tab,
                         contentDescription = "تب‌ها",
-                        onClick = { nav.go(KavehScreen.TABS) },
+                        onClick = {
+                            tabs.capturePreview()
+                            nav.go(KavehScreen.TABS)
+                        },
                     )
                     ChromeIconButton(
                         icon = Icons.Outlined.MoreVert,
@@ -554,35 +561,51 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
 
             // ---------------------------------------------------------------- bottom bar
             if (showBottomBar) {
-                HorizontalDivider(color = Color(0xFFE8EAED), thickness = 1.dp)
+                val barInk = Color(0xFF1F1F1F)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White)
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                        .background(NtpBackground)
+                        .padding(horizontal = 10.dp)
+                        .height(54.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ChromeBottomButton(
-                        icon = Icons.Outlined.Home,
-                        label = "خانه",
-                        enabled = true,
-                        onClick = { nav.home() },
-                        modifier = Modifier.weight(1f),
-                    )
-                    ChromeBottomButton(
-                        icon = Icons.Outlined.Tab,
-                        label = "${tabs.tabs.size} تب",
-                        enabled = true,
-                        onClick = { nav.go(KavehScreen.TABS) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    ChromeBottomButton(
-                        icon = Icons.Outlined.MoreVert,
-                        label = "منو",
-                        enabled = true,
-                        onClick = { showMenu = true },
-                        modifier = Modifier.weight(1f),
-                    )
+                    // RTL row mirrors Chrome's physical order: home (right), +, tab pill, menu (left).
+                    ChromeBottomSlot(onClick = {
+                        tabs.capturePreview()
+                        nav.home()
+                    }) {
+                        ChromeBottomIcon(painterResource(R.drawable.ic_kv_home), "خانه", barInk)
+                    }
+                    ChromeBottomSlot(onClick = {
+                        tabs.capturePreview()
+                        tabs.newTab()
+                        nav.replace(KavehScreen.BROWSER)
+                    }) {
+                        ChromeBottomIcon(painterResource(R.drawable.ic_kv_plus), "تب جدید", barInk)
+                    }
+                    ChromeBottomSlot(onClick = {
+                        tabs.capturePreview()
+                        nav.go(KavehScreen.TABS)
+                    }) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .border(2.dp, barInk, RoundedCornerShape(9.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = JalaliDate.toPersianDigits(tabs.tabs.size.toString()),
+                                color = barInk,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    ChromeBottomSlot(onClick = { showMenu = true }) {
+                        ChromeBottomIcon(painterResource(R.drawable.ic_kv_menu), "منو", barInk)
+                    }
                 }
             }
         }
@@ -676,6 +699,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             title = "همهٔ تب‌ها",
                             onClick = {
                                 showMenu = false
+                                tabs.capturePreview()
                                 nav.go(KavehScreen.TABS)
                             },
                         )
@@ -948,6 +972,30 @@ private fun ChromeIconButton(
             modifier = Modifier.size(23.dp),
         )
     }
+}
+
+@Composable
+private fun ChromeBottomSlot(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .weight(1f)
+            .height(54.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun ChromeBottomIcon(painter: Painter, description: String, tint: Color) {
+    Icon(
+        painter = painter,
+        contentDescription = description,
+        tint = tint,
+        modifier = Modifier.size(26.dp),
+    )
 }
 
 @Composable
