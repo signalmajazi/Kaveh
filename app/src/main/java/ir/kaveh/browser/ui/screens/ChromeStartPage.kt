@@ -139,13 +139,19 @@ fun ChromeStartPage(
         val text = raw.trim()
         if (text.isEmpty()) return
         if (tor.isBlocking) {
-            message = "فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد."
+            message = tr(
+                "فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد.",
+                "Tor space is not connected; loading stopped to prevent leaks.",
+            )
             return
         }
         val url = UrlUtils.normalize(text, store.searchEngine().searchUrl)
         if (url.isBlank()) return
         if (UrlUtils.isOnion(url) && tor.power != TorPower.CONNECTED) {
-            message = "برای باز کردن نشانی‌های .onion ابتدا فضای تور را روشن کنید."
+            message = tr(
+                "برای باز کردن نشانی‌های .onion ابتدا فضای تور را روشن کنید.",
+                "Turn on the Tor space before opening .onion addresses.",
+            )
             return
         }
         message = null
@@ -316,7 +322,7 @@ fun ChromeStartPage(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Mic,
-                    contentDescription = "جست‌وجوی صوتی",
+                    contentDescription = tr("جست‌وجوی صوتی", "Voice search"),
                     tint = p.textMuted,
                     modifier = Modifier.size(18.dp),
                 )
@@ -456,12 +462,12 @@ fun ChromeStartPage(
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "پرسش هوشمند از کاوه",
+                                text = tr("پرسش هوشمند از کاوه", "Smart question for Kaveh"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = ChromeInk,
                             )
                             Text(
-                                text = "پاسخ با هوش مصنوعی کاوه",
+                                text = tr("پاسخ با هوش مصنوعی کاوه", "Answer with Kaveh AI"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF566862),
                             )
@@ -489,13 +495,13 @@ fun ChromeStartPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "روی میان‌بر بزنید تا حذف شود",
+                        text = tr("روی میان‌بر بزنید تا حذف شود", "Tap a shortcut to remove it"),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFF566862),
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = "تمام",
+                        text = tr("تمام", "Done"),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = p.accent,
@@ -523,14 +529,14 @@ fun ChromeStartPage(
                     KavehTextField(
                         value = newTitle,
                         onValueChange = { newTitle = it },
-                        placeholder = "عنوان (مثلاً دیجی‌کالا)",
+                        placeholder = tr("عنوان (مثلاً دیجی‌کالا)", "Title (e.g. Digikala)"),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
                     KavehTextField(
                         value = newUrl,
                         onValueChange = { newUrl = it },
-                        placeholder = "نشانی وب",
+                        placeholder = tr("نشانی وب", "Web address"),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(10.dp))
@@ -540,7 +546,7 @@ fun ChromeStartPage(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         PillButton(
-                            text = "ذخیرهٔ میان‌بر",
+                            text = tr("ذخیرهٔ میان‌بر", "Save shortcut"),
                             onClick = {
                                 if (newUrl.isNotBlank()) {
                                     store.addQuickLink(newTitle, newUrl)
@@ -721,7 +727,7 @@ private fun EngineBadge(engine: SearchEngine, size: Dp) {
                 Color(0xFFD93025),
             )
             val tone = palette[((engine.id.hashCode() % palette.size) + palette.size) % palette.size]
-            Badge(tone, Color.White, engine.name.trim().take(1).ifEmpty { "ک" }, false)
+            Badge(tone, Color.White, engine.name.trim().take(1).ifEmpty { tr("ک", "K") }, false)
         }
     }
     val shape = CircleShape
@@ -836,7 +842,7 @@ private fun DiscoverCard(
         Row(verticalAlignment = Alignment.Top) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "جست‌وجوی تمیزتر در کاوه",
+                    text = tr("جست‌وجوی تمیزتر در کاوه", "Cleaner search in Kaveh"),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = ChromeInk,
@@ -844,8 +850,12 @@ private fun DiscoverCard(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "موتور جست‌وجوی دلخواهت را از تنظیمات انتخاب کن؛ بوکمارک‌ها، تاریخچه و " +
-                        "میان‌برهایت روی همین دستگاه می‌مانند و چیزی به سرور فرستاده نمی‌شود.",
+                    text = tr(
+                        "موتور جست‌وجوی دلخواهت را از تنظیمات انتخاب کن؛ بوکمارک‌ها، تاریخچه و " +
+                            "میان‌برهایت روی همین دستگاه می‌مانند و چیزی به سرور فرستاده نمی‌شود.",
+                        "Pick your favorite search engine in Settings; your bookmarks, history and " +
+                            "shortcuts stay on this device and nothing is sent to a server.",
+                    ),
                     fontSize = 13.5.sp,
                     lineHeight = 22.sp,
                     color = Color(0xFF3C4043),
@@ -869,8 +879,8 @@ private fun DiscoverCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FeedChip(text = "بیشتر بدانید", onClick = onLearnMore)
-            FeedChip(text = "متوجه شدم", onClick = onDismiss)
+            FeedChip(text = tr("بیشتر بدانید", "Learn more"), onClick = onLearnMore)
+            FeedChip(text = tr("متوجه شدم", "Got it"), onClick = onDismiss)
         }
     }
 }

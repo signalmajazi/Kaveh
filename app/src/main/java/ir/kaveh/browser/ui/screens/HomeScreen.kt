@@ -206,6 +206,13 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                                 showMenu = false
                                 nav.go(KavehScreen.READING_LIST)
                             }
+                            HomeMenuItem(
+                                Icons.Outlined.Shield,
+                                tr("آمار مسدودسازی تبلیغات", "Ad-blocking statistics"),
+                            ) {
+                                showMenu = false
+                                nav.go(KavehScreen.AD_BLOCK_STATS)
+                            }
                             HomeMenuItem(Icons.Outlined.Palette, tr("تم و ظاهر", "Theme and appearance")) {
                                 showMenu = false
                                 nav.go(KavehScreen.APPEARANCE)

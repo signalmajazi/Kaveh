@@ -38,10 +38,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import android.widget.Toast
+import ir.kaveh.browser.App
+import ir.kaveh.browser.data.SavedTab
 import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.browser.BrowserTab
 import ir.kaveh.browser.browser.TabGroup
@@ -50,6 +54,7 @@ import ir.kaveh.browser.browser.UrlUtils
 import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import ir.kaveh.browser.util.JalaliDate
 
 /** Chrome tab-group colours (blue, red, green, orange, purple, teal, pink, yellow). */
 val TabGroupColors: List<Color> = listOf(
@@ -167,11 +172,11 @@ fun GroupPickerDialog(
     var colorIndex by remember { mutableStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    ChromeDialogCard(title = "افزودن به گروه", onDismiss = onDismiss) {
+    ChromeDialogCard(title = tr("افزودن به گروه", "Add to group"), onDismiss = onDismiss) {
         if (tab == null) return@ChromeDialogCard
         if (tabs.groups.isNotEmpty()) {
             Text(
-                text = "گروه‌های موجود",
+                text = tr("گروه‌های موجود", "Existing groups"),
                 style = MaterialTheme.typography.labelMedium,
                 color = p.textMuted,
                 modifier = Modifier.padding(bottom = 6.dp),
@@ -206,7 +211,10 @@ fun GroupPickerDialog(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "${tabs.tabsInGroup(group.id).size} تب",
+                            text = tr(
+                                "${JalaliDate.toPersianDigits(tabs.tabsInGroup(group.id).size.toString())} تب",
+                                "${tabs.tabsInGroup(group.id).size} tabs",
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = p.textMuted,
                         )
@@ -214,7 +222,7 @@ fun GroupPickerDialog(
                             Spacer(Modifier.width(8.dp))
                             Icon(
                                 imageVector = Icons.Outlined.Check,
-                                contentDescription = "گروه فعلی",
+                                contentDescription = tr("گروه فعلی", "Current group"),
                                 tint = p.accent,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -236,7 +244,7 @@ fun GroupPickerDialog(
                 name = it
                 error = null
             },
-            placeholder = "نام گروه (مثلاً خرید)",
+            placeholder = tr("نام گروه (مثلاً خرید)", "Group name (e.g. Shopping)"),
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(10.dp))
@@ -253,7 +261,7 @@ fun GroupPickerDialog(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PillButton(
-                text = "ساخت گروه",
+                text = tr("ساخت گروه", "Create group"),
                 modifier = Modifier.weight(1f),
                 onClick = {
                     val group = tabs.createGroup(name, colorIndex, listOf(tab.id))
@@ -263,7 +271,7 @@ fun GroupPickerDialog(
             )
             if (tab.groupId != null) {
                 PillButton(
-                    text = "حذف از گروه",
+                    text = tr("حذف از گروه", "Remove from group"),
                     filled = false,
                     modifier = Modifier.weight(1f),
                     onClick = {
@@ -289,11 +297,12 @@ fun GroupOptionsDialog(
     var name by remember(group.id) { mutableStateOf(group.name) }
     var colorIndex by remember(group.id) { mutableStateOf(group.colorIndex) }
 
-    ChromeDialogCard(title = "گروهٔ «${group.name}»", onDismiss = onDismiss) {
+    val context = LocalContext.current
+    ChromeDialogCard(title = tr("گروهٔ «${group.name}»", "Group \"${group.name}\""), onDismiss = onDismiss) {
         KavehTextField(
             value = name,
             onValueChange = { name = it },
-            placeholder = "نام گروه",
+            placeholder = tr("نام گروه", "Group name"),
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(10.dp))
@@ -315,7 +324,7 @@ fun GroupOptionsDialog(
                 },
             )
             PillButton(
-                text = "تب جدید در گروه",
+                text = tr("تب جدید در گروه", "New tab in group"),
                 filled = false,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -332,7 +341,7 @@ fun GroupOptionsDialog(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PillButton(
-                text = "حذف گروه‌بندی",
+                text = tr("حذف گروه‌بندی", "Ungroup"),
                 filled = false,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -352,9 +361,41 @@ fun GroupOptionsDialog(
             )
         }
         Spacer(Modifier.height(10.dp))
+        PillButton(
+            text = tr("ذخیرهٔ گروه در کارگاه تب‌ها", "Save group to the tab workshop"),
+            filled = false,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                val saved = tabs.tabsInGroup(groupId).filter { it.url.isNotBlank() }
+                if (saved.isEmpty()) {
+                    Toast.makeText(
+                        context,
+                        tr("این گروه تبی برای ذخیره ندارد.", "This group has no tabs to save."),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    App.store.addSavedGroup(
+                        name = group.name,
+                        colorIndex = group.colorIndex,
+                        tabs = saved.map { SavedTab(it.title, it.url) },
+                    )
+                    Toast.makeText(
+                        context,
+                        tr("گروه در کارگاه تب‌ها ذخیره شد.", "Group saved to the tab workshop."),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                onDismiss()
+            },
+        )
+        Spacer(Modifier.height(10.dp))
         Text(
-            text = "با حذف گروه‌بندی، تب‌ها باز می‌مانند و از گروه خارج می‌شوند. «بستن گروه» همهٔ " +
-                "تب‌های داخل گروه را می‌بندد.",
+            text = tr(
+                "با حذف گروه‌بندی، تب‌ها باز می‌مانند و از گروه خارج می‌شوند. «بستن گروه» همهٔ " +
+                    "تب‌های داخل گروه را می‌بندد.",
+                "Ungrouping keeps the tabs open and removes them from the group. \"Close group\" " +
+                    "closes every tab inside the group.",
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = p.textMuted,
         )
@@ -384,9 +425,12 @@ fun ParentPickerDialog(
         return out
     }
 
-    ChromeDialogCard(title = "انتخاب تب والد", onDismiss = onDismiss) {
+    ChromeDialogCard(title = tr("انتخاب تب والد", "Choose parent tab"), onDismiss = onDismiss) {
         Text(
-            text = "تب‌های تودرتو زیر تب والد و با کمی تورفتگی نمایش داده می‌شوند.",
+            text = tr(
+                "تب‌های تودرتو زیر تب والد و با کمی تورفتگی نمایش داده می‌شوند.",
+                "Nested tabs appear under their parent tab with a small indent.",
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = p.textMuted,
             modifier = Modifier.padding(bottom = 8.dp),
@@ -394,7 +438,7 @@ fun ParentPickerDialog(
         Column(modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
             PickerRow(
                 icon = Icons.Outlined.Folder,
-                title = "بدون والد (سطح اول)",
+                title = tr("بدون والد (سطح اول)", "No parent (top level)"),
                 subtitle = null,
                 selected = tab.parentId == null,
                 onClick = {
@@ -414,7 +458,14 @@ fun ParentPickerDialog(
                         else -> Icons.Outlined.Language
                     },
                     title = subtitle,
-                    subtitle = if (candidate.parentId != null) "زیر ${tabs.tabs.firstOrNull { it.id == candidate.parentId }?.title.orEmpty()}" else null,
+                    subtitle = if (candidate.parentId != null) {
+                        tr(
+                            "زیر ${tabs.tabs.firstOrNull { it.id == candidate.parentId }?.title.orEmpty()}",
+                            "Under ${tabs.tabs.firstOrNull { it.id == candidate.parentId }?.title.orEmpty()}",
+                        )
+                    } else {
+                        null
+                    },
                     selected = tab.parentId == candidate.id,
                     onClick = {
                         tabs.setTabParent(tab.id, candidate.id)

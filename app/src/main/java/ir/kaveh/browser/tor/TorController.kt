@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
+import ir.kaveh.browser.ui.i18n.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,10 +20,30 @@ import java.net.Socket
 
 enum class TorPower { OFF, CONNECTING, CONNECTED, ERROR }
 
-enum class TorSecurityLevel(val title: String, val description: String) {
-    STANDARD("استاندارد", "همهٔ قابلیت‌ها فعال است؛ مناسب بیشتر سایت‌ها."),
-    SAFER("امن‌تر", "اسکریپت‌ها فقط روی سایت‌های HTTPS اجرا می‌شوند."),
-    SAFEST("امن‌ترین", "اسکریپت و تصویر غیرفعال است؛ برای بیشترین حریم خصوصی."),
+enum class TorSecurityLevel(
+    private val faTitle: String,
+    private val enTitle: String,
+    private val faDescription: String,
+    private val enDescription: String,
+) {
+    STANDARD(
+        "استاندارد", "Standard",
+        "همهٔ قابلیت‌ها فعال است؛ مناسب بیشتر سایت‌ها.",
+        "All features are enabled; works with most sites.",
+    ),
+    SAFER(
+        "امن‌تر", "Safer",
+        "اسکریپت‌ها فقط روی سایت‌های HTTPS اجرا می‌شوند.",
+        "Scripts run only on HTTPS sites.",
+    ),
+    SAFEST(
+        "امن‌ترین", "Safest",
+        "اسکریپت و تصویر غیرفعال است؛ برای بیشترین حریم خصوصی.",
+        "Scripts and images are disabled; for maximum privacy.",
+    );
+
+    val title: String get() = tr(faTitle, enTitle)
+    val description: String get() = tr(faDescription, enDescription)
 }
 
 /**
@@ -113,7 +134,10 @@ class TorController(private val context: Context) {
         if (power == TorPower.CONNECTING || power == TorPower.CONNECTED) return
         if (!providerSupported) {
             power = TorPower.ERROR
-            lastError = "WebView این دستگاه از پروکسی پشتیبانی نمی‌کند؛ WebView را به‌روزرسانی کنید."
+            lastError = tr(
+                "WebView این دستگاه از پروکسی پشتیبانی نمی‌کند؛ WebView را به‌روزرسانی کنید.",
+                "This device's WebView does not support proxies; please update WebView.",
+            )
             return
         }
         lastError = null
@@ -123,7 +147,7 @@ class TorController(private val context: Context) {
         applyProxyOverride { applied ->
             if (!applied) {
                 power = TorPower.ERROR
-                lastError = "اعمال پروکسی ممکن نشد."
+                lastError = tr("اعمال پروکسی ممکن نشد.", "Could not apply the proxy.")
                 return@applyProxyOverride
             }
             onTurnedOn?.invoke()
@@ -141,7 +165,10 @@ class TorController(private val context: Context) {
                     lastError = null
                 } else {
                     power = TorPower.ERROR
-                    lastError = "ماژول تور روی $host:$port پاسخ نمی‌دهد. Orbot را باز کنید و اتصال را روشن کنید."
+                    lastError = tr(
+                        "ماژول تور روی $host:$port پاسخ نمی‌دهد. Orbot را باز کنید و اتصال را روشن کنید.",
+                        "The Tor module at $host:$port is not responding. Open Orbot and turn its connection on.",
+                    )
                 }
             }
         }
@@ -161,6 +188,33 @@ class TorController(private val context: Context) {
             lastError = null
             onTurnedOff?.invoke()
         }
+    }
+
+    /**
+     * Completely disables the Tor space: disconnects the fail-closed proxy, wipes every Tor
+     * preference (gate, proxy address, security level), closes the open tabs through
+     * [onTurnedOff] and locks the space again so it stays hidden until the user enables it anew.
+     */
+    fun disableSpace(onDone: () -> Unit = {}) {
+        prefs.edit().clear().apply()
+        unlocked = false
+        securityLevel = TorSecurityLevel.STANDARD
+        host = DEFAULT_HOST
+        port = DEFAULT_PORT
+        lastError = null
+        fun finish() {
+            proxyApplied = false
+            power = TorPower.OFF
+            unlocked = false
+            lastError = null
+            onTurnedOff?.invoke()
+            onDone()
+        }
+        if (!proxyApplied) {
+            finish()
+            return
+        }
+        clearProxyOverride { finish() }
     }
 
     /** Turns the space off without invoking the cleanup callback (used when the app is closing). */

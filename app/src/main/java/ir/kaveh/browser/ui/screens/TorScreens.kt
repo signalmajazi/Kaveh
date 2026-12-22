@@ -27,9 +27,12 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +77,10 @@ fun TorGateScreen(nav: NavState) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
                 title = tr("فضای تور", "Tor space"),
-                subtitle = "فعال‌سازی اختیاری و جدا از مرور عادی",
+                subtitle = tr(
+                    "فعال‌سازی اختیاری و جدا از مرور عادی",
+                    "Optional, separate from normal browsing",
+                ),
                 onBack = { nav.back() },
             )
             Column(
@@ -102,7 +108,7 @@ fun TorGateScreen(nav: NavState) {
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            text = "فضای تور چیست؟",
+                            text = tr("فضای تور چیست؟", "What is Tor space?"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = p.text,
@@ -110,11 +116,26 @@ fun TorGateScreen(nav: NavState) {
                     }
                     Spacer(Modifier.height(12.dp))
                     val points = listOf(
-                        "یک فضای کاملاً جدا از مرور عادی برای باز کردن نشانی‌های .onion و مرور با ناشناس‌ماندن.",
-                        "کاوه تور را داخل برنامه ندارد و هیچ فایل اجرایی تور در برنامه قرار نمی‌دهد؛ به همین دلیل به ماژول جداگانه‌ای که خودتان روی دستگاه نصب می‌کنید (مثل Orbot) وصل می‌شود.",
-                        "وقتی این فضا روشن است، همهٔ ترافیک کاوه از پروکسی محلی آن ماژول رد می‌شود و اگر ماژول در دسترس نباشد، کاوه به‌جای اتصال مستقیم بارگذاری را متوقف می‌کند.",
-                        "در این فضا تاریخچه ذخیره نمی‌شود و دانلود غیرفعال است؛ با روشن یا خاموش کردن آن، همهٔ تب‌ها بسته و داده‌های مرور پاک می‌شوند تا دو فضا هیچ داده‌ای به اشتراک نگذارند.",
-                        "استفاده از این فضا اختیاری است و مسئولیت استفادهٔ درست و قانونی آن با خود شماست.",
+                        tr(
+                            "یک فضای کاملاً جدا از مرور عادی برای باز کردن نشانی‌های .onion و مرور با ناشناس‌ماندن.",
+                            "A space completely separate from normal browsing, for .onion addresses and anonymous browsing.",
+                        ),
+                        tr(
+                            "کاوه تور را داخل برنامه ندارد و هیچ فایل اجرایی تور در برنامه قرار نمی‌دهد؛ به همین دلیل به ماژول جداگانه‌ای که خودتان روی دستگاه نصب می‌کنید (مثل Orbot) وصل می‌شود.",
+                            "Kaveh does not bundle Tor or any Tor executable; it connects to a separate module you install on the device (such as Orbot).",
+                        ),
+                        tr(
+                            "وقتی این فضا روشن است، همهٔ ترافیک کاوه از پروکسی محلی آن ماژول رد می‌شود و اگر ماژول در دسترس نباشد، کاوه به‌جای اتصال مستقیم بارگذاری را متوقف می‌کند.",
+                            "While the space is on, all Kaveh traffic goes through that module's local proxy; if the module is unreachable, Kaveh stops loading instead of connecting directly.",
+                        ),
+                        tr(
+                            "در این فضا تاریخچه ذخیره نمی‌شود و دانلود غیرفعال است؛ با روشن یا خاموش کردن آن، همهٔ تب‌ها بسته و داده‌های مرور پاک می‌شوند تا دو فضا هیچ داده‌ای به اشتراک نگذارند.",
+                            "History is not saved and downloads are disabled in this space; turning it on or off closes all tabs and clears browsing data so the two spaces share nothing.",
+                        ),
+                        tr(
+                            "استفاده از این فضا اختیاری است و مسئولیت استفادهٔ درست و قانونی آن با خود شماست.",
+                            "Using this space is optional, and responsible lawful use is up to you.",
+                        ),
                     )
                     points.forEach { point ->
                         Row(
@@ -163,7 +184,10 @@ fun TorGateScreen(nav: NavState) {
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            text = "می‌دانم و مسئولیت استفاده را می‌پذیرم.",
+                            text = tr(
+                                "می‌دانم و مسئولیت استفاده را می‌پذیرم.",
+                                "I understand and accept responsibility for using it.",
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = p.text,
                         )
@@ -172,7 +196,7 @@ fun TorGateScreen(nav: NavState) {
 
                 Spacer(Modifier.height(14.dp))
                 PillButton(
-                    text = "فعال‌سازی فضای تور",
+                    text = tr("فعال‌سازی فضای تور", "Enable Tor space"),
                     icon = Icons.Outlined.Shield,
                     enabled = agreed,
                     modifier = Modifier.fillMaxWidth(),
@@ -194,6 +218,7 @@ fun TorSpaceScreen(nav: NavState) {
     val context = LocalContext.current
 
     var editAddress by remember { mutableStateOf(false) }
+    var confirmDisable by remember { mutableStateOf(false) }
     var hostText by remember(tor.host) { mutableStateOf(tor.host) }
     var portText by remember(tor.port) { mutableStateOf(tor.port.toString()) }
     val moduleInstalled = remember {
@@ -216,7 +241,7 @@ fun TorSpaceScreen(nav: NavState) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTopBar(
                 title = tr("فضای تور", "Tor space"),
-                subtitle = "جدا از مرور عادی",
+                subtitle = tr("جدا از مرور عادی", "Separate from normal browsing"),
                 onBack = { nav.back() },
             )
             Column(
@@ -254,7 +279,12 @@ fun TorSpaceScreen(nav: NavState) {
                                 .clickable {
                                     when (tor.power) {
                                         TorPower.OFF, TorPower.ERROR -> tor.turnOn()
-                                        TorPower.CONNECTING -> toast("در حال اتصال به ماژول تور…")
+                                        TorPower.CONNECTING -> toast(
+                                            tr(
+                                                "در حال اتصال به ماژول تور…",
+                                                "Connecting to the Tor module…",
+                                            ),
+                                        )
                                         TorPower.CONNECTED -> tor.turnOff()
                                     }
                                 },
@@ -274,9 +304,9 @@ fun TorSpaceScreen(nav: NavState) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = when (tor.power) {
-                                        TorPower.OFF -> "روشن کردن"
+                                        TorPower.OFF -> tr("روشن کردن", "Turn on")
                                         TorPower.CONNECTING -> tr("در حال اتصال…", "Connecting…")
-                                        TorPower.CONNECTED -> "متصل — خاموش کردن"
+                                        TorPower.CONNECTED -> tr("متصل — خاموش کردن", "Connected — turn off")
                                         TorPower.ERROR -> tr("تلاش دوباره", "Try again")
                                     },
                                     style = MaterialTheme.typography.labelLarge,
@@ -292,12 +322,16 @@ fun TorSpaceScreen(nav: NavState) {
 
                 // ------------------------------------------------------------ status card
                 GlassCard(modifier = Modifier.fillMaxWidth(), strong = true) {
-                    StatusLine(label = "وضعیت", value = torStatusLabel(tor.power))
+                    StatusLine(label = tr("وضعیت", "Status"), value = torStatusLabel(tor.power))
                     StatusLine(
-                        label = "ماژول تور",
-                        value = if (moduleInstalled) "Orbot نصب است" else "Orbot نصب نیست",
+                        label = tr("ماژول تور", "Tor module"),
+                        value = if (moduleInstalled) {
+                            tr("Orbot نصب است", "Orbot is installed")
+                        } else {
+                            tr("Orbot نصب نیست", "Orbot is not installed")
+                        },
                     )
-                    StatusLine(label = "پروکسی محلی", value = "${tor.host}:${tor.port}")
+                    StatusLine(label = tr("پروکسی محلی", "Local proxy"), value = "${tor.host}:${tor.port}")
                     val err = tor.lastError
                     if (err != null) {
                         Spacer(Modifier.height(6.dp))
@@ -310,17 +344,22 @@ fun TorSpaceScreen(nav: NavState) {
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PillButton(
-                            text = "باز کردن Orbot",
+                            text = tr("باز کردن Orbot", "Open Orbot"),
                             filled = false,
                             onClick = {
                                 if (!TorController.openModuleApp(context)) {
-                                    toast("Orbot روی این دستگاه نصب نیست؛ آن را از فروشگاه معتبر نصب کنید و اتصال را روشن کنید.")
+                                    toast(
+                                        tr(
+                                            "Orbot روی این دستگاه نصب نیست؛ آن را از فروشگاه معتبر نصب کنید و اتصال را روشن کنید.",
+                                            "Orbot is not installed on this device; install it from a trusted store and turn its connection on.",
+                                        ),
+                                    )
                                 }
                             },
                         )
                         if (tor.power == TorPower.CONNECTED) {
                             PillButton(
-                                text = "ورود به مرور تور",
+                                text = tr("ورود به مرور تور", "Start Tor browsing"),
                                 icon = Icons.AutoMirrored.Outlined.ArrowBack,
                                 onClick = { nav.go(KavehScreen.BROWSER) },
                             )
@@ -328,7 +367,7 @@ fun TorSpaceScreen(nav: NavState) {
                     }
                 }
 
-                SectionTitle(text = "سطح امنیت")
+                SectionTitle(text = tr("سطح امنیت", "Security level"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TorSecurityLevel.entries.forEach { level ->
                         OptionChip(
@@ -336,7 +375,12 @@ fun TorSpaceScreen(nav: NavState) {
                             selected = tor.securityLevel == level,
                             onClick = {
                                 tor.updateSecurityLevel(level)
-                                toast("سطح امنیت برای صفحه‌های بعدی اعمال می‌شود.")
+                                toast(
+                                    tr(
+                                        "سطح امنیت برای صفحه‌های بعدی اعمال می‌شود.",
+                                        "The security level applies to pages loaded next.",
+                                    ),
+                                )
                             },
                         )
                     }
@@ -349,14 +393,17 @@ fun TorSpaceScreen(nav: NavState) {
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
 
-                SectionTitle(text = "پروکسی ماژول (پیشرفته)")
+                SectionTitle(text = tr("پروکسی ماژول (پیشرفته)", "Module proxy (advanced)"))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
                 ) {
                     if (editAddress) {
                         Text(
-                            text = "نشانی و درگاه SOCKS5 ماژول محلی (پیش‌فرض Orbot: ‎127.0.0.1:9050‎)",
+                            text = tr(
+                                "نشانی و درگاه SOCKS5 ماژول محلی (پیش‌فرض Orbot: ‎127.0.0.1:9050‎)",
+                                "Host and port of the local SOCKS5 module (Orbot default: 127.0.0.1:9050)",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textMuted,
                         )
@@ -364,14 +411,14 @@ fun TorSpaceScreen(nav: NavState) {
                         KavehTextField(
                             value = hostText,
                             onValueChange = { hostText = it },
-                            placeholder = "نشانی، مثلاً 127.0.0.1",
+                            placeholder = tr("نشانی، مثلاً 127.0.0.1", "Host, e.g. 127.0.0.1"),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(8.dp))
                         KavehTextField(
                             value = portText,
                             onValueChange = { portText = it.filter { ch -> ch.isDigit() } },
-                            placeholder = "درگاه، مثلاً 9050",
+                            placeholder = tr("درگاه، مثلاً 9050", "Port, e.g. 9050"),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(10.dp))
@@ -383,10 +430,15 @@ fun TorSpaceScreen(nav: NavState) {
                                     if (tor.setProxyAddress(hostText, port)) {
                                         editAddress = false
                                         if (tor.power != TorPower.OFF) {
-                                            toast("نشانی ذخیره شد؛ برای اعمال، فضا را خاموش و دوباره روشن کنید.")
+                                            toast(
+                                                tr(
+                                                    "نشانی ذخیره شد؛ برای اعمال، فضا را خاموش و دوباره روشن کنید.",
+                                                    "Address saved; turn the space off and on again to apply it.",
+                                                ),
+                                            )
                                         }
                                     } else {
-                                        toast("نشانی یا درگاه معتبر نیست.")
+                                        toast(tr("نشانی یا درگاه معتبر نیست.", "The host or port is not valid."))
                                     }
                                 },
                             )
@@ -419,14 +471,72 @@ fun TorSpaceScreen(nav: NavState) {
 
                 Spacer(Modifier.height(14.dp))
                 InfoNote(
-                    text = "کاوه فایل اجرایی تور را همراه ندارد. برای کار کردن این فضا باید Orbot (یا " +
-                        "ماژول سازگار با SOCKS5) نصب باشد و پروکسی محلی آن روشن باشد. اگر اتصال " +
-                        "برقرار نشود، کاوه هیچ ترافیکی را مستقیم ارسال نمی‌کند و بارگذاری متوقف می‌شود. " +
-                        "دانلود و تاریخچه در این فضا غیرفعال است.",
+                    text = tr(
+                        "کاوه فایل اجرایی تور را همراه ندارد. برای کار کردن این فضا باید Orbot (یا " +
+                            "ماژول سازگار با SOCKS5) نصب باشد و پروکسی محلی آن روشن باشد. اگر اتصال " +
+                            "برقرار نشود، کاوه هیچ ترافیکی را مستقیم ارسال نمی‌کند و بارگذاری متوقف می‌شود. " +
+                            "دانلود و تاریخچه در این فضا غیرفعال است.",
+                        "Kaveh does not ship a Tor executable. This space needs Orbot (or a SOCKS5-compatible " +
+                            "module) installed with its local proxy running. If the connection is not " +
+                            "available, Kaveh sends no traffic directly and stops loading. Downloads and " +
+                            "history are disabled in this space.",
+                    ),
+                )
+
+                Spacer(Modifier.height(18.dp))
+                SectionTitle(text = tr("خاموش کردن کامل فضای تور", "Turn off Tor space completely"))
+                PillButton(
+                    text = tr("غیرفعال‌سازی و پاک‌کردن فضای تور", "Disable and erase Tor space"),
+                    icon = Icons.Outlined.Delete,
+                    filled = false,
+                    onClick = { confirmDisable = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = tr(
+                        "با غیرفعال‌سازی، پروکسی قطع می‌شود، همهٔ تب‌ها بسته و داده‌های مرور پاک می‌شوند، " +
+                            "نشانی پروکسی و تنظیمات تور حذف می‌شوند و این فضا تا فعال‌سازی دوباره پنهان می‌ماند.",
+                        "Disabling disconnects the proxy, closes all tabs and clears browsing data, deletes " +
+                            "the proxy address and Tor settings, and hides this space until it is enabled again.",
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = p.textMuted,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
                 Spacer(Modifier.height(24.dp))
             }
         }
+    }
+
+    if (confirmDisable) {
+        AlertDialog(
+            onDismissRequest = { confirmDisable = false },
+            title = { Text(tr("غیرفعال‌سازی فضای تور؟", "Disable Tor space?")) },
+            text = {
+                Text(
+                    tr(
+                        "پروکسی قطع می‌شود، همهٔ تب‌ها بسته و داده‌های مرور پاک می‌شوند و تنظیمات و نشانی " +
+                            "پروکسی تور حذف می‌شود. فضای تور تا فعال‌سازی دوباره از منوها پنهان می‌ماند.",
+                        "The proxy is disconnected, all tabs are closed and browsing data is cleared, and the " +
+                            "Tor settings and proxy address are removed. The Tor space stays hidden until you " +
+                            "enable it again.",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDisable = false
+                    tor.disableSpace {
+                        toast(tr("فضای تور غیرفعال و پاک شد.", "Tor space disabled and erased."))
+                        nav.home()
+                    }
+                }) { Text(tr("غیرفعال کن", "Disable")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDisable = false }) { Text(tr("انصراف", "Cancel")) }
+            },
+        )
     }
 }
 

@@ -41,6 +41,9 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.Pin
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Public
@@ -90,8 +93,13 @@ import ir.kaveh.browser.browser.TabGroup
 import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.browser.TabTree
 import ir.kaveh.browser.browser.UrlUtils
+import ir.kaveh.browser.data.Highlight
+import ir.kaveh.browser.data.SavedGroup
+import ir.kaveh.browser.data.SavedTab
 import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
+import ir.kaveh.browser.ui.components.KavehLogo
+import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
@@ -133,6 +141,7 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
     var parentDialogFor by remember { mutableStateOf<String?>(null) }
     var tabMenuFor by remember { mutableStateOf<String?>(null) }
     var showTopMenu by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     var tipDismissed by remember { mutableStateOf(prefs.getBoolean(KEY_TIPS_DISMISSED, false)) }
 
     // Hardware back closes any open tab-switcher dialog/menu before navigating away.
@@ -168,7 +177,9 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
 
     fun openNewTab(isPrivate: Boolean) {
         tabs.capturePreview()
-        tabs.newTab(null, isPrivate = isPrivate)
+        // Like Chrome, a new tab opened from inside a group stays in that group.
+        val groupId = if (isPrivate) null else tabs.activeTab?.groupId
+        tabs.newTab(null, isPrivate = isPrivate, groupId = groupId)
         nav.replace(KavehScreen.BROWSER)
     }
 
@@ -201,17 +212,16 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
 
             // Story-style highlight: the site the user pinned from the browser menu sits at the
             // top of the tab switcher as a round "story" ring. Tap opens it in a new tab.
-            val highlightedUrl = App.store.highlightUrl
-            if (highlightedUrl.isNotBlank()) {
+            val highlights = App.store.highlights.toList()
+            if (highlights.isNotEmpty()) {
                 StoryHighlightRow(
-                    url = highlightedUrl,
-                    title = App.store.highlightTitle,
-                    onOpen = {
+                    highlights = highlights,
+                    onOpen = { h ->
                         tabs.capturePreview()
-                        tabs.newTab(highlightedUrl)
+                        tabs.newTab(h.url)
                         nav.replace(KavehScreen.BROWSER)
                     },
-                    onRemove = { App.store.clearHighlight() },
+                    onRemove = { h -> App.store.removeHighlight(h.url) },
                 )
             }
 
@@ -244,8 +254,17 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp)
-                        .padding(top = 6.dp, bottom = 28.dp),
+                        .padding(top = 6.dp, bottom = 92.dp),
                 ) {
+                    if (tabs.tabs.isNotEmpty()) {
+                        KavehTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = tr("جست‌وجو در تب‌ها", "Search tabs"),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     val tabList = tabs.tabs.toList()
                     val ungrouped = tabList.filter { it.groupId == null }
                     val ungroupedOrdered = TabTree.order(
@@ -256,6 +275,40 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                     val normal = ungroupedOrdered.filter { !it.first.isPrivate }
                     val privateTabs = ungroupedOrdered.filter { it.first.isPrivate }
 
+                    val query = searchQuery.trim()
+                    if (query.isNotEmpty()) {
+                        val matches = tabList.filter {
+                            it.title.contains(query, ignoreCase = true) ||
+                                it.url.contains(query, ignoreCase = true)
+                        }
+                        if (matches.isEmpty()) {
+                            Text(
+                                text = tr("تبی با این عبارت پیدا نشد.", "No tab matches this search."),
+                                fontSize = 13.sp,
+                                color = TabsMuted,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 18.dp),
+                            )
+                        } else {
+                            val orderedMatches = TabTree.order(
+                                matches,
+                                idOf = { it.id },
+                                parentOf = { tab ->
+                                    tab.parentId?.takeIf { pid -> matches.any { it.id == pid } }
+                                },
+                            )
+                            TabGrid(
+                                tabs = orderedMatches,
+                                manager = tabs,
+                                activeId = tabs.activeTabId,
+                                onOpen = { openBrowserOn(it) },
+                                onClose = { tabs.closeTab(it.id) },
+                                onMenu = { tabMenuFor = it.id },
+                            )
+                        }
+                    } else {
                     if (normal.isNotEmpty()) {
                         TabGrid(
                             tabs = normal,
@@ -308,8 +361,53 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                         Spacer(Modifier.height(12.dp))
                     }
 
+                    val savedGroups = App.store.savedGroups.toList()
+                    if (savedGroups.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        SectionHeader(
+                            icon = Icons.Outlined.BookmarkAdd,
+                            title = tr("کارگاه تب‌ها — گروه‌های ذخیره‌شده", "Tab workshop — saved groups"),
+                            count = savedGroups.size,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        savedGroups.forEach { sg ->
+                            SavedGroupCard(
+                                group = sg,
+                                onOpen = {
+                                    val valid = sg.tabs.filter { it.url.isNotBlank() }
+                                    if (valid.isEmpty()) {
+                                        Toast.makeText(
+                                            context,
+                                            tr("این گروه تبی برای باز کردن ندارد.", "This group has no tabs to open."),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    } else {
+                                        val target = tabs.createGroup(name = sg.name, colorIndex = sg.colorIndex)
+                                        var first: BrowserTab? = null
+                                        valid.forEach { st ->
+                                            val nt = tabs.newTab(
+                                                url = st.url,
+                                                groupId = target.id,
+                                                select = first == null,
+                                            )
+                                            if (st.title.isNotBlank()) nt.title = st.title
+                                            if (first == null) first = nt
+                                        }
+                                        first?.let { tabs.selectTab(it.id) }
+                                        nav.replace(KavehScreen.BROWSER)
+                                    }
+                                },
+                                onRemove = { App.store.removeSavedGroup(sg.id) },
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+
                     Text(
-                        text = "برای گروه‌بندی یا تودرتو کردن تب‌ها، روی کارت آن نگه دارید.",
+                        text = tr(
+                            "برای گروه‌بندی یا تودرتو کردن تب‌ها، روی کارت آن نگه دارید.",
+                            "Long-press a tab card to group it or nest it under another tab.",
+                        ),
                         fontSize = 11.5.sp,
                         color = TabsMuted,
                         textAlign = TextAlign.Center,
@@ -317,6 +415,7 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                             .fillMaxWidth()
                             .padding(top = 4.dp, bottom = 6.dp),
                     )
+                    }
                 }
             }
         }
@@ -336,6 +435,19 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
+            )
+        }
+
+        // ---------------------------------------------------------------- group bar
+        if (tabs.groups.isNotEmpty()) {
+            GroupBar(
+                groups = tabs.groups.toList(),
+                counts = tabs.groups.associate { it.id to tabs.tabsInGroup(it.id).size },
+                onToggle = { tabs.toggleGroupCollapsed(it) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = if (closedTab != null && !closedTab.isNewTabPage) 74.dp else 14.dp),
             )
         }
     }
@@ -358,7 +470,10 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
             DialogActionRow(Icons.Outlined.Folder, tr("گروه جدید", "New group"), onClick = {
                 showTopMenu = false
                 val group = tabs.createGroup(
-                    name = "گروه ${tabs.groups.size + 1}",
+                    name = tr(
+                        "گروه ${JalaliDate.toPersianDigits((tabs.groups.size + 1).toString())}",
+                        "Group ${tabs.groups.size + 1}",
+                    ),
                     colorIndex = tabs.groups.size % TabGroupColors.size,
                 )
                 groupOptionsFor = group.id
@@ -379,7 +494,10 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                             )
                             Toast.makeText(
                                 context,
-                                "نشانی ${JalaliDate.toPersianDigits(urls.size.toString())} تب کپی شد.",
+                                tr(
+                                    "نشانی ${JalaliDate.toPersianDigits(urls.size.toString())} تب کپی شد.",
+                                    "Links of ${urls.size} tabs copied.",
+                                ),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }
@@ -400,12 +518,68 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                         Toast.makeText(
                             context,
                             if (added > 0) {
-                                "${JalaliDate.toPersianDigits(added.toString())} تب به بوکمارک‌ها اضافه شد."
+                                tr(
+                                    "${JalaliDate.toPersianDigits(added.toString())} تب به بوکمارک‌ها اضافه شد.",
+                                    "$added tabs were added to bookmarks.",
+                                )
                             } else {
-                                "همهٔ تب‌ها از قبل بوکمارک هستند."
+                                tr("همهٔ تب‌ها از قبل بوکمارک هستند.", "All tabs are already bookmarked.")
                             },
                             Toast.LENGTH_SHORT,
                         ).show()
+                    },
+                )
+                DialogActionRow(
+                    icon = Icons.Outlined.Pause,
+                    title = tr("خواباندن تب‌های پس‌زمینه", "Put background tabs to sleep"),
+                    onClick = {
+                        showTopMenu = false
+                        val slept = tabs.sleepBackgroundTabs()
+                        Toast.makeText(
+                            context,
+                            if (slept > 0) {
+                                tr(
+                                    "${JalaliDate.toPersianDigits(slept.toString())} تب به خواب رفت.",
+                                    "$slept tabs were put to sleep.",
+                                )
+                            } else {
+                                tr(
+                                    "همهٔ تب‌های پس‌زمینه از قبل خواب هستند.",
+                                    "All background tabs are already asleep.",
+                                )
+                            },
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                )
+                DialogActionRow(
+                    icon = Icons.Outlined.BookmarkAdd,
+                    title = tr("ذخیرهٔ همهٔ تب‌ها در کارگاه", "Save all tabs to the workshop"),
+                    onClick = {
+                        showTopMenu = false
+                        val savable = tabs.tabs.filter { isAddressable(it) }
+                        if (savable.isEmpty()) {
+                            Toast.makeText(
+                                context,
+                                tr("تبی برای ذخیره وجود ندارد.", "There are no tabs to save."),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        } else {
+                            val name = tr(
+                                "گروه ${JalaliDate.toPersianDigits((App.store.savedGroups.size + 1).toString())}",
+                                "Group ${App.store.savedGroups.size + 1}",
+                            )
+                            App.store.addSavedGroup(
+                                name = name,
+                                colorIndex = tabs.groups.size % TabGroupColors.size,
+                                tabs = savable.map { SavedTab(it.title, it.url) },
+                            )
+                            Toast.makeText(
+                                context,
+                                tr("گروه تب‌ها ذخیره شد.", "Tab group saved."),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
                     },
                 )
                 DialogActionRow(
@@ -417,7 +591,10 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                         Toast.makeText(
                             context,
                             if (closed > 0) {
-                                "${JalaliDate.toPersianDigits(closed.toString())} تب تکراری بسته شد."
+                                tr(
+                                    "${JalaliDate.toPersianDigits(closed.toString())} تب تکراری بسته شد.",
+                                    "$closed duplicate tabs were closed.",
+                                )
                             } else {
                                 tr("تب تکراری پیدا نشد.", "No duplicate tabs found.")
                             },
@@ -636,7 +813,10 @@ private fun TabsTooltip(onDismiss: () -> Unit) {
                 .padding(horizontal = 18.dp, vertical = 15.dp),
         ) {
             Text(
-                text = "اکنون می‌توانید به‌راحتی به گروه‌های اینجا برگه اضافه کنید",
+                text = tr(
+                    "اکنون می‌توانید به‌راحتی به گروه‌های اینجا برگه اضافه کنید",
+                    "You can now easily add tabs to your groups here",
+                ),
                 color = Color.White,
                 fontSize = 15.sp,
                 lineHeight = 25.sp,
@@ -665,7 +845,7 @@ private fun GroupSuggestionCard(count: Int, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "گروه‌ها و تب‌های استفاده‌نشده یا تکراری",
+                text = tr("گروه‌ها و تب‌های استفاده‌نشده یا تکراری", "Unused or duplicate groups and tabs"),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 color = ChromeInk,
@@ -674,7 +854,10 @@ private fun GroupSuggestionCard(count: Int, onClick: () -> Unit) {
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "(${JalaliDate.toPersianDigits(count.toString())}) مورد غیرفعال",
+                text = tr(
+                    "(${JalaliDate.toPersianDigits(count.toString())}) مورد غیرفعال",
+                    "($count) inactive items",
+                ),
                 fontSize = 12.5.sp,
                 color = TabsMuted,
             )
@@ -746,7 +929,10 @@ private fun SectionHeader(icon: ImageVector, title: String, count: Int) {
         )
         Spacer(Modifier.weight(1f))
         Text(
-            text = "${JalaliDate.toPersianDigits(count.toString())} تب",
+            text = tr(
+                "${JalaliDate.toPersianDigits(count.toString())} تب",
+                if (count == 1) "1 tab" else "$count tabs",
+            ),
             fontSize = 11.5.sp,
             color = TabsMuted,
         )
@@ -855,6 +1041,15 @@ private fun TabCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (tab.pinned) {
+                Icon(
+                    imageVector = Icons.Outlined.Pin,
+                    contentDescription = tr("تب سنجاق‌شده", "Pinned tab"),
+                    tint = headerFg.copy(alpha = 0.85f),
+                    modifier = Modifier.size(13.dp),
+                )
+                Spacer(Modifier.width(3.dp))
+            }
             Box(
                 modifier = Modifier
                     .size(28.dp)
@@ -894,6 +1089,29 @@ private fun TabCard(
                     tor = tab.isTorSpace,
                 )
             }
+            if (tab.isSleeping) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xB3FFFFFF)),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Pause,
+                        contentDescription = null,
+                        tint = TabsInk,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = tr("خوابیده", "Sleeping"),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TabsMuted,
+                    )
+                }
+            }
         }
     }
 }
@@ -913,20 +1131,7 @@ private fun TabFavicon(tab: BrowserTab, fg: Color) {
             tint = fg,
             modifier = Modifier.size(17.dp),
         )
-        tab.isNewTabPage || tab.url.isBlank() -> Box(
-            modifier = Modifier
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(Color.White),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "ک",
-                color = Color(0xFF0D8A7A),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+        tab.isNewTabPage || tab.url.isBlank() -> KavehLogo(size = 22.dp)
         else -> {
             val host = UrlUtils.hostOf(tab.url) ?: tab.url
             val toneList = listOf(
@@ -966,6 +1171,8 @@ private fun MiniNtpPreview() {
             .padding(horizontal = 10.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        KavehLogo(size = 26.dp)
+        Spacer(Modifier.height(4.dp))
         Text(
             text = tr("کاوه", "Kaveh"),
             style = TextStyle(
@@ -1113,7 +1320,10 @@ private fun GroupSection(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "${JalaliDate.toPersianDigits(ordered.size.toString())} تب",
+                text = tr(
+                    "${JalaliDate.toPersianDigits(ordered.size.toString())} تب",
+                    if (ordered.size == 1) "1 tab" else "${ordered.size} tabs",
+                ),
                 fontSize = 11.5.sp,
                 color = TabsMuted,
             )
@@ -1143,7 +1353,10 @@ private fun GroupSection(
             Spacer(Modifier.height(6.dp))
             if (ordered.isEmpty()) {
                 Text(
-                    text = "این گروه هنوز تبی ندارد. از منوی گروه «تب جدید در گروه» را انتخاب کنید.",
+                    text = tr(
+                        "این گروه هنوز تبی ندارد. از منوی گروه «تب جدید در گروه» را انتخاب کنید.",
+                        "This group has no tabs yet. Choose \"New tab in group\" from the group menu.",
+                    ),
                     fontSize = 12.5.sp,
                     color = TabsMuted,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
@@ -1180,7 +1393,10 @@ private fun UndoCloseBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "«${closed.title.ifBlank { UrlUtils.hostOf(closed.url) ?: tr("تب", "Tab") }}» بسته شد",
+            text = tr(
+                "«${closed.title.ifBlank { UrlUtils.hostOf(closed.url) ?: tr("تب", "Tab") }}» بسته شد",
+                "\"${closed.title.ifBlank { UrlUtils.hostOf(closed.url) ?: tr("Tab", "Tab") }}\" closed",
+            ),
             color = Color.White,
             fontSize = 13.sp,
             maxLines = 1,
@@ -1270,11 +1486,59 @@ private fun TabMenuDialog(
         onDismiss = onDismiss,
     ) {
         DialogActionRow(Icons.Outlined.OpenInNew, tr("باز کردن تب", "Open tab"), onOpen)
+        DialogActionRow(
+            icon = Icons.Outlined.Pin,
+            title = if (tab.pinned) tr("برداشتن سنجاق", "Unpin tab") else tr("سنجاق کردن تب", "Pin tab"),
+            onClick = {
+                tabs.togglePinned(tabId)
+                onDismiss()
+            },
+        )
+        if (tab.id != tabs.activeTabId && !tab.pinned && !tab.isSleeping && !tab.isTorSpace) {
+            DialogActionRow(
+                icon = Icons.Outlined.Pause,
+                title = tr("خواباندن تب", "Put tab to sleep"),
+                onClick = {
+                    tabs.sleepTab(tabId)
+                    Toast.makeText(
+                        context,
+                        tr("تب خواباند.", "Tab put to sleep."),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    onDismiss()
+                },
+            )
+        }
+        if (tab.groupId != null) {
+            DialogActionRow(
+                icon = Icons.Outlined.Folder,
+                title = tr("حذف از گروه", "Remove from group"),
+                onClick = {
+                    tabs.removeTabFromGroup(tabId)
+                    onDismiss()
+                },
+            )
+        }
+        if (!tab.isNewTabPage && tab.url.isNotBlank() && !tab.isPrivate && !tab.isTorSpace) {
+            DialogActionRow(
+                icon = Icons.Outlined.Star,
+                title = tr("افزودن به هایلایت‌ها", "Add to highlights"),
+                onClick = {
+                    App.store.addHighlight(tab.url, tab.title)
+                    Toast.makeText(
+                        context,
+                        tr("به هایلایت‌ها اضافه شد.", "Added to highlights."),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    onDismiss()
+                },
+            )
+        }
         if (!tab.isNewTabPage && tab.url.isNotBlank()) {
             DialogActionRow(Icons.Outlined.ContentCopy, tr("کپی نشانی", "Copy link"), onClick = {
                 runCatching {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("نشانی", tab.url))
+                    cm.setPrimaryClip(ClipData.newPlainText(tr("نشانی", "Link"), tab.url))
                     Toast.makeText(context, tr("نشانی کپی شد.", "Link copied."), Toast.LENGTH_SHORT).show()
                 }
                 onDismiss()
@@ -1341,81 +1605,197 @@ private fun DialogActionRow(
  */
 @Composable
 private fun StoryHighlightRow(
-    url: String,
-    title: String,
-    onOpen: () -> Unit,
-    onRemove: () -> Unit,
+    highlights: List<Highlight>,
+    onOpen: (Highlight) -> Unit,
+    onRemove: (Highlight) -> Unit,
 ) {
     val p = LocalKavehPalette.current
-    val host = UrlUtils.hostOf(url) ?: url
-    val initial = title.ifBlank { host }.trim().take(1).uppercase().ifEmpty { "K" }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 4.dp),
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        highlights.forEach { h ->
+            val host = UrlUtils.hostOf(h.url) ?: h.url
+            val initial = h.title.ifBlank { host }.trim().take(1).uppercase().ifEmpty { "K" }
+            Column(
+                modifier = Modifier.width(64.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(62.dp)
+                        .clip(CircleShape)
+                        .border(2.5.dp, p.accent, CircleShape)
+                        .clickable { onOpen(h) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(p.accent.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = initial,
+                            color = p.accent,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(19.dp)
+                            .clip(CircleShape)
+                            .background(p.glassStrong)
+                            .clickable { onRemove(h) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = tr("حذف هایلایت", "Remove highlight"),
+                            tint = p.textMuted,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = h.title.ifBlank { host },
+                    fontSize = 10.5.sp,
+                    color = ChromeInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedGroupCard(
+    group: SavedGroup,
+    onOpen: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val color = groupColor(group.colorIndex)
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Color.White)
+            .border(1.dp, color.copy(alpha = 0.35f), shape)
+            .clickable { onOpen() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(70.dp)
-                .clip(CircleShape)
-                .border(2.5.dp, p.accent, CircleShape)
-                .clickable { onOpen() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(p.accent.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = initial,
-                    color = p.accent,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(p.glassStrong)
-                    .clickable { onRemove() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = tr("حذف هایلایت", "Remove highlight"),
-                    tint = p.textMuted,
-                    modifier = Modifier.size(13.dp),
-                )
-            }
-        }
+                .size(width = 6.dp, height = 30.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color),
+        )
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = tr("هایلایت", "Highlight"),
-                style = MaterialTheme.typography.labelSmall,
-                color = p.accent,
-            )
-            Text(
-                text = title.ifBlank { host },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = p.text,
+                text = group.name,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = ChromeInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = host,
-                style = MaterialTheme.typography.labelSmall,
-                color = p.textMuted,
+                text = tr(
+                    "${JalaliDate.toPersianDigits(group.tabs.size.toString())} تب ذخیره‌شده",
+                    if (group.tabs.size == 1) "1 saved tab" else "${group.tabs.size} saved tabs",
+                ),
+                fontSize = 11.5.sp,
+                color = TabsMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .clickable { onRemove() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Delete,
+                contentDescription = tr("حذف گروه ذخیره‌شده", "Delete saved group"),
+                tint = TabsMuted,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupBar(
+    groups: List<TabGroup>,
+    counts: Map<String, Int>,
+    onToggle: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        groups.forEach { g ->
+            val color = groupColor(g.colorIndex)
+            val shape = RoundedCornerShape(18.dp)
+            Row(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(Color.White)
+                    .border(1.5.dp, color, shape)
+                    .clickable { onToggle(g.id) }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(color),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = g.name,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ChromeInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(5.dp))
+                val count = counts[g.id] ?: 0
+                Text(
+                    text = if (App.store.language == "en") count.toString() else JalaliDate.toPersianDigits(count.toString()),
+                    fontSize = 11.sp,
+                    color = TabsMuted,
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = if (g.collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
+                    contentDescription = if (g.collapsed) tr("باز کردن گروه", "Open group") else tr("بستن گروه", "Close group"),
+                    tint = color,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
     }
 }
