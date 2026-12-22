@@ -1,0 +1,34 @@
+name: Verify Published APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Download published APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p verify
+          curl -fsSL -o verify/Kaveh-0.2.0.apk "https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-0.2.0.apk"
+          echo "sha256: $(sha256sum verify/Kaveh-0.2.0.apk | cut -d' ' -f1)"
+          echo "704681369161deb68860cedc8bd2f78999fad8d4e2c20e20416c786e3e67dbdb  verify/Kaveh-0.2.0.apk" | sha256sum -c -
+
+      - name: Verify signature and package with Android build-tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          echo "build-tools: $BT"
+          "$BT/apksigner" verify --verbose --print-certs verify/Kaveh-0.2.0.apk
+          "$BT/aapt2" dump badging verify/Kaveh-0.2.0.apk | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)"
+          "$BT/zipalign" -c -v 4 verify/Kaveh-0.2.0.apk | tail -2
