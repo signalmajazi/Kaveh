@@ -334,7 +334,7 @@ fun TorSpaceScreen(nav: NavState) {
                             text = level.title,
                             selected = tor.securityLevel == level,
                             onClick = {
-                                tor.setSecurityLevel(level)
+                                tor.updateSecurityLevel(level)
                                 toast("سطح امنیت برای صفحه‌های بعدی اعمال می‌شود.")
                             },
                         )

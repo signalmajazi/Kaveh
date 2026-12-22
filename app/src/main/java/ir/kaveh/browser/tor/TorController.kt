@@ -85,7 +85,7 @@ class TorController(private val context: Context) {
         prefs.edit().putBoolean(KEY_UNLOCKED, true).apply()
     }
 
-    fun setSecurityLevel(level: TorSecurityLevel) {
+    fun updateSecurityLevel(level: TorSecurityLevel) {
         securityLevel = level
         prefs.edit().putString(KEY_SECURITY, level.name).apply()
     }

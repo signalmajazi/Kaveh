@@ -105,25 +105,25 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         title = "مسدودسازی تبلیغات و ردیاب‌ها",
                         subtitle = "بیش از ۳۰ هزار دامنهٔ تبلیغاتی مسدود می‌شود",
                         checked = store.adBlockEnabled,
-                        onCheckedChange = { store.setAdBlockEnabled(it) },
+                        onCheckedChange = { store.updateAdBlockEnabled(it) },
                     )
                     SwitchRow(
                         title = "ذخیرهٔ تاریخچه",
                         checked = store.saveHistory,
-                        onCheckedChange = { store.setSaveHistory(it) },
+                        onCheckedChange = { store.updateSaveHistory(it) },
                     )
                     SwitchRow(
                         title = "پاک‌کردن هنگام خروج",
                         subtitle = "با بستن کامل برنامه، داده‌های مرور و تاریخچه پاک می‌شوند",
                         checked = store.clearOnExit,
-                        onCheckedChange = { store.setClearOnExit(it) },
+                        onCheckedChange = { store.updateClearOnExit(it) },
                     )
                     SwitchRow(
                         title = "کاهش مصرف داده",
                         subtitle = "تصاویر به‌صورت خودکار بارگذاری نمی‌شوند",
                         checked = store.dataSaver,
                         onCheckedChange = {
-                            store.setDataSaver(it)
+                            store.updateDataSaver(it)
                             tabs.applySettingsToAll()
                         },
                     )
@@ -132,7 +132,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         subtitle = "نمایش سایت‌ها با نمای رایانه",
                         checked = store.desktopMode,
                         onCheckedChange = {
-                            store.setDesktopMode(it)
+                            store.updateDesktopMode(it)
                             tabs.applySettingsToAll()
                         },
                     )

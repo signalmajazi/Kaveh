@@ -562,7 +562,7 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
                             SwitchRow(
                                 title = "مسدودسازی تبلیغات",
                                 checked = store.adBlockEnabled,
-                                onCheckedChange = { store.setAdBlockEnabled(it) },
+                                onCheckedChange = { store.updateAdBlockEnabled(it) },
                             )
                         }
                     }
@@ -572,7 +572,7 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
                                 title = "حالت دسکتاپ",
                                 checked = store.desktopMode,
                                 onCheckedChange = {
-                                    store.setDesktopMode(it)
+                                    store.updateDesktopMode(it)
                                     tabs.applySettingsToAll()
                                 },
                             )
@@ -585,7 +585,7 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
                                 subtitle = "تصاویر خودکار بارگذاری نمی‌شوند",
                                 checked = store.dataSaver,
                                 onCheckedChange = {
-                                    store.setDataSaver(it)
+                                    store.updateDataSaver(it)
                                     tabs.applySettingsToAll()
                                 },
                             )

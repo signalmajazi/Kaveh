@@ -50,27 +50,27 @@ class BrowserStore(context: Context) {
 
     // ---------------------------------------------------------------- settings toggles
 
-    fun setAdBlockEnabled(value: Boolean) {
+    fun updateAdBlockEnabled(value: Boolean) {
         adBlockEnabled = value
         prefs.edit().putBoolean(KEY_ADBLOCK, value).apply()
     }
 
-    fun setSaveHistory(value: Boolean) {
+    fun updateSaveHistory(value: Boolean) {
         saveHistory = value
         prefs.edit().putBoolean(KEY_SAVE_HISTORY, value).apply()
     }
 
-    fun setClearOnExit(value: Boolean) {
+    fun updateClearOnExit(value: Boolean) {
         clearOnExit = value
         prefs.edit().putBoolean(KEY_CLEAR_ON_EXIT, value).apply()
     }
 
-    fun setDataSaver(value: Boolean) {
+    fun updateDataSaver(value: Boolean) {
         dataSaver = value
         prefs.edit().putBoolean(KEY_DATA_SAVER, value).apply()
     }
 
-    fun setDesktopMode(value: Boolean) {
+    fun updateDesktopMode(value: Boolean) {
         desktopMode = value
         prefs.edit().putBoolean(KEY_DESKTOP_MODE, value).apply()
     }
