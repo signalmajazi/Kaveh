@@ -57,6 +57,9 @@ jobs:
               echo "::warning::Transient repository/network failure (attempt $attempt); retrying..."
               sleep $((attempt * 30))
             else
+              grep -E "^e: |error:|What went wrong|FAILED|Caused by" "$LOG" | head -8 | while IFS= read -r line; do
+                echo "::error::${line:0:900}"
+              done
               exit 1
             fi
           done
@@ -83,6 +86,9 @@ jobs:
               echo "::warning::Transient repository/network failure (attempt $attempt); retrying..."
               sleep $((attempt * 30))
             else
+              grep -E "^e: |error:|What went wrong|FAILED|Caused by" "$LOG" | head -8 | while IFS= read -r line; do
+                echo "::error::${line:0:900}"
+              done
               exit 1
             fi
           done
