@@ -34,6 +34,7 @@ import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
 import ir.kaveh.browser.ui.components.ScreenTopBar
+import ir.kaveh.browser.ui.components.backdropTextShadow
 import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.ui.theme.kavehFontFamily
@@ -136,8 +137,8 @@ fun PopularSitesScreen(nav: NavState, tabs: TabManager) {
                         "سایت‌های پرکاربرد ایرانی در یک نگاه؛ بدون نیاز به جست‌وجو.",
                         "Frequently used Iranian sites at a glance, without searching.",
                     ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(shadow = backdropTextShadow()),
+                    color = p.backdropTextMuted,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 )
                 Spacer(Modifier.height(18.dp))

@@ -70,6 +70,7 @@ import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.components.ScreenTopBar
 import ir.kaveh.browser.ui.components.SectionTitle
 import ir.kaveh.browser.ui.components.SwitchRow
+import ir.kaveh.browser.ui.components.backdropTextShadow
 import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.ui.theme.BackdropScene
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
@@ -165,8 +166,8 @@ fun ThemeStudioScreen(nav: NavState) {
                         "پس‌زمینه‌های آماده مثل تصویر روزانهٔ بینگ؛ یکی را انتخاب کنید یا عکس خودتان را بگذارید.",
                         "Built-in backdrops like Bing's daily picture; pick one or use your own photo.",
                     ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(shadow = backdropTextShadow()),
+                    color = p.backdropTextMuted,
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(
@@ -317,8 +318,8 @@ fun ThemeStudioScreen(nav: NavState) {
                 SectionTitle(text = tr("رنگ‌ها", "Colors"))
                 Text(
                     text = tr("رنگ اصلی", "Primary color"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(shadow = backdropTextShadow()),
+                    color = p.backdropTextMuted,
                 )
                 Spacer(Modifier.height(6.dp))
                 SwatchRow(
@@ -331,8 +332,8 @@ fun ThemeStudioScreen(nav: NavState) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = tr("رنگ دوم", "Secondary color"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(shadow = backdropTextShadow()),
+                    color = p.backdropTextMuted,
                 )
                 Spacer(Modifier.height(6.dp))
                 SwatchRow(

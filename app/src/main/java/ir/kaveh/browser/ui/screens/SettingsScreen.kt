@@ -84,6 +84,7 @@ import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.components.ScreenTopBar
 import ir.kaveh.browser.ui.components.SectionTitle
 import ir.kaveh.browser.ui.components.SwitchRow
+import ir.kaveh.browser.ui.components.backdropTextShadow
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.util.JalaliDate
 import ir.kaveh.browser.ui.i18n.tr
@@ -323,8 +324,8 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         "موتور فعال: ${store.searchEngine().name}",
                         "Active engine: ${store.searchEngine().name}",
                     ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(shadow = backdropTextShadow()),
+                    color = p.backdropTextMuted,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                 )
 
@@ -600,8 +601,8 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         "The password is stored only as a PBKDF2 hash on this device, and the lock " +
                             "re-engages when the app goes to the background.",
                     ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(shadow = backdropTextShadow()),
+                    color = p.backdropTextMuted,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                 )
 

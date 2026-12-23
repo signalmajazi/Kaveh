@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -354,10 +355,10 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                             group = group,
                             ordered = ordered,
                             manager = tabs,
-                            activeId = tabs.activeTabId,
-                            onOpen = { openBrowserOn(it) },
-                            onClose = { tabs.closeTab(it.id) },
-                            onTabMenu = { tabMenuFor = it.id },
+                            onOpenGroup = {
+                                tabs.capturePreview()
+                                nav.openGroup(group.id)
+                            },
                             onGroupMenu = { groupOptionsFor = group.id },
                         )
                         Spacer(Modifier.height(12.dp))
@@ -445,7 +446,10 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
             GroupBar(
                 groups = tabs.groups.toList(),
                 counts = tabs.groups.associate { it.id to tabs.tabsInGroup(it.id).size },
-                onToggle = { tabs.toggleGroupCollapsed(it) },
+                onToggle = { gid ->
+                    tabs.capturePreview()
+                    nav.openGroup(gid)
+                },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = 12.dp)
@@ -942,7 +946,7 @@ private fun SectionHeader(icon: ImageVector, title: String, count: Int) {
 }
 
 @Composable
-private fun TabGrid(
+internal fun TabGrid(
     tabs: List<Pair<BrowserTab, Int>>,
     manager: TabManager,
     activeId: String?,
@@ -1281,34 +1285,32 @@ private fun GroupSection(
     group: TabGroup,
     ordered: List<Pair<BrowserTab, Int>>,
     manager: TabManager,
-    activeId: String?,
-    onOpen: (BrowserTab) -> Unit,
-    onClose: (BrowserTab) -> Unit,
-    onTabMenu: (BrowserTab) -> Unit,
+    onOpenGroup: () -> Unit,
     onGroupMenu: () -> Unit,
 ) {
     val color = groupColor(group.colorIndex)
     val shape = RoundedCornerShape(20.dp)
+    val ink = TabsInk
+    val muted = TabsMuted
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(color.copy(alpha = 0.10f))
-            .border(1.dp, color.copy(alpha = 0.30f), shape)
-            .padding(8.dp),
+            .background(color.copy(alpha = 0.14f))
+            .border(1.5.dp, color.copy(alpha = 0.55f), shape)
+            .clickable { onOpenGroup() }
+            .padding(10.dp),
     ) {
+        // Chrome-style group card: colour strip, group name, tab count and a row of previews.
+        // Tapping the card opens the group's own page instead of expanding it in place.
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .clickable { manager.toggleGroupCollapsed(group.id) }
-                .padding(horizontal = 6.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 13.dp, height = 22.dp)
-                    .clip(RoundedCornerShape(5.dp))
+                    .size(width = 8.dp, height = 22.dp)
+                    .clip(RoundedCornerShape(4.dp))
                     .background(color),
             )
             Spacer(Modifier.width(9.dp))
@@ -1316,7 +1318,7 @@ private fun GroupSection(
                 text = group.name,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = ChromeInk,
+                color = ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -1327,15 +1329,9 @@ private fun GroupSection(
                     if (ordered.size == 1) "1 tab" else "${ordered.size} tabs",
                 ),
                 fontSize = 11.5.sp,
-                color = TabsMuted,
+                color = muted,
             )
             Spacer(Modifier.width(4.dp))
-            Icon(
-                imageVector = if (group.collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
-                contentDescription = if (group.collapsed) tr("باز کردن گروه", "Open group") else tr("بستن گروه", "Close group"),
-                tint = Color(0xFF3C4043),
-                modifier = Modifier.size(22.dp),
-            )
             Box(
                 modifier = Modifier
                     .size(30.dp)
@@ -1346,37 +1342,72 @@ private fun GroupSection(
                 Icon(
                     painter = painterResource(R.drawable.ic_kv_menu),
                     contentDescription = tr("گزینه‌های گروه", "Group options"),
-                    tint = Color(0xFF3C4043),
-                    modifier = Modifier.size(18.dp),
+                    tint = ink,
+                    modifier = Modifier.size(17.dp),
                 )
             }
         }
-        if (!group.collapsed) {
-            Spacer(Modifier.height(6.dp))
-            if (ordered.isEmpty()) {
-                Text(
-                    text = tr(
-                        "این گروه هنوز تبی ندارد. از منوی گروه «تب جدید در گروه» را انتخاب کنید.",
-                        "This group has no tabs yet. Choose \"New tab in group\" from the group menu.",
-                    ),
-                    fontSize = 12.5.sp,
-                    color = TabsMuted,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                )
-            } else {
-                TabGrid(
-                    tabs = ordered,
-                    manager = manager,
-                    activeId = activeId,
-                    onOpen = onOpen,
-                    onClose = onClose,
-                    onMenu = onTabMenu,
-                    groupColor = color,
-                )
+        if (ordered.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ordered.take(6).forEach { (tab, _) ->
+                    GroupPreviewCard(tab = tab, preview = manager.previewOf(tab.id), color = color)
+                }
             }
         }
     }
 }
+
+/** Small page preview shown inside a tab-group card in the tab switcher. */
+@Composable
+private fun GroupPreviewCard(tab: BrowserTab, preview: Bitmap?, color: Color) {
+    val shape = RoundedCornerShape(12.dp)
+    val title = tab.title.ifBlank {
+        if (tab.isNewTabPage || tab.url.isBlank()) tr("صفحهٔ جدید", "New page")
+        else UrlUtils.hostOf(tab.url) ?: tab.url
+    }
+    val image = remember(preview) { preview?.asImageBitmap() }
+    Column(
+        modifier = Modifier
+            .size(width = 96.dp, height = 78.dp)
+            .clip(shape)
+            .background(Color.White)
+            .border(1.dp, color.copy(alpha = 0.45f), shape),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .background(color.copy(alpha = 0.10f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (image != null) {
+                Image(
+                    bitmap = image,
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                KavehLogo(size = 22.dp)
+            }
+        }
+        Text(
+            text = title,
+            fontSize = 9.5.sp,
+            color = Color(0xFF1F2933),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
+        )
+    }
+}
+
 
 // -------------------------------------------------------------------- undo bar & empty
 
@@ -1470,7 +1501,7 @@ private fun EmptyTabsState(
 // -------------------------------------------------------------------- dialogs
 
 @Composable
-private fun TabMenuDialog(
+internal fun TabMenuDialog(
     tabId: String,
     tabs: TabManager,
     onOpen: () -> Unit,
@@ -1762,10 +1793,10 @@ private fun GroupBar(
             Row(
                 modifier = Modifier
                     .clip(shape)
-                    .background(Color.White)
-                    .border(1.5.dp, color, shape)
+                    .background(color.copy(alpha = 0.18f))
+                    .border(1.dp, color.copy(alpha = 0.55f), shape)
                     .clickable { onToggle(g.id) }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .padding(horizontal = 11.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -1790,12 +1821,16 @@ private fun GroupBar(
                     fontSize = 11.sp,
                     color = TabsMuted,
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(3.dp))
                 Icon(
-                    imageVector = if (g.collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
-                    contentDescription = if (g.collapsed) tr("باز کردن گروه", "Open group") else tr("بستن گروه", "Close group"),
+                    imageVector = if (App.store.language == "en") {
+                        Icons.AutoMirrored.Outlined.ArrowForward
+                    } else {
+                        Icons.AutoMirrored.Outlined.ArrowBack
+                    },
+                    contentDescription = tr("باز کردن صفحهٔ گروه", "Open group page"),
                     tint = color,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(15.dp),
                 )
             }
         }

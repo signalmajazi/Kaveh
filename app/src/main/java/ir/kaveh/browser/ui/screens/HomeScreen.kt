@@ -83,6 +83,7 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
     val context = LocalContext.current
     val tor = App.tor
     var showMenu by remember { mutableStateOf(false) }
+    var showCreateGroup by remember { mutableStateOf(false) }
 
     fun openSupport() {
         if (!Support.openEmail(context)) {
@@ -96,13 +97,24 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
 
     fun openNewTab(isPrivate: Boolean) {
         tabs.capturePreview()
-        tabs.newTab(null, isPrivate = isPrivate)
+        // New tabs stay inside the active tab's group (Chrome behaviour); private tabs never do.
+        val groupId = if (isPrivate) null else tabs.activeTab?.groupId
+        tabs.newTab(null, isPrivate = isPrivate, groupId = groupId)
+        nav.go(KavehScreen.BROWSER)
+    }
+
+    fun openInGroup(url: String) {
+        tabs.capturePreview()
+        tabs.newTab(url, groupId = tabs.activeTab?.groupId)
         nav.go(KavehScreen.BROWSER)
     }
 
     run {
         val p = LocalKavehPalette.current
-        BackHandler(enabled = showMenu) { showMenu = false }
+        BackHandler(enabled = showMenu || showCreateGroup) {
+            showMenu = false
+            showCreateGroup = false
+        }
 
         Box(
             modifier = Modifier
@@ -112,10 +124,7 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
             Column(modifier = Modifier.fillMaxSize()) {
                 ChromeStartPage(
                     nav = nav,
-                    onOpenUrl = { url ->
-                        tabs.newTab(url)
-                        nav.go(KavehScreen.BROWSER)
-                    },
+                    onOpenUrl = { url -> openInGroup(url) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
@@ -139,6 +148,27 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                     },
                 )
 
+                // Chrome-style group chips above the bottom bar: tap opens the group's own page,
+                // "+" creates a group right here with the current tab inside it.
+                if (tabs.groups.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(p.glassStrong),
+                    ) {
+                        GroupChipStrip(
+                            groups = tabs.groups.toList(),
+                            counts = tabs.groups.associate { g -> g.id to tabs.tabs.count { it.groupId == g.id } },
+                            activeGroupId = tabs.activeTab?.groupId,
+                            onOpenGroup = { gid ->
+                                tabs.capturePreview()
+                                nav.openGroup(gid)
+                            },
+                            onCreateGroup = { showCreateGroup = true },
+                        )
+                    }
+                }
+
                 HomeBottomBar(
                     tabCount = tabs.tabs.size,
                     onMenu = { showMenu = true },
@@ -148,6 +178,19 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                     },
                     onNewTab = { openNewTab(isPrivate = false) },
                     onHome = { },
+                )
+            }
+
+            if (showCreateGroup) {
+                CreateGroupDialog(
+                    onDismiss = { showCreateGroup = false },
+                    onCreate = { name, colorIndex ->
+                        val group = tabs.createGroup(name, colorIndex)
+                        val current = tabs.activeTab
+                        if (current != null && !current.isPrivate) tabs.addTabToGroup(current.id, group.id)
+                        tabs.setGroupCollapsed(group.id, false)
+                        showCreateGroup = false
+                    },
                 )
             }
 

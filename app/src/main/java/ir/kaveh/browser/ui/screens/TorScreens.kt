@@ -60,6 +60,7 @@ import ir.kaveh.browser.ui.components.OptionChip
 import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.components.ScreenTopBar
 import ir.kaveh.browser.ui.components.SectionTitle
+import ir.kaveh.browser.ui.components.backdropTextShadow
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 
 @Composable
@@ -388,8 +389,8 @@ fun TorSpaceScreen(nav: NavState) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = tor.securityLevel.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(shadow = backdropTextShadow()),
+                    color = p.backdropTextMuted,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
 
@@ -500,8 +501,8 @@ fun TorSpaceScreen(nav: NavState) {
                         "Disabling disconnects the proxy, closes all tabs and clears browsing data, deletes " +
                             "the proxy address and Tor settings, and hides this space until it is enabled again.",
                     ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = p.textMuted,
+                    style = MaterialTheme.typography.labelSmall.copy(shadow = backdropTextShadow()),
+                    color = p.backdropTextMuted,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
                 Spacer(Modifier.height(24.dp))

@@ -138,6 +138,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
     var address by remember { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
     var showGroupPicker by remember { mutableStateOf(false) }
+    var showCreateGroup by remember { mutableStateOf(false) }
     var showFind by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
     var readerLoading by remember { mutableStateOf(false) }
@@ -176,8 +177,9 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
     BackHandler(enabled = showMenu) {
         showMenu = false
     }
-    BackHandler(enabled = showGroupPicker) {
+    BackHandler(enabled = showGroupPicker || showCreateGroup) {
         showGroupPicker = false
+        showCreateGroup = false
     }
     BackHandler(enabled = showFind) {
         showFind = false
@@ -266,8 +268,6 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
                 .imePadding(),
         ) {
             // ------------------------------------------------------------ compact top bar
@@ -275,6 +275,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(p.glassStrong)
+                    .statusBarsPadding()
                     .padding(horizontal = 2.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -513,7 +514,8 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     .weight(1f)
                     .fillMaxWidth()
                     .clipToBounds()
-                    .background(Color.White),
+                    .background(Color.White)
+                    .then(if (showBottomBar) Modifier else Modifier.navigationBarsPadding()),
             ) {
                 val liveTab = tabs.activeTab
                 if (liveTab != null) {
@@ -587,53 +589,19 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
             }
 
             // ---------------------------------------------------------- tab groups strip
-            // Groups sit at the bottom of the page (like Chrome's tab-group bar) so the user can
-            // jump between them and the highlight story without opening the tab switcher.
-            val browserGroups = tabs.groups
-            if (browserGroups.isNotEmpty()) {
-                val activeGroupId = tabs.activeTab?.groupId
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(NtpBackground)
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    browserGroups.forEach { group ->
-                        val color = groupColor(group.colorIndex)
-                        val active = group.id == activeGroupId
-                        val count = tabs.tabs.count { it.groupId == group.id }
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(if (active) color else color.copy(alpha = 0.22f))
-                                .border(if (active) 2.dp else 1.dp, color, CircleShape)
-                                .clickable {
-                                    tabs.capturePreview()
-                                    tabs.setGroupCollapsed(group.id, false)
-                                    val first = tabs.tabsInGroup(group.id).firstOrNull()
-                                    if (first != null) {
-                                        tabs.selectTab(first.id)
-                                        nav.replace(KavehScreen.BROWSER)
-                                    } else {
-                                        toast(tr("این گروه خالی است", "This group is empty"))
-                                    }
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = if (count > 0) count.toString() else group.name.take(1),
-                                color = if (active) Color.White else color,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-                }
-            }
+            // Chrome-style group chips stay visible on every page (including the built-in
+            // search page) so a group can be opened or created without leaving the page.
+            GroupChipStrip(
+                groups = tabs.groups.toList(),
+                counts = tabs.groups.associate { it.id to tabs.tabs.count { t -> t.groupId == it.id } },
+                activeGroupId = tabs.activeTab?.groupId,
+                onOpenGroup = { gid ->
+                    tabs.capturePreview()
+                    nav.openGroup(gid)
+                },
+                onCreateGroup = { showCreateGroup = true },
+                modifier = Modifier.background(NtpBackground),
+            )
 
             // ---------------------------------------------------------------- bottom bar
             if (showBottomBar) {
@@ -642,6 +610,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(NtpBackground)
+                        .navigationBarsPadding()
                         .padding(horizontal = 8.dp)
                         .height(46.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -655,7 +624,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     }
                     ChromeBottomSlot(onClick = {
                         tabs.capturePreview()
-                        tabs.newTab()
+                        tabs.newTab(null, groupId = tabs.activeTab?.groupId)
                         nav.replace(KavehScreen.BROWSER)
                     }) {
                         ChromeBottomIcon(painterResource(R.drawable.ic_kv_plus), tr("تب جدید", "New tab"), barInk)
@@ -792,7 +761,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             title = tr("تب جدید", "New tab"),
                             onClick = {
                                 showMenu = false
-                                tabs.newTab()
+                                tabs.newTab(null, groupId = tabs.activeTab?.groupId)
                             },
                         )
                         MenuItem(
@@ -1007,6 +976,20 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                 tabs = tabs,
                 target = linkTarget,
                 onDismiss = { tabs.dismissLinkMenu() },
+            )
+        }
+
+        // ---------------------------------------------------------------- create group
+        if (showCreateGroup) {
+            CreateGroupDialog(
+                onDismiss = { showCreateGroup = false },
+                onCreate = { name, colorIndex ->
+                    val group = tabs.createGroup(name, colorIndex)
+                    val cur = tabs.activeTab
+                    if (cur != null && !cur.isPrivate) tabs.addTabToGroup(cur.id, group.id)
+                    tabs.setGroupCollapsed(group.id, false)
+                    showCreateGroup = false
+                },
             )
         }
 

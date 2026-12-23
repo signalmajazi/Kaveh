@@ -54,6 +54,12 @@ data class KavehPalette(
     val onAccent: Color,
     val text: Color,
     val textMuted: Color,
+    /** True when a photo/scene backdrop is painted behind the screen (titles switch to white). */
+    val onBackdrop: Boolean = false,
+    /** Text color for headings/labels that sit directly on the backdrop, never on a card. */
+    val backdropText: Color = text,
+    /** Muted variant of [backdropText]. */
+    val backdropTextMuted: Color = textMuted,
     val glass: Color,
     val glassStrong: Color,
     val border: Color,
@@ -120,6 +126,7 @@ val ChromeLightPalette = KavehPalette(
 private fun buildPalette(config: ThemeConfig, dark: Boolean): KavehPalette {
     val accent = Color(config.accent)
     val accent2 = Color(config.accent2)
+    val onBackdrop = config.hasBackdrop
     return if (dark) {
         KavehPalette(
             dark = true,
@@ -128,6 +135,9 @@ private fun buildPalette(config: ThemeConfig, dark: Boolean): KavehPalette {
             onAccent = Color(0xFF04121C),
             text = Color(0xFFF3F7FB),
             textMuted = Color(0xFFF3F7FB).copy(alpha = 0.68f),
+            onBackdrop = onBackdrop,
+            backdropText = Color.White,
+            backdropTextMuted = Color.White.copy(alpha = 0.86f),
             glass = Color.White.copy(alpha = (config.glassAlpha * 0.16f).coerceIn(0.05f, 0.28f)),
             glassStrong = Color(0xFF0E1B2C).copy(alpha = 0.94f),
             border = Color.White.copy(alpha = 0.16f),
@@ -147,6 +157,9 @@ private fun buildPalette(config: ThemeConfig, dark: Boolean): KavehPalette {
             onAccent = Color.White,
             text = Color(0xFF0D1B2A),
             textMuted = Color(0xFF0D1B2A).copy(alpha = 0.62f),
+            onBackdrop = onBackdrop,
+            backdropText = if (onBackdrop) Color.White else Color(0xFF0D1B2A),
+            backdropTextMuted = if (onBackdrop) Color.White.copy(alpha = 0.88f) else Color(0xFF0D1B2A).copy(alpha = 0.62f),
             glass = Color.White.copy(alpha = config.glassAlpha.coerceIn(0.55f, 0.95f)),
             glassStrong = Color.White.copy(alpha = 0.96f),
             border = Color.White.copy(alpha = 0.70f),
@@ -316,10 +329,26 @@ fun KavehBackground(config: ThemeConfig) {
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.Black.copy(alpha = if (p.dark) 0.30f else 0.10f),
+                                Color.Black.copy(alpha = if (p.dark) 0.34f else 0.30f),
                                 Color.Transparent,
                                 p.bgBase.copy(alpha = if (p.dark) 0.35f else 0.18f),
                             ),
+                        ),
+                    ),
+            )
+        }
+        // Extra scrim across the status bar / top-bar area: white backdrop titles need contrast
+        // even on bright winter photos.
+        if (!config.backgroundUri.isNullOrBlank() || scene != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = if (p.dark) 0.42f else 0.44f),
+                            0.16f to Color.Black.copy(alpha = if (p.dark) 0.16f else 0.18f),
+                            0.32f to Color.Transparent,
+                            1f to Color.Transparent,
                         ),
                     ),
             )

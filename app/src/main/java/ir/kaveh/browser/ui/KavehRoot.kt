@@ -30,6 +30,7 @@ import ir.kaveh.browser.ui.screens.AiScreen
 import ir.kaveh.browser.ui.screens.BookmarksScreen
 import ir.kaveh.browser.ui.screens.BrowserScreen
 import ir.kaveh.browser.ui.screens.DownloadsScreen
+import ir.kaveh.browser.ui.screens.GroupScreen
 import ir.kaveh.browser.ui.screens.HistoryScreen
 import ir.kaveh.browser.ui.screens.HomeScreen
 import ir.kaveh.browser.ui.screens.LockScreen
@@ -52,6 +53,7 @@ enum class KavehScreen {
     HOME,
     BROWSER,
     TABS,
+    GROUP,
     BOOKMARKS,
     HISTORY,
     DOWNLOADS,
@@ -76,6 +78,17 @@ class NavState {
 
     /** Pre-filled question passed from smart search on the home screen to the AI screen. */
     var aiQuery by mutableStateOf("")
+
+    /** Which tab group the dedicated [KavehScreen.GROUP] page is showing. */
+    var groupId by mutableStateOf<String?>(null)
+
+    /** Opens the dedicated page for a tab group (like Chrome's group view). */
+    fun openGroup(id: String) {
+        groupId = id
+        if (current == KavehScreen.GROUP) return
+        stack.add(current)
+        current = KavehScreen.GROUP
+    }
 
     fun go(screen: KavehScreen) {
         if (screen == current) return
@@ -158,9 +171,15 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
             !AppLockState.privateUnlocked &&
             (nav.current == KavehScreen.BROWSER || nav.current == KavehScreen.TABS)
 
-        // Home, the browser and the tab switcher always use the light Chrome-like palette;
-        // Chrome-style pages keep dark status-bar icons.
-        val lightBars = !palette.dark
+        // The browser's own toolbar is light in light mode (it paints under the status bar), so
+        // its system icons stay dark there. Every other screen shows the themed backdrop behind
+        // the status bar; with a photo/scene backdrop the top area is dimmed for white titles,
+        // so the icons turn white too.
+        val lightBars = when {
+            nav.current == KavehScreen.BROWSER -> !palette.dark
+            config.hasBackdrop -> false
+            else -> !palette.dark
+        }
         SideEffect {
             val controller = WindowCompat.getInsetsController(activity.window, view)
             controller.isAppearanceLightStatusBars = lightBars
@@ -198,6 +217,7 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
                     KavehScreen.HOME -> HomeScreen(nav = nav, tabs = tabs)
                     KavehScreen.BROWSER -> BrowserScreen(activity = activity, nav = nav, tabs = tabs)
                     KavehScreen.TABS -> TabsScreen(nav = nav, tabs = tabs)
+                    KavehScreen.GROUP -> GroupScreen(nav = nav, tabs = tabs)
                     KavehScreen.BOOKMARKS -> BookmarksScreen(nav = nav, tabs = tabs)
                     KavehScreen.HISTORY -> HistoryScreen(nav = nav, tabs = tabs)
                     KavehScreen.DOWNLOADS -> DownloadsScreen(nav = nav)

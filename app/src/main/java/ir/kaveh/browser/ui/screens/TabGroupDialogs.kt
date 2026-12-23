@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Language
@@ -30,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,12 +41,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import android.widget.Toast
 import ir.kaveh.browser.App
+import ir.kaveh.browser.R
 import ir.kaveh.browser.data.SavedTab
 import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.browser.BrowserTab
@@ -53,6 +58,7 @@ import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.browser.UrlUtils
 import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
+import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.util.JalaliDate
 
@@ -76,9 +82,12 @@ fun ChromeDialogCard(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val p = LocalKavehPalette.current
+    val p = ChromeLightPalette
     Dialog(onDismissRequest = onDismiss) {
         val shape = RoundedCornerShape(26.dp)
+        // The card surface is always white, so its content is forced onto the light palette —
+        // otherwise dark themes would paint near-white text on white.
+        CompositionLocalProvider(LocalKavehPalette provides ChromeLightPalette) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -113,6 +122,7 @@ fun ChromeDialogCard(
             }
             Spacer(Modifier.height(12.dp))
             content()
+        }
         }
     }
 }
@@ -391,8 +401,7 @@ fun GroupOptionsDialog(
         Spacer(Modifier.height(10.dp))
         Text(
             text = tr(
-                "با حذف گروه‌بندی، تب‌ها باز می‌مانند و از گروه خارج می‌شوند. «بستن گروه» همهٔ " +
-                    tr("تب‌های داخل گروه را می‌بندد.", "closes the tabs inside the group."),
+                "با حذف گروه‌بندی، تب‌ها باز می‌مانند و از گروه خارج می‌شوند. «بستن گروه» همهٔ تب‌های داخل گروه را می‌بندد.",
                 "Ungrouping keeps the tabs open and removes them from the group. \"Close group\" " +
                     "closes every tab inside the group.",
             ),
@@ -525,6 +534,156 @@ private fun PickerRow(
                 contentDescription = tr("انتخاب‌شده", "Selected"),
                 tint = p.accent,
                 modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+
+/** Name + colour picker for creating a group straight from the search/browser page. */
+@Composable
+fun CreateGroupDialog(
+    onDismiss: () -> Unit,
+    onCreate: (name: String, colorIndex: Int) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var colorIndex by remember { mutableStateOf(0) }
+    ChromeDialogCard(title = tr("گروه جدید", "New group"), onDismiss = onDismiss) {
+        Text(
+            text = tr(
+                "تب فعلی داخل این گروه قرار می‌گیرد و تب‌های بعدی هم در همین گروه باز می‌شوند.",
+                "The current tab joins this group and new tabs open inside it too.",
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalKavehPalette.current.textMuted,
+        )
+        Spacer(Modifier.height(10.dp))
+        KavehTextField(
+            value = name,
+            onValueChange = { name = it },
+            placeholder = tr("نام گروه (مثلاً خرید)", "Group name (e.g. Shopping)"),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(10.dp))
+        ColorPickerRow(selected = colorIndex, onSelect = { colorIndex = it })
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PillButton(
+                text = tr("ساخت گروه", "Create group"),
+                modifier = Modifier.weight(1f),
+                onClick = { onCreate(name.trim(), colorIndex) },
+            )
+            PillButton(
+                text = tr("انصراف", "Cancel"),
+                filled = false,
+                modifier = Modifier.weight(1f),
+                onClick = onDismiss,
+            )
+        }
+    }
+}
+
+/**
+ * Chrome-style horizontal chip bar for tab groups: one coloured chip per group (tap opens the
+ * group's own page) plus a "+" chip to create a new group right on the current page.
+ */
+@Composable
+fun GroupChipStrip(
+    groups: List<TabGroup>,
+    counts: Map<String, Int>,
+    activeGroupId: String?,
+    onOpenGroup: (String) -> Unit,
+    onCreateGroup: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalKavehPalette.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        groups.forEach { g ->
+            val color = groupColor(g.colorIndex)
+            val active = g.id == activeGroupId
+            val shape = RoundedCornerShape(16.dp)
+            val count = counts[g.id] ?: 0
+            Row(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(if (active) color else color.copy(alpha = 0.16f))
+                    .border(1.dp, color.copy(alpha = if (active) 1f else 0.55f), shape)
+                    .clickable { onOpenGroup(g.id) }
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(if (active) Color.White else color),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = g.name,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (active) Color.White else p.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = JalaliDate.toPersianDigits(count.toString()),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (active) Color.White.copy(alpha = 0.85f) else color,
+                )
+                Spacer(Modifier.width(3.dp))
+                Icon(
+                    imageVector = Icons.Outlined.ChevronLeft,
+                    contentDescription = tr("باز کردن صفحهٔ گروه", "Open group page"),
+                    tint = if (active) Color.White else color,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        val addShape = RoundedCornerShape(16.dp)
+        Row(
+            modifier = Modifier
+                .clip(addShape)
+                .background(p.glassStrong)
+                .border(1.dp, p.border, addShape)
+                .clickable { onCreateGroup() }
+                .padding(horizontal = 11.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(p.accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_kv_plus),
+                    contentDescription = null,
+                    tint = p.accent,
+                    modifier = Modifier.size(12.dp),
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = tr("گروه جدید", "New group"),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = p.text,
             )
         }
     }

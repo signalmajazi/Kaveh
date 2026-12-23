@@ -178,7 +178,8 @@ class TabManager(private val activity: Activity) {
         val tab = BrowserTab(id, isPrivate, webView)
         tab.isTorSpace = App.tor.isArmed
         val parent = parentId?.let { pid -> tabs.firstOrNull { it.id == pid } }
-        val resolvedGroup = groupId ?: parent?.groupId
+        // Private tabs never join a regular tab group, whichever caller passes one.
+        val resolvedGroup = if (isPrivate) null else groupId ?: parent?.groupId
         if (resolvedGroup != null && groups.any { it.id == resolvedGroup }) {
             tab.groupId = resolvedGroup
             setGroupCollapsed(resolvedGroup, false)

@@ -35,8 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -72,6 +74,21 @@ fun GlassCard(
     Column(modifier = m.padding(contentPadding), content = content)
 }
 
+/** Soft shadow that keeps white backdrop titles legible over busy photos. */
+@Composable
+fun backdropTextShadow(): Shadow? {
+    val p = LocalKavehPalette.current
+    return if (p.onBackdrop) {
+        Shadow(
+            color = Color.Black.copy(alpha = 0.62f),
+            offset = Offset(0f, 2f),
+            blurRadius = 6f,
+        )
+    } else {
+        null
+    }
+}
+
 @Composable
 fun ScreenTopBar(
     title: String,
@@ -80,6 +97,7 @@ fun ScreenTopBar(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val p = LocalKavehPalette.current
+    val shadow = backdropTextShadow()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -97,17 +115,17 @@ fun ScreenTopBar(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.copy(shadow = shadow),
                 fontWeight = FontWeight.Bold,
-                color = p.text,
+                color = p.backdropText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(shadow = shadow),
+                    color = p.backdropTextMuted,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -204,6 +222,7 @@ fun PillButton(
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     val p = LocalKavehPalette.current
+    val shadow = backdropTextShadow()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -212,9 +231,9 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: (@Compos
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(shadow = shadow),
             fontWeight = FontWeight.Bold,
-            color = p.text,
+            color = p.backdropText,
             modifier = Modifier.weight(1f),
         )
         if (trailing != null) trailing()
@@ -455,6 +474,7 @@ fun AdSlot(
 @Composable
 fun EmptyState(icon: ImageVector, title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
     val p = LocalKavehPalette.current
+    val shadow = backdropTextShadow()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -473,17 +493,17 @@ fun EmptyState(icon: ImageVector, title: String, subtitle: String? = null, modif
         Spacer(Modifier.height(14.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(shadow = shadow),
             fontWeight = FontWeight.Bold,
-            color = p.text,
+            color = p.backdropText,
             textAlign = TextAlign.Center,
         )
         if (!subtitle.isNullOrBlank()) {
             Spacer(Modifier.height(6.dp))
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = p.textMuted,
+                style = MaterialTheme.typography.bodySmall.copy(shadow = shadow),
+                color = p.backdropTextMuted,
                 textAlign = TextAlign.Center,
             )
         }
