@@ -28,12 +28,12 @@
 
 یک فایل واحد برای همهٔ معماری‌ها (arm64-v8a، armeabi-v7a، x86، x86_64) و اندروید ۸ (API 26) به بالا:
 
-- لینک: `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.3.0.apk`
+- لینک: `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.3.1.apk`
 - شاخهٔ `apk-release` (اورفن؛ فقط APK و README)
-- ساخته‌شده از کامیت `a257987` شاخهٔ `main` (نسخهٔ 1.3.0، versionCode 13)
+- ساخته‌شده از کامیت `4bb20c0` شاخهٔ `main` (نسخهٔ 1.3.1، versionCode 14)
 - امضا: APK Signature Scheme v2، RSA-4096، گواهی `CN=ir.kaveh.bor, O=Kaveh, C=IR`
 - اثر انگشت SHA-256 گواهی: `39:CB:2D:50:7A:FE:3C:E1:75:6A:62:F5:84:BE:0E:C9:D6:E2:55:6B:08:58:4B:AC:68:C0:6C:65:54:10:A2:8D`
-- SHA-256 فایل APK: `1fcd7fb61240765e79a9d5cbdb5c1e10ad8aa34951bd597951d19adf164a6351`
+- SHA-256 فایل APK: `3021d0685cb71d0984b516f540fbe97d65a8427d26b43ffbc19b285a80ea435c`
 
 تأیید: امضای v2 این فایل با کلید و گواهی بالا (RSA-4096/SHA-256)، هش محتوای طبق الگوریتم apksig و اثر انگشت گواهی بررسی شده و درست است. ورک‌فلوی `verify-apk.yml` هم APK منتشرشده را با `apksigner`، `aapt2` و `zipalign` بررسی می‌کند.
 
