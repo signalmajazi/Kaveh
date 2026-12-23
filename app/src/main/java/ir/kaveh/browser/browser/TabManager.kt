@@ -828,7 +828,8 @@ class TabManager(private val activity: Activity) {
             allowUniversalAccessFromFileURLs = false
             @Suppress("DEPRECATION")
             saveFormData = false
-            geolocationEnabled = false
+            @Suppress("DEPRECATION")
+            setGeolocationEnabled(false)
             // Safe Browsing in Android WebView asks Google's service about visited URLs.
             // Kaveh already blocks ads/trackers locally and keeps browsing history on-device.
             safeBrowsingEnabled = false
