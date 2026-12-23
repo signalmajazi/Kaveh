@@ -84,6 +84,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -355,11 +356,15 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                             group = group,
                             ordered = ordered,
                             manager = tabs,
+                            activeId = tabs.activeTabId,
                             onOpenGroup = {
                                 tabs.capturePreview()
                                 nav.openGroup(group.id)
                             },
                             onGroupMenu = { groupOptionsFor = group.id },
+                            onOpenTab = { openBrowserOn(it) },
+                            onCloseTab = { tabs.closeTab(it.id) },
+                            onMenuTab = { tabMenuFor = it.id },
                         )
                         Spacer(Modifier.height(12.dp))
                     }
@@ -1123,21 +1128,21 @@ private fun TabCard(
 }
 
 @Composable
-private fun TabFavicon(tab: BrowserTab, fg: Color) {
+internal fun TabFavicon(tab: BrowserTab, fg: Color, size: Dp = 22.dp) {
     when {
         tab.isPrivate -> Icon(
             imageVector = Icons.Outlined.Lock,
             contentDescription = null,
             tint = fg,
-            modifier = Modifier.size(17.dp),
+            modifier = Modifier.size(size),
         )
         tab.isTorSpace -> Icon(
             imageVector = Icons.Outlined.Shield,
             contentDescription = null,
             tint = fg,
-            modifier = Modifier.size(17.dp),
+            modifier = Modifier.size(size),
         )
-        tab.isNewTabPage || tab.url.isBlank() -> KavehLogo(size = 22.dp)
+        tab.isNewTabPage || tab.url.isBlank() -> KavehLogo(size = size)
         else -> {
             val host = UrlUtils.hostOf(tab.url) ?: tab.url
             val toneList = listOf(
@@ -1153,7 +1158,7 @@ private fun TabFavicon(tab: BrowserTab, fg: Color) {
             val letter = host.removePrefix("www.").trim().take(1).uppercase().ifEmpty { "•" }
             Box(
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(size)
                     .clip(CircleShape)
                     .background(tone),
                 contentAlignment = Alignment.Center,
@@ -1161,7 +1166,7 @@ private fun TabFavicon(tab: BrowserTab, fg: Color) {
                 Text(
                     text = letter,
                     color = Color.White,
-                    fontSize = 11.sp,
+                    fontSize = (size.value * 0.5f).sp,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -1280,43 +1285,51 @@ private fun PagePlaceholder(host: String, private: Boolean, tor: Boolean) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GroupSection(
     group: TabGroup,
     ordered: List<Pair<BrowserTab, Int>>,
     manager: TabManager,
+    activeId: String?,
     onOpenGroup: () -> Unit,
     onGroupMenu: () -> Unit,
+    onOpenTab: (BrowserTab) -> Unit,
+    onCloseTab: (BrowserTab) -> Unit,
+    onMenuTab: (BrowserTab) -> Unit,
 ) {
     val color = groupColor(group.colorIndex)
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
     val ink = TabsInk
     val muted = TabsMuted
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(color.copy(alpha = 0.14f))
-            .border(1.5.dp, color.copy(alpha = 0.55f), shape)
-            .clickable { onOpenGroup() }
+            .background(color.copy(alpha = 0.13f))
+            .border(1.5.dp, color.copy(alpha = 0.5f), shape)
             .padding(10.dp),
     ) {
-        // Chrome-style group card: colour strip, group name, tab count and a row of previews.
-        // Tapping the card opens the group's own page instead of expanding it in place.
+        // مثل کروم: سربرگ گروه (با نقطهٔ رنگی، نام و شمار تب‌ها) و زیر آن تب‌های گروه
+        // در دو ستون کنار هم، نه یک ردیف افقی کوچک.
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .combinedClickable(onClick = onOpenGroup)
+                .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 8.dp, height = 22.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .size(13.dp)
+                    .clip(CircleShape)
                     .background(color),
             )
             Spacer(Modifier.width(9.dp))
             Text(
                 text = group.name,
-                fontSize = 14.5.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = ink,
                 maxLines = 1,
@@ -1336,7 +1349,7 @@ private fun GroupSection(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(CircleShape)
-                    .clickable { onGroupMenu() },
+                    .combinedClickable(onClick = onGroupMenu),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1349,16 +1362,14 @@ private fun GroupSection(
         }
         if (ordered.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ordered.take(6).forEach { (tab, _) ->
-                    GroupPreviewCard(tab = tab, preview = manager.previewOf(tab.id), color = color)
-                }
-            }
+            TabGrid(
+                tabs = ordered,
+                manager = manager,
+                activeId = activeId,
+                onOpen = onOpenTab,
+                onClose = onCloseTab,
+                onMenu = onMenuTab,
+            )
         }
     }
 }

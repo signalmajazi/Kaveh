@@ -276,7 +276,8 @@ fun LinkMenuSheet(
     actions += LinkAction(R.drawable.ic_kv_open_new, tr("باز کردن در زبانهٔ جدید", "Open in new tab")) {
         onDismiss()
         tabs.dismissLinkMenu()
-        tabs.newTab(url)
+        // مثل کروم، باز کردن پیوند در زبانهٔ جدید از داخل گروه، تب را در همان گروه می‌سازد.
+        tabs.newTab(url, groupId = tabs.activeTab?.groupId)
         goBrowser()
     }
     actions += LinkAction(R.drawable.ic_kv_incognito, tr("باز کردن در زبانهٔ ناشناس", "Open in private tab")) {

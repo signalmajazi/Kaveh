@@ -816,7 +816,9 @@ class TabManager(private val activity: Activity) {
             mediaPlaybackRequiresUserGesture = true
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
+            // مثل کروم: پیوندهای «باز شدن در پنجرهٔ جدید» به‌جای باز شدن در همین صفحه،
+            // به‌صورت تب بعدی همان گروه باز می‌شوند (در onCreateWindow مدیریت می‌شود).
+            setSupportMultipleWindows(true)
             cacheMode = WebSettings.LOAD_DEFAULT
             userAgentString = defaultUserAgent
             // Privacy hardening: a browser renders remote pages, it never needs local files,
@@ -966,6 +968,27 @@ class TabManager(private val activity: Activity) {
         }
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onCreateWindow(
+                view: WebView,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: Message,
+            ): Boolean {
+                // مثل کروم: صفحه‌ای که در پنجرهٔ جدید باز می‌شود، به‌عنوان تب بعدی همان گروه
+                // (کنار تب‌های قبلی) باز می‌شود و در همان صفحه جای تب فعلی را نمی‌گیرد.
+                val owner = tabs.firstOrNull { it.webView === view } ?: return false
+                capturePreview(owner)
+                val child = newTab(
+                    url = null,
+                    groupId = owner.groupId,
+                    select = true,
+                )
+                val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                transport.webView = child.webView
+                resultMsg.sendToTarget()
+                return true
+            }
+
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 if (tab.id == activeTabId) progress = newProgress
             }
