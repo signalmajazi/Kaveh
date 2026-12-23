@@ -362,20 +362,32 @@ class BrowserStore(context: Context) {
     // ---------------------------------------------------------------- search engine
 
     /**
-     * Older builds defaulted to Google, which is unreachable on many Iranian networks. Switch an
-     * untouched default ("google" or nothing saved) to Bing once; a user-picked engine is kept.
+     * Older builds defaulted to Google (and later Bing), which are unreachable on many Iranian
+     * networks. Switch an untouched default ("google"/"bing" or nothing saved) to Parsgard once;
+     * an engine the user picked on purpose is kept.
      */
     private fun migrateDefaultSearchEngine() {
         if (prefs.getBoolean(KEY_SEARCH_ENGINE_MIGRATED, false)) return
         val saved = prefs.getString(KEY_SEARCH_ENGINE, null)
         val editor = prefs.edit().putBoolean(KEY_SEARCH_ENGINE_MIGRATED, true)
-        if (saved == null || saved == "google") {
+        if (saved == null || saved == "google" || saved == "bing") {
             editor.putString(KEY_SEARCH_ENGINE, DEFAULT_SEARCH_ENGINE)
         }
         editor.apply()
     }
 
-    fun allEngines(): List<SearchEngine> = SEARCH_ENGINES + customEngines
+    /**
+     * Built-in engines plus user-defined ones, minus custom entries that duplicate a built-in
+     * engine (for example a hand-added "Parsgard" before Parsgard shipped as a built-in).
+     */
+    fun allEngines(): List<SearchEngine> {
+        val builtinHosts = SEARCH_ENGINES.mapNotNull { UrlUtils.hostOf(it.searchUrl) }.toSet()
+        val uniqueCustom = customEngines.filter { engine ->
+            val host = UrlUtils.hostOf(engine.searchUrl)
+            host == null || host !in builtinHosts
+        }
+        return SEARCH_ENGINES + uniqueCustom
+    }
 
     fun searchEngine(): SearchEngine =
         allEngines().firstOrNull { it.id == searchEngineId }
@@ -1156,9 +1168,9 @@ class BrowserStore(context: Context) {
         const val DEFAULT_PROFILE_ID = "default"
         const val KEY_PROFILES = "profiles_json"
         const val KEY_ACTIVE_PROFILE = "active_profile"
-        const val DEFAULT_SEARCH_ENGINE = "bing"
+        const val DEFAULT_SEARCH_ENGINE = "parsgd"
         const val KEY_SEARCH_ENGINE = "search_engine"
-        const val KEY_SEARCH_ENGINE_MIGRATED = "search_engine_migrated"
+        const val KEY_SEARCH_ENGINE_MIGRATED = "search_engine_migrated_v2"
         const val KEY_CUSTOM_ENGINES = "custom_search_engines_json"
         const val KEY_ADS_ENABLED = "ads_enabled"
         const val KEY_ADBLOCK = "adblock"
