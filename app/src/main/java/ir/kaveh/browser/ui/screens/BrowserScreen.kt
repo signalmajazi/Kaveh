@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,6 +105,7 @@ import ir.kaveh.browser.App
 import ir.kaveh.browser.R
 import ir.kaveh.browser.billing.Feature
 import ir.kaveh.browser.browser.TabManager
+import ir.kaveh.browser.browser.TabGroup
 import ir.kaveh.browser.browser.UrlUtils
 import ir.kaveh.browser.tor.TorPower
 import ir.kaveh.browser.ui.KavehScreen
@@ -138,6 +142,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
     var address by remember { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
     var showGroupPicker by remember { mutableStateOf(false) }
+    var groupStripCollapsed by remember { mutableStateOf(false) }
     var showFind by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
     var readerLoading by remember { mutableStateOf(false) }
@@ -147,6 +152,12 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
 
     val tab = tabs.activeTab
     val showBottomBar = App.theme.config.showBottomBar
+    val activeGroup = tab?.groupId?.let { gid -> tabs.groups.firstOrNull { it.id == gid } }
+
+    // Whenever the user moves to another tab inside a group the Chrome-like strip opens again.
+    LaunchedEffect(tab?.id) {
+        if (activeGroup != null) groupStripCollapsed = false
+    }
 
     // If the browser opens with no live tab (first launch, after closing the last tab, or after
     // the Tor space was toggled) create one lazily.
@@ -587,7 +598,18 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
             }
 
             // ---------------------------------------------------------------- bottom bar
-            if (showBottomBar) {
+            // When the active tab lives in a group, Chrome replaces the regular toolbar with
+            // the group strip: collapse chevron, "+" for a new tab in the group, and circular
+            // favicon chips for every tab of the group (the active one ringed with a close x).
+            if (showBottomBar && activeGroup != null && !groupStripCollapsed) {
+                ChromeGroupStrip(
+                    tabs = tabs,
+                    group = activeGroup,
+                    activeTabId = tab?.id,
+                    onCollapse = { groupStripCollapsed = true },
+                    onNewTab = { tabs.newTab(null, groupId = activeGroup.id) },
+                )
+            } else if (showBottomBar) {
                 val barInk = p.text
                 Row(
                     modifier = Modifier
@@ -598,6 +620,23 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         .height(46.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // Collapsed group strip: a small coloured dot brings the strip back.
+                    if (activeGroup != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .clickable { groupStripCollapsed = false },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(groupColor(activeGroup.colorIndex)),
+                            )
+                        }
+                    }
                     // RTL row mirrors the physical order: home (right), +, tab pill, menu (left).
                     ChromeBottomSlot(onClick = {
                         tabs.capturePreview()
@@ -1084,6 +1123,137 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Chrome-style bottom strip shown while the active tab belongs to a tab group.
+ * Left (start in LTR): a chevron that collapses the strip back to the regular toolbar and a
+ * "+" that opens a new tab inside the same group. Then a horizontally scrollable row of round
+ * favicon chips — one per tab of the group — where the active chip gets a coloured ring and a
+ * small close "×" badge, just like Chrome's group strip.
+ */
+@Composable
+private fun ChromeGroupStrip(
+    tabs: TabManager,
+    group: TabGroup,
+    activeTabId: String?,
+    onCollapse: () -> Unit,
+    onNewTab: () -> Unit,
+) {
+    val p = LocalKavehPalette.current
+    val tone = groupColor(group.colorIndex)
+    val groupTabs = tabs.tabs.filter { it.groupId == group.id }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(activeTabId, groupTabs.size, group.id) {
+        val index = groupTabs.indexOfFirst { it.id == activeTabId }
+        if (index >= 0) runCatching { listState.animateScrollToItem(index) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(p.bgBase)
+            .navigationBarsPadding(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(p.border),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp)
+                .height(46.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .clickable { onCollapse() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.ExpandLess,
+                contentDescription = tr("جمع‌کردن نوار گروه", "Collapse group strip"),
+                tint = p.text,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .clickable { onNewTab() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Add,
+                contentDescription = tr("تب جدید در گروه", "New tab in group"),
+                tint = p.text,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        LazyRow(
+            state = listState,
+            modifier = Modifier
+                .weight(1f)
+                .height(46.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(horizontal = 2.dp),
+        ) {
+            items(groupTabs, key = { it.id }) { item ->
+                val active = item.id == activeTabId
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            if (!active) tabs.selectTab(item.id)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(p.glassStrong)
+                            .border(
+                                width = if (active) 2.dp else 1.dp,
+                                color = if (active) tone else p.border,
+                                shape = CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TabFavicon(tab = item, fg = p.textMuted, size = 18.dp)
+                    }
+                    if (active) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .size(17.dp)
+                                .clip(CircleShape)
+                                .background(tone)
+                                .clickable { tabs.closeTab(item.id) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = tr("بستن تب", "Close tab"),
+                                tint = Color.White,
+                                modifier = Modifier.size(11.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
         }
     }
 }

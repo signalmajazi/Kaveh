@@ -316,6 +316,13 @@ class TabManager(private val activity: Activity) {
         linkMenuTarget = null
         val groupId = tab.groupId
         val group = groupId?.let { gid -> groups.firstOrNull { it.id == gid } }
+        // Remember the group's remaining tabs so closing the active tab keeps the user inside
+        // the same group (Chrome picks a neighbouring tab of the group).
+        val groupSiblings = if (groupId != null) {
+            tabs.filter { it.groupId == groupId && it.id != id }.map { it.id }
+        } else {
+            emptyList()
+        }
         // Private and Tor tabs are never restorable, so closing them really wipes their state.
         if (!tab.isPrivate && !tab.isTorSpace) {
             lastClosed = ClosedTab(
@@ -340,7 +347,7 @@ class TabManager(private val activity: Activity) {
         if (groupId != null && tabs.none { it.groupId == groupId }) {
             groups.removeAll { it.id == groupId }
         }
-        if (activeTabId == id) activeTabId = tabs.lastOrNull()?.id
+        if (activeTabId == id) activeTabId = groupSiblings.lastOrNull() ?: tabs.lastOrNull()?.id
         if (tabs.isEmpty()) {
             activeTabId = null
             progress = 0
