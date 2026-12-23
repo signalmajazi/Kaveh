@@ -342,7 +342,7 @@ class BrowserStore(context: Context) {
         }
         bookmarks.clear(); bookmarks.addAll(restoredBookmarks)
         history.clear(); history.addAll(restoredHistory)
-        quickLinks.clear(); if (restoredQuick.isNotEmpty()) quickLinks.addAll(restoredQuick) else quickLinks.addAll(defaultQuickLinks())
+        quickLinks.clear(); quickLinks.addAll(restoredQuick)
         readingList.clear(); readingList.addAll(restoredReading)
         runCatching {
             val ratings = root.optJSONObject("siteRatings") ?: return@runCatching
@@ -894,7 +894,6 @@ class BrowserStore(context: Context) {
 
     fun resetQuickLinks() {
         quickLinks.clear()
-        quickLinks.addAll(defaultQuickLinks())
         persistQuickLinks()
     }
 
@@ -957,9 +956,7 @@ class BrowserStore(context: Context) {
         }
         runCatching {
             val raw = prefs.getString(KEY_QUICK_LINKS, null)
-            if (raw == null) {
-                quickLinks.addAll(defaultQuickLinks())
-            } else {
+            if (raw != null) {
                 val arr = JSONArray(raw)
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
@@ -972,22 +969,16 @@ class BrowserStore(context: Context) {
                         ),
                     )
                 }
-                // Older builds shipped a Google shortcut as q6. Replace only that untouched
-                // default with Parsgard; a user-edited shortcut is left alone.
-                val staleGoogle = quickLinks.indexOfFirst {
-                    it.id == "q6" &&
-                        (it.title == "گوگل" || it.title.equals("Google", ignoreCase = true)) &&
-                        (it.url == "https://www.google.com" || it.url == "https://www.google.com/")
+            }
+            // Home shortcuts start empty: only pages the user actually opens are added there.
+            // Older builds shipped six built-in shortcuts (q1..q6); remove those untouched
+            // entries once so existing installs also start with an empty shortcut row.
+            if (!prefs.getBoolean(KEY_QUICK_LINKS_DEFAULTS_CLEARED, false)) {
+                val removed = quickLinks.removeAll { link ->
+                    link.id in LEGACY_DEFAULT_QUICK_LINK_IDS && link.url in LEGACY_DEFAULT_QUICK_LINK_URLS
                 }
-                if (staleGoogle >= 0) {
-                    quickLinks[staleGoogle] = QuickLink(
-                        "q6",
-                        tr("پارس‌گرد", "Parsgard"),
-                        "https://parsgard.ir",
-                        quickLinks[staleGoogle].colorIndex,
-                    )
-                    persistQuickLinks()
-                }
+                prefs.edit().putBoolean(KEY_QUICK_LINKS_DEFAULTS_CLEARED, true).apply()
+                if (removed) persistQuickLinks()
             }
         }
         runCatching {
@@ -1170,15 +1161,7 @@ class BrowserStore(context: Context) {
         prefs.edit().putString(KEY_READING_LIST, arr.toString()).apply()
     }
 
-    private fun defaultQuickLinks(): List<QuickLink> = listOf(
-        QuickLink("q1", tr("دیجی‌کالا", "Digikala"), "https://www.digikala.com", 0),
-        QuickLink("q2", tr("آپارات", "Aparat"), "https://www.aparat.com", 1),
-        QuickLink("q3", tr("ورزش سه", "Varzesh3"), "https://www.varzesh3.com", 2),
-        QuickLink("q4", tr("ویکی‌پدیا", "Wikipedia"), "https://fa.wikipedia.org", 3),
-        QuickLink("q5", tr("گیت‌هاب", "GitHub"), "https://github.com", 4),
-        QuickLink("q6", tr("پارس‌گرد", "Parsgard"), "https://parsgard.ir", 5),
-    )
-
+    /** Built-in shortcuts were removed; the home row only lists pages the user opened. */
     private companion object {
         const val DEFAULT_PROFILE_ID = "default"
         const val KEY_PROFILES = "profiles_json"
@@ -1201,6 +1184,18 @@ class BrowserStore(context: Context) {
         const val KEY_BOOKMARKS = "bookmarks_json"
         const val KEY_HISTORY = "history_json"
         const val KEY_QUICK_LINKS = "quick_links_json"
+        const val KEY_QUICK_LINKS_DEFAULTS_CLEARED = "quick_links_defaults_cleared_v1"
+        val LEGACY_DEFAULT_QUICK_LINK_IDS = setOf("q1", "q2", "q3", "q4", "q5", "q6")
+        val LEGACY_DEFAULT_QUICK_LINK_URLS = setOf(
+            "https://www.digikala.com",
+            "https://www.aparat.com",
+            "https://www.varzesh3.com",
+            "https://fa.wikipedia.org",
+            "https://github.com",
+            "https://www.google.com",
+            "https://www.google.com/",
+            "https://parsgard.ir",
+        )
         const val KEY_DOWNLOADS = "downloads_json"
         const val KEY_READING_LIST = "reading_list_json"
         const val KEY_LINK_MENU_PREVIEW = "link_menu_preview"
