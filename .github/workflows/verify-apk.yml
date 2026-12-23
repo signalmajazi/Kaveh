@@ -19,9 +19,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p verify
-          curl -fsSL -o verify/Kaveh-1.1.0.apk "https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.1.0.apk"
-          echo "sha256: $(sha256sum verify/Kaveh-1.1.0.apk | cut -d' ' -f1)"
-          echo "00f4f1260dfdddacafd011fda69cf3f0e9ff1122de71fbe2f068dbbfccd200e9  verify/Kaveh-1.1.0.apk" | sha256sum -c -
+          curl -fsSL -o verify/Kaveh-1.2.0.apk "https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.2.0.apk"
+          echo "sha256: $(sha256sum verify/Kaveh-1.2.0.apk | cut -d' ' -f1)"
+          echo "6af204efbcf2c8138488ce01432a8dee957d88323227c8f54c69233f38722f69  verify/Kaveh-1.2.0.apk" | sha256sum -c -
 
       - name: Verify signature and package with Android build-tools
         shell: bash
@@ -29,6 +29,6 @@ jobs:
           set -euo pipefail
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           echo "build-tools: $BT"
-          "$BT/apksigner" verify --verbose --print-certs verify/Kaveh-1.1.0.apk
-          "$BT/aapt2" dump badging verify/Kaveh-1.1.0.apk | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)"
-          "$BT/zipalign" -c -v 4 verify/Kaveh-1.1.0.apk | tail -2
+          "$BT/apksigner" verify --verbose --print-certs verify/Kaveh-1.2.0.apk
+          "$BT/aapt2" dump badging verify/Kaveh-1.2.0.apk | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)"
+          "$BT/zipalign" -c -v 4 verify/Kaveh-1.2.0.apk | tail -2
