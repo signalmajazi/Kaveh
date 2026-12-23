@@ -485,10 +485,6 @@ fun ChromeStartPage(
             Spacer(Modifier.height(24.dp))
         } else {
             Spacer(Modifier.height(14.dp))
-            AdBlockPill(onClick = { nav.go(KavehScreen.AD_BLOCK_STATS) }, modifier = Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(10.dp))
-            PopularSitesEntry(onClick = { nav.go(KavehScreen.POPULAR_SITES) })
-            Spacer(Modifier.height(14.dp))
 
             if (quickEdit) {
                 Row(
@@ -702,6 +698,40 @@ private fun PopularSitesEntry(onClick: () -> Unit) {
             contentDescription = tr("وب‌سایت‌های پربازدید", "Popular websites"),
             tint = p.accent,
             modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/**
+ * Small home-screen button at the top-right showing today's blocked ad/tracker count; tapping it
+ * opens the full ad-blocking statistics screen.
+ */
+@Composable
+internal fun AdBlockMiniButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val p = LocalKavehPalette.current
+    val store = App.store
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(p.glassStrong)
+            .border(1.dp, p.border, shape)
+            .clickable { onClick() }
+            .padding(horizontal = 9.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Shield,
+            contentDescription = tr("تبلیغات و ردیاب", "Ads and trackers"),
+            tint = p.accent,
+            modifier = Modifier.size(17.dp),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = abNum(store.blockedToday),
+            color = p.text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
         )
     }
 }

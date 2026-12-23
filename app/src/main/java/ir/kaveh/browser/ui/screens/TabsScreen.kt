@@ -146,6 +146,8 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
     var tabMenuFor by remember { mutableStateOf<String?>(null) }
     var showTopMenu by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    // Top segmented control: grid glyph shows the groups overview, tab pill shows all tabs.
+    var showGroupsOnly by remember { mutableStateOf(false) }
     var tipDismissed by remember { mutableStateOf(prefs.getBoolean(KEY_TIPS_DISMISSED, false)) }
 
     // Hardware back closes any open tab-switcher dialog/menu before navigating away.
@@ -206,8 +208,17 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
         Column(modifier = Modifier.fillMaxSize()) {
             TabsTopRow(
                 tabCount = tabs.tabs.size,
+                groupsMode = showGroupsOnly,
                 onMenu = { showTopMenu = true },
                 onNewTab = { openNewTab(isPrivate = false) },
+                onShowGroups = {
+                    showGroupsOnly = true
+                    searchQuery = ""
+                },
+                onShowTabs = {
+                    showGroupsOnly = false
+                    searchQuery = ""
+                },
             )
 
             if (!tipDismissed) {
@@ -311,6 +322,48 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
                                 onClose = { tabs.closeTab(it.id) },
                                 onMenu = { tabMenuFor = it.id },
                             )
+                        }
+                    } else if (showGroupsOnly) {
+                        val allGroups = tabs.groups.toList()
+                        if (allGroups.isEmpty()) {
+                            Text(
+                                text = tr(
+                                    "هنوز گروهی نساخته‌اید. روی کارت یک تب نگه دارید و «افزودن به گروه» را بزنید یا از منوی بالا «گروه جدید» بسازید.",
+                                    "No tab groups yet. Long-press a tab card and pick \"Add to group\", or create one from the top menu.",
+                                ),
+                                fontSize = 13.sp,
+                                color = TabsMuted,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 18.dp),
+                            )
+                        } else {
+                            allGroups.forEach { group ->
+                                val inGroup = tabs.tabsInGroup(group.id)
+                                val ordered = TabTree.order(
+                                    inGroup,
+                                    idOf = { it.id },
+                                    parentOf = { tab ->
+                                        tab.parentId?.takeIf { pid -> inGroup.any { it.id == pid } }
+                                    },
+                                )
+                                GroupSection(
+                                    group = group,
+                                    ordered = ordered,
+                                    manager = tabs,
+                                    activeId = tabs.activeTabId,
+                                    onOpenGroup = {
+                                        tabs.capturePreview()
+                                        nav.openGroup(group.id)
+                                    },
+                                    onGroupMenu = { groupOptionsFor = group.id },
+                                    onOpenTab = { openBrowserOn(it) },
+                                    onCloseTab = { tabs.closeTab(it.id) },
+                                    onMenuTab = { tabMenuFor = it.id },
+                                )
+                                Spacer(Modifier.height(12.dp))
+                            }
                         }
                     } else {
                     if (normal.isNotEmpty()) {
@@ -695,8 +748,11 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
 @Composable
 private fun TabsTopRow(
     tabCount: Int,
+    groupsMode: Boolean,
     onMenu: () -> Unit,
     onNewTab: () -> Unit,
+    onShowGroups: () -> Unit,
+    onShowTabs: () -> Unit,
 ) {
     // Chrome keeps this row physical (menu on the left, blue + on the right) even in RTL.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -724,7 +780,7 @@ private fun TabsTopRow(
                 }
             }
 
-            // Segmented control: grid glyph + white tab-count pill.
+            // Segmented control: grid glyph (groups overview) + tab-count pill (all tabs).
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(22.dp))
@@ -733,12 +789,21 @@ private fun TabsTopRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(if (groupsMode) Color.White else Color.Transparent)
+                        .border(
+                            if (groupsMode) 1.5.dp else 0.dp,
+                            if (groupsMode) TabsInk else Color.Transparent,
+                            RoundedCornerShape(13.dp),
+                        )
+                        .clickable { onShowGroups() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_kv_grid),
-                        contentDescription = tr("نمایش شبکه‌ای", "Grid view"),
+                        contentDescription = tr("نمایش گروه‌ها", "Show groups"),
                         tint = TabsInk,
                         modifier = Modifier.size(23.dp),
                     )
@@ -746,8 +811,13 @@ private fun TabsTopRow(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(13.dp))
-                        .background(Color.White)
-                        .border(1.5.dp, TabsInk, RoundedCornerShape(13.dp))
+                        .background(if (groupsMode) Color.Transparent else Color.White)
+                        .border(
+                            if (groupsMode) 0.dp else 1.5.dp,
+                            if (groupsMode) Color.Transparent else TabsInk,
+                            RoundedCornerShape(13.dp),
+                        )
+                        .clickable { onShowTabs() }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {

@@ -866,9 +866,24 @@ class BrowserStore(context: Context) {
     // ---------------------------------------------------------------- quick links (home shortcuts)
 
     fun addQuickLink(title: String, url: String) {
-        if (url.isBlank()) return
-        val id = "q-${System.currentTimeMillis()}"
-        quickLinks.add(QuickLink(id, title.ifBlank { url }, url, quickLinks.size % 8))
+        val clean = url.trim()
+        if (clean.isBlank()) return
+        val lower = clean.lowercase()
+        if (lower.startsWith("about:") || lower.startsWith("data:") || lower.startsWith("javascript:")) return
+        val existing = quickLinks.firstOrNull { it.url == clean }
+        if (existing != null) {
+            // Keep one direct shortcut per page; refresh its title if the page title changed.
+            if (title.isNotBlank() && title != existing.title) {
+                val index = quickLinks.indexOf(existing)
+                quickLinks[index] = existing.copy(title = title)
+                persistQuickLinks()
+            }
+            return
+        }
+        val id = "q-${System.currentTimeMillis()}-${quickLinks.size}"
+        val label = title.trim().ifBlank { UrlUtils.hostOf(clean) ?: clean }
+        quickLinks.add(QuickLink(id, label, clean, quickLinks.size % 8))
+        while (quickLinks.size > MAX_QUICK_LINKS) quickLinks.removeAt(quickLinks.lastIndex)
         persistQuickLinks()
     }
 
@@ -1217,6 +1232,7 @@ class BrowserStore(context: Context) {
         const val KEY_AI_BASE_URL = "ai_base_url"
         const val KEY_AI_SYSTEM_PROMPT = "ai_system_prompt"
         const val MAX_HISTORY = 300
+        const val MAX_QUICK_LINKS = 40
         const val MAX_DOWNLOADS = 100
     }
 }

@@ -54,8 +54,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.kaveh.browser.ui.i18n.tr
@@ -83,7 +85,6 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
     val context = LocalContext.current
     val tor = App.tor
     var showMenu by remember { mutableStateOf(false) }
-    var showCreateGroup by remember { mutableStateOf(false) }
 
     fun openSupport() {
         if (!Support.openEmail(context)) {
@@ -111,9 +112,8 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
 
     run {
         val p = LocalKavehPalette.current
-        BackHandler(enabled = showMenu || showCreateGroup) {
+        BackHandler(enabled = showMenu) {
             showMenu = false
-            showCreateGroup = false
         }
 
         Box(
@@ -130,44 +130,28 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                         .weight(1f)
                         .statusBarsPadding(),
                     header = {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (tor.unlocked) {
-                                HeaderIcon(Icons.Outlined.Shield, tr("فضای تور", "Tor space")) {
-                                    nav.go(KavehScreen.TOR_SPACE)
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                // Kaveh brand mark.
+                                KavehLogo(size = 34.dp)
+                                Spacer(Modifier.weight(1f))
+                                if (tor.unlocked) {
+                                    HeaderIcon(Icons.Outlined.Shield, tr("فضای تور", "Tor space")) {
+                                        nav.go(KavehScreen.TOR_SPACE)
+                                    }
+                                    Spacer(Modifier.width(8.dp))
                                 }
+                                // Small ads/tracker counter at the physical top-right; tap opens stats.
+                                AdBlockMiniButton(onClick = { nav.go(KavehScreen.AD_BLOCK_STATS) })
                             }
-                            Spacer(Modifier.weight(1f))
-                            // Kaveh brand mark.
-                            KavehLogo(size = 34.dp)
                         }
                     },
                 )
-
-                // Chrome-style group chips above the bottom bar: tap opens the group's own page,
-                // "+" creates a group right here with the current tab inside it.
-                if (tabs.groups.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(p.glassStrong),
-                    ) {
-                        GroupChipStrip(
-                            groups = tabs.groups.toList(),
-                            counts = tabs.groups.associate { g -> g.id to tabs.tabs.count { it.groupId == g.id } },
-                            activeGroupId = tabs.activeTab?.groupId,
-                            onOpenGroup = { gid ->
-                                tabs.capturePreview()
-                                nav.openGroup(gid)
-                            },
-                            onCreateGroup = { showCreateGroup = true },
-                        )
-                    }
-                }
 
                 HomeBottomBar(
                     tabCount = tabs.tabs.size,
@@ -178,19 +162,6 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                     },
                     onNewTab = { openNewTab(isPrivate = false) },
                     onHome = { },
-                )
-            }
-
-            if (showCreateGroup) {
-                CreateGroupDialog(
-                    onDismiss = { showCreateGroup = false },
-                    onCreate = { name, colorIndex ->
-                        val group = tabs.createGroup(name, colorIndex)
-                        val current = tabs.activeTab
-                        if (current != null && !current.isPrivate) tabs.addTabToGroup(current.id, group.id)
-                        tabs.setGroupCollapsed(group.id, false)
-                        showCreateGroup = false
-                    },
                 )
             }
 
@@ -237,10 +208,6 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                             HomeMenuItem(Icons.Outlined.Star, tr("بوکمارک‌ها", "Bookmarks")) {
                                 showMenu = false
                                 nav.go(KavehScreen.BOOKMARKS)
-                            }
-                            HomeMenuItem(Icons.Outlined.Public, tr("وب‌سایت‌های پربازدید", "Popular websites")) {
-                                showMenu = false
-                                nav.go(KavehScreen.POPULAR_SITES)
                             }
                             HomeMenuItem(Icons.Outlined.History, tr("تاریخچه", "History")) {
                                 showMenu = false

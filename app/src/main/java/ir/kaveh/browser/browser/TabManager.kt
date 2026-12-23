@@ -919,6 +919,11 @@ class TabManager(private val activity: Activity) {
                 if (tab.title.isBlank()) tab.title = view.title ?: current
                 if (!tab.isPrivate && !tab.isTorSpace && !App.tor.isArmed) {
                     App.store.addHistory(tab.title, current)
+                    // Every normal page the user opens is also recorded as its own home shortcut.
+                    val lower = current.lowercase()
+                    if (lower.startsWith("http://") || lower.startsWith("https://")) {
+                        App.store.addQuickLink(view.title ?: tab.title, current)
+                    }
                 }
                 if (tab.id == activeTabId) progress = 100
                 // Grab a small preview once the page has painted, for the tab grid.

@@ -138,7 +138,6 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
     var address by remember { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
     var showGroupPicker by remember { mutableStateOf(false) }
-    var showCreateGroup by remember { mutableStateOf(false) }
     var showFind by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
     var readerLoading by remember { mutableStateOf(false) }
@@ -177,9 +176,8 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
     BackHandler(enabled = showMenu) {
         showMenu = false
     }
-    BackHandler(enabled = showGroupPicker || showCreateGroup) {
+    BackHandler(enabled = showGroupPicker) {
         showGroupPicker = false
-        showCreateGroup = false
     }
     BackHandler(enabled = showFind) {
         showFind = false
@@ -588,21 +586,6 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                 }
             }
 
-            // ---------------------------------------------------------- tab groups strip
-            // Chrome-style group chips stay visible on every page (including the built-in
-            // search page) so a group can be opened or created without leaving the page.
-            GroupChipStrip(
-                groups = tabs.groups.toList(),
-                counts = tabs.groups.associate { it.id to tabs.tabs.count { t -> t.groupId == it.id } },
-                activeGroupId = tabs.activeTab?.groupId,
-                onOpenGroup = { gid ->
-                    tabs.capturePreview()
-                    nav.openGroup(gid)
-                },
-                onCreateGroup = { showCreateGroup = true },
-                modifier = Modifier.background(NtpBackground),
-            )
-
             // ---------------------------------------------------------------- bottom bar
             if (showBottomBar) {
                 val barInk = p.text
@@ -976,20 +959,6 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                 tabs = tabs,
                 target = linkTarget,
                 onDismiss = { tabs.dismissLinkMenu() },
-            )
-        }
-
-        // ---------------------------------------------------------------- create group
-        if (showCreateGroup) {
-            CreateGroupDialog(
-                onDismiss = { showCreateGroup = false },
-                onCreate = { name, colorIndex ->
-                    val group = tabs.createGroup(name, colorIndex)
-                    val cur = tabs.activeTab
-                    if (cur != null && !cur.isPrivate) tabs.addTabToGroup(cur.id, group.id)
-                    tabs.setGroupCollapsed(group.id, false)
-                    showCreateGroup = false
-                },
             )
         }
 
