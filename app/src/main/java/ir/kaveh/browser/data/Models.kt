@@ -62,11 +62,11 @@ data class SearchEngine(
 
 val SEARCH_ENGINES: List<SearchEngine>
     get() = listOf(
-        SearchEngine("google", tr("گوگل", "Google"), "https://www.google.com/search?q=%s", "https://www.google.com"),
         SearchEngine("parsgd", tr("پارس‌گرد", "Parsgard"), "https://parsgard.ir/search/?q=%s", "https://parsgard.ir"),
-        SearchEngine("duckduckgo", tr("داک‌داک‌گو", "DuckDuckGo"), "https://duckduckgo.com/?q=%s", "https://duckduckgo.com"),
         SearchEngine("bing", tr("بینگ", "Bing"), "https://www.bing.com/search?q=%s", "https://www.bing.com"),
         SearchEngine("yandex", tr("یاندکس", "Yandex"), "https://yandex.com/search/?text=%s", "https://yandex.com"),
+        SearchEngine("duckduckgo", tr("داک‌داک‌گو", "DuckDuckGo"), "https://duckduckgo.com/?q=%s", "https://duckduckgo.com"),
+        SearchEngine("google", tr("گوگل", "Google"), "https://www.google.com/search?q=%s", "https://www.google.com"),
     )
 
 /**

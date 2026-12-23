@@ -2,6 +2,7 @@ package ir.kaveh.browser
 
 import android.app.Application
 import android.content.Context
+import android.webkit.WebView
 import ir.kaveh.browser.billing.EntitlementRepository
 import ir.kaveh.browser.data.BrowserStore
 import ir.kaveh.browser.parental.ParentalRepository
@@ -11,6 +12,8 @@ import ir.kaveh.browser.ui.theme.ThemeRepository
 class KavehApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Never allow remote debugging of WebView contents in release builds.
+        runCatching { WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG) }
         App.init(this)
     }
 }

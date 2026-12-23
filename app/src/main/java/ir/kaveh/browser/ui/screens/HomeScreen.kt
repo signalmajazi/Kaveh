@@ -148,7 +148,6 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                     },
                     onNewTab = { openNewTab(isPrivate = false) },
                     onHome = { },
-                    modifier = Modifier.navigationBarsPadding(),
                 )
             }
 
@@ -258,6 +257,8 @@ private fun HeaderIcon(icon: ImageVector, description: String, onClick: () -> Un
         modifier = Modifier
             .size(34.dp)
             .clip(RoundedCornerShape(10.dp))
+            .background(p.glassStrong)
+            .border(1.dp, p.border, RoundedCornerShape(10.dp))
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -279,14 +280,28 @@ private fun HomeBottomBar(
     onHome: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val ink = LocalKavehPalette.current.text
-    Row(
+    val p = LocalKavehPalette.current
+    val ink = p.text
+    // Solid chrome bar so the home/menu icons stay readable over the photo or scene backdrop.
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(46.dp)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(p.glassStrong),
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(p.border),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(46.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         // RTL order mirrors Chrome's physical bar: home (right), +, tab pill, menu (left).
         BottomSlot(onClick = onHome) {
             BarIcon(painterResource(R.drawable.ic_kv_home), tr("خانه", "Home"), ink)
@@ -312,6 +327,7 @@ private fun HomeBottomBar(
         }
         BottomSlot(onClick = onMenu) {
             BarIcon(painterResource(R.drawable.ic_kv_menu), tr("منو", "Menu"), ink)
+        }
         }
     }
 }

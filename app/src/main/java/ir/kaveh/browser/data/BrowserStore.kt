@@ -84,7 +84,7 @@ class BrowserStore(context: Context) {
     var aiSystemPrompt by mutableStateOf(prefs.getString(KEY_AI_SYSTEM_PROMPT, "") ?: "")
         private set
 
-    var searchEngineId by mutableStateOf(prefs.getString(KEY_SEARCH_ENGINE, "google") ?: "google")
+    var searchEngineId by mutableStateOf(prefs.getString(KEY_SEARCH_ENGINE, DEFAULT_SEARCH_ENGINE) ?: DEFAULT_SEARCH_ENGINE)
         private set
     var adsEnabled by mutableStateOf(prefs.getBoolean(KEY_ADS_ENABLED, false))
         private set
@@ -215,7 +215,8 @@ class BrowserStore(context: Context) {
         pinUsesText = prefs.getBoolean(KEY_PIN_TEXT, false)
         accountEmail = prefs.getString(KEY_ACCOUNT_EMAIL, "") ?: ""
         accountVerified = prefs.getBoolean(KEY_ACCOUNT_VERIFIED, false)
-        searchEngineId = prefs.getString(KEY_SEARCH_ENGINE, "google") ?: "google"
+        migrateDefaultSearchEngine()
+        searchEngineId = prefs.getString(KEY_SEARCH_ENGINE, DEFAULT_SEARCH_ENGINE) ?: DEFAULT_SEARCH_ENGINE
         adsEnabled = prefs.getBoolean(KEY_ADS_ENABLED, false)
         adBlockEnabled = prefs.getBoolean(KEY_ADBLOCK, true)
         saveHistory = prefs.getBoolean(KEY_SAVE_HISTORY, true)
@@ -360,10 +361,26 @@ class BrowserStore(context: Context) {
 
     // ---------------------------------------------------------------- search engine
 
+    /**
+     * Older builds defaulted to Google, which is unreachable on many Iranian networks. Switch an
+     * untouched default ("google" or nothing saved) to Bing once; a user-picked engine is kept.
+     */
+    private fun migrateDefaultSearchEngine() {
+        if (prefs.getBoolean(KEY_SEARCH_ENGINE_MIGRATED, false)) return
+        val saved = prefs.getString(KEY_SEARCH_ENGINE, null)
+        val editor = prefs.edit().putBoolean(KEY_SEARCH_ENGINE_MIGRATED, true)
+        if (saved == null || saved == "google") {
+            editor.putString(KEY_SEARCH_ENGINE, DEFAULT_SEARCH_ENGINE)
+        }
+        editor.apply()
+    }
+
     fun allEngines(): List<SearchEngine> = SEARCH_ENGINES + customEngines
 
     fun searchEngine(): SearchEngine =
-        allEngines().firstOrNull { it.id == searchEngineId } ?: SEARCH_ENGINES.first()
+        allEngines().firstOrNull { it.id == searchEngineId }
+            ?: allEngines().firstOrNull { it.id == DEFAULT_SEARCH_ENGINE }
+            ?: SEARCH_ENGINES.first()
 
     fun setSearchEngine(id: String) {
         if (allEngines().none { it.id == id }) return
@@ -386,7 +403,7 @@ class BrowserStore(context: Context) {
         customEngines.removeAll { it.id == id }
         persistCustomEngines()
         if (searchEngineId == id) {
-            setSearchEngine(SEARCH_ENGINES.first().id)
+            setSearchEngine(DEFAULT_SEARCH_ENGINE)
         }
     }
 
@@ -928,6 +945,22 @@ class BrowserStore(context: Context) {
                         ),
                     )
                 }
+                // Older builds shipped a Google shortcut as q6. Replace only that untouched
+                // default with Parsgard; a user-edited shortcut is left alone.
+                val staleGoogle = quickLinks.indexOfFirst {
+                    it.id == "q6" &&
+                        (it.title == "گوگل" || it.title.equals("Google", ignoreCase = true)) &&
+                        (it.url == "https://www.google.com" || it.url == "https://www.google.com/")
+                }
+                if (staleGoogle >= 0) {
+                    quickLinks[staleGoogle] = QuickLink(
+                        "q6",
+                        tr("پارس‌گرد", "Parsgard"),
+                        "https://parsgard.ir",
+                        quickLinks[staleGoogle].colorIndex,
+                    )
+                    persistQuickLinks()
+                }
             }
         }
         runCatching {
@@ -1116,14 +1149,16 @@ class BrowserStore(context: Context) {
         QuickLink("q3", tr("ورزش سه", "Varzesh3"), "https://www.varzesh3.com", 2),
         QuickLink("q4", tr("ویکی‌پدیا", "Wikipedia"), "https://fa.wikipedia.org", 3),
         QuickLink("q5", tr("گیت‌هاب", "GitHub"), "https://github.com", 4),
-        QuickLink("q6", tr("گوگل", "Google"), "https://www.google.com", 5),
+        QuickLink("q6", tr("پارس‌گرد", "Parsgard"), "https://parsgard.ir", 5),
     )
 
     private companion object {
         const val DEFAULT_PROFILE_ID = "default"
         const val KEY_PROFILES = "profiles_json"
         const val KEY_ACTIVE_PROFILE = "active_profile"
+        const val DEFAULT_SEARCH_ENGINE = "bing"
         const val KEY_SEARCH_ENGINE = "search_engine"
+        const val KEY_SEARCH_ENGINE_MIGRATED = "search_engine_migrated"
         const val KEY_CUSTOM_ENGINES = "custom_search_engines_json"
         const val KEY_ADS_ENABLED = "ads_enabled"
         const val KEY_ADBLOCK = "adblock"

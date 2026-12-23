@@ -26,8 +26,8 @@ data class ThemeConfig(
     val fontScale: Float = 1f,
     /** User-picked photo (content:// URI). Takes precedence over [backgroundScene]. */
     val backgroundUri: String? = null,
-    /** Built-in Bing-style backdrop scene id, or null for the plain theme gradient. */
-    val backgroundScene: String? = "dawn",
+    /** Built-in backdrop scene id, or null for the plain theme gradient. Defaults to a bundled winter photo. */
+    val backgroundScene: String? = "photo_tree",
     /** Rotate the built-in backdrop every day (like Bing's daily picture). */
     val autoSceneDaily: Boolean = false,
     val showBottomBar: Boolean = true,
@@ -62,6 +62,9 @@ data class BackdropScene(
 }
 
 object ThemeCatalog {
+
+    /** Default backdrop: one of the bundled winter photos so the app ships with a real picture. */
+    const val DEFAULT_SCENE_ID = "photo_tree"
 
     val presets: List<ThemePreset> = listOf(
         ThemePreset(
@@ -320,7 +323,7 @@ class ThemeRepository(context: Context) {
             autoSceneDaily = enabled,
             backgroundUri = if (enabled) null else config.backgroundUri,
             backgroundScene = if (enabled && config.backgroundScene == null) {
-                ThemeCatalog.scenes.firstOrNull()?.id
+                ThemeCatalog.photos.firstOrNull()?.id ?: ThemeCatalog.scenes.firstOrNull()?.id
             } else {
                 config.backgroundScene
             },
@@ -365,6 +368,22 @@ class ThemeRepository(context: Context) {
             // v2 -> v3: v2 never stored scene fields, so fromJson restores the default backdrop.
             prefs.edit().putInt(KEY_THEME_VERSION, 3).apply()
             persist(parsed)
+        }
+        if (prefs.getInt(KEY_THEME_VERSION, 3) < 4) {
+            // v3 -> v4: the old default scene was the drawn "dawn" gradient. Move that untouched
+            // default to the bundled winter photo; a user-picked photo or other scene is kept.
+            prefs.edit().putInt(KEY_THEME_VERSION, 4).apply()
+            val migrated = if (
+                parsed.backgroundUri.isNullOrBlank() &&
+                !parsed.autoSceneDaily &&
+                parsed.backgroundScene == "dawn"
+            ) {
+                parsed.copy(backgroundScene = ThemeCatalog.DEFAULT_SCENE_ID)
+            } else {
+                parsed
+            }
+            if (migrated != parsed) persist(migrated)
+            return migrated
         }
         return parsed
     }

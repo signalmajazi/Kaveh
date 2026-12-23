@@ -818,6 +818,20 @@ class TabManager(private val activity: Activity) {
             setSupportMultipleWindows(false)
             cacheMode = WebSettings.LOAD_DEFAULT
             userAgentString = defaultUserAgent
+            // Privacy hardening: a browser renders remote pages, it never needs local files,
+            // content-provider access, geolocation or form autofill stored inside WebView.
+            allowFileAccess = false
+            allowContentAccess = false
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            saveFormData = false
+            geolocationEnabled = false
+            // Safe Browsing in Android WebView asks Google's service about visited URLs.
+            // Kaveh already blocks ads/trackers locally and keeps browsing history on-device.
+            safeBrowsingEnabled = false
         }
 
         // Dark pages follow the user's setting (off by default so pages keep the light look).
