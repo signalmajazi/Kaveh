@@ -1027,8 +1027,8 @@ private fun ShortcutsCard(
                 if (quickLinks.isNotEmpty()) {
                     Text(
                         text = tr(
-                            "${abNum(quickLinks.size)} سایت ذخیره‌شده",
-                            "${abNum(quickLinks.size)} saved sites",
+                            "${abNum(quickLinks.size.toLong())} سایت ذخیره‌شده",
+                            "${abNum(quickLinks.size.toLong())} saved sites",
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = p.textMuted,
