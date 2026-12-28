@@ -21,7 +21,7 @@ jobs:
           mkdir -p verify
           curl -fsSL -o verify/Kaveh-1.5.0.apk "https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.5.0.apk"
           echo "sha256: $(sha256sum verify/Kaveh-1.5.0.apk | cut -d' ' -f1)"
-          echo "__KAVEH_150_SHA256__  verify/Kaveh-1.5.0.apk" | sha256sum -c -
+          echo "4b6ab34ef3b0c0195c6f9d4be3f1120c3ba7a10aa74716e19f706834901d137a  verify/Kaveh-1.5.0.apk" | sha256sum -c -
 
       - name: Verify signature and package with Android build-tools
         shell: bash
