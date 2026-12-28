@@ -5,9 +5,9 @@ import ir.kaveh.browser.ui.i18n.tr
 /**
  * The commercial model of Kaveh.
  *
- * Core browsing, privacy (ad-block, private tabs), full theme customization and the
- * optional Tor space are always FREE. Subscriptions exist only for features that carry a
- * real server cost: AI, encrypted sync, cloud storage, automation and family controls.
+ * Core browsing, privacy (ad-block, private tabs) and full theme customization are always
+ * FREE. Subscriptions exist only for features that carry a real server cost: AI, encrypted
+ * sync, cloud storage, automation and family controls.
  */
 enum class Plan(val titleFa: String, val taglineFa: String) {
     FREE("رایگان", "همهٔ چیزهای اصلی برای همیشه"),
@@ -45,11 +45,6 @@ enum class Feature(
     THEMES(
         "شخصی‌سازی کامل ظاهر",
         "تم‌ها، رنگ‌ها، پس‌زمینه، شیشه، فونت و گوشه‌ها",
-        Plan.FREE,
-    ),
-    TOR_SPACE(
-        "فضای تور (اختیاری)",
-        "دکمهٔ جداگانه و پنهان؛ پس از فعال‌سازی با ماژول تور محلی کار می‌کند",
         Plan.FREE,
     ),
     AI_SUMMARY(
@@ -108,7 +103,6 @@ enum class Feature(
         val TITLE_EN: Map<Feature, String> = mapOf(
             CORE to "Basic browsing and privacy",
             THEMES to "Full appearance customization",
-            TOR_SPACE to "Tor space (optional)",
             AI_SUMMARY to "Smart summaries of pages and files",
             AI_SEARCH to "Smart search",
             SYNC to "Encrypted sync",
@@ -123,7 +117,6 @@ enum class Feature(
         val DESCRIPTION_EN: Map<Feature, String> = mapOf(
             CORE to "Tabs, blocker, private mode, downloads, bookmarks, history",
             THEMES to "Themes, colors, backgrounds, glass, font and corners",
-            TOR_SPACE to "A separate, hidden button; once enabled it works with a local Tor module",
             AI_SUMMARY to "Article summaries, translation and questions about page content",
             AI_SEARCH to "Direct answers with sources and semantic search",
             SYNC to "Bookmarks, history and settings on all devices",
@@ -171,7 +164,6 @@ object PlanCatalog {
                     tr("مسدودساز تبلیغ و ردیاب", "Ad and tracker blocker"),
                     tr("حالت ناشناس و پاک‌سازی هنگام خروج", "Private mode and clear on exit"),
                     tr("شخصی‌سازی کامل تم و پس‌زمینه", "Full theme and background customization"),
-                    tr("فضای تور اختیاری (با ماژول جداگانه)", "Optional Tor space (with a separate module)"),
                     tr("بوکمارک، تاریخچه، دانلودر و میان‌برها", "Bookmarks, history, downloads and shortcuts"),
                 ),
             ),

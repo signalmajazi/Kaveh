@@ -10,10 +10,9 @@ import org.junit.Test
 class PlanCatalogTest {
 
     @Test
-    fun freePlanIncludesCorePrivacyThemesAndTor() {
+    fun freePlanIncludesCorePrivacyThemes() {
         assertTrue(PlanCatalog.includes(Plan.FREE, Feature.CORE))
         assertTrue(PlanCatalog.includes(Plan.FREE, Feature.THEMES))
-        assertTrue(PlanCatalog.includes(Plan.FREE, Feature.TOR_SPACE))
     }
 
     @Test
