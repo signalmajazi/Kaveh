@@ -6,7 +6,6 @@ import android.webkit.WebView
 import ir.kaveh.browser.billing.EntitlementRepository
 import ir.kaveh.browser.data.BrowserStore
 import ir.kaveh.browser.parental.ParentalRepository
-import ir.kaveh.browser.tor.TorController
 import ir.kaveh.browser.ui.theme.ThemeRepository
 
 class KavehApp : Application() {
@@ -26,8 +25,6 @@ object App {
     lateinit var store: BrowserStore
         private set
     lateinit var theme: ThemeRepository
-        private set
-    lateinit var tor: TorController
         private set
     lateinit var entitlement: EntitlementRepository
         private set
@@ -49,7 +46,6 @@ object App {
         }
         store = BrowserStore(context.applicationContext)
         theme = ThemeRepository(context.applicationContext)
-        tor = TorController(context.applicationContext)
         entitlement = EntitlementRepository(context.applicationContext)
         parental = ParentalRepository(context.applicationContext)
     }

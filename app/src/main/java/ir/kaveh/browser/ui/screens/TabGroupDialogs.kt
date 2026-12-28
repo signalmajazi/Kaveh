@@ -463,7 +463,6 @@ fun ParentPickerDialog(
                 PickerRow(
                     icon = when {
                         candidate.isPrivate -> Icons.Outlined.Lock
-                        candidate.isTorSpace -> Icons.Outlined.Shield
                         else -> Icons.Outlined.Language
                     },
                     title = subtitle,

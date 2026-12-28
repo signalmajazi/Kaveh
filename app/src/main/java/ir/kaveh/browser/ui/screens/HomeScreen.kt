@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
@@ -83,7 +84,6 @@ import ir.kaveh.browser.util.Support
 @Composable
 fun HomeScreen(nav: NavState, tabs: TabManager) {
     val context = LocalContext.current
-    val tor = App.tor
     var showMenu by remember { mutableStateOf(false) }
 
     fun openSupport() {
@@ -137,15 +137,17 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                                     .padding(top = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                // Account avatar at the physical top-left: tap to sign in with email
+                                // and keep Kaveh data (searches, history, shortcuts) saved.
+                                AccountHeaderButton(
+                                    email = App.store.accountEmail,
+                                    verified = App.store.accountVerified,
+                                    onClick = { nav.go(KavehScreen.SYNC) },
+                                )
+                                Spacer(Modifier.width(10.dp))
                                 // Kaveh brand mark.
                                 KavehLogo(size = 34.dp)
                                 Spacer(Modifier.weight(1f))
-                                if (tor.unlocked) {
-                                    HeaderIcon(Icons.Outlined.Shield, tr("فضای تور", "Tor space")) {
-                                        nav.go(KavehScreen.TOR_SPACE)
-                                    }
-                                    Spacer(Modifier.width(8.dp))
-                                }
                                 // Small ads/tracker counter at the physical top-right; tap opens stats.
                                 AdBlockMiniButton(onClick = { nav.go(KavehScreen.AD_BLOCK_STATS) })
                             }
@@ -240,12 +242,6 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                                 showMenu = false
                                 openSupport()
                             }
-                            if (tor.unlocked) {
-                                HomeMenuItem(Icons.Outlined.Shield, tr("فضای تور", "Tor space")) {
-                                    showMenu = false
-                                    nav.go(KavehScreen.TOR_SPACE)
-                                }
-                            }
                             if (tabs.tabs.isNotEmpty()) {
                                 HomeMenuItem(Icons.Outlined.Delete, tr("بستن همهٔ تب‌ها", "Close all tabs"), tint = p.danger) {
                                     showMenu = false
@@ -256,6 +252,41 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AccountHeaderButton(email: String, verified: Boolean, onClick: () -> Unit) {
+    val p = LocalKavehPalette.current
+    val initial = email.trim().take(1).uppercase()
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(if (verified) p.accent else p.glassStrong)
+            .border(1.dp, if (verified) p.accent else p.border, CircleShape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (verified && initial.isNotEmpty()) {
+            Text(
+                text = initial,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.Person,
+                contentDescription = if (email.isNotBlank()) {
+                    tr("حساب $email", "Account $email")
+                } else {
+                    tr("ورود با ایمیل", "Sign in with email")
+                },
+                tint = p.textMuted,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

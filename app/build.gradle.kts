@@ -35,13 +35,12 @@ android {
         applicationId = "ir.kaveh.bor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.4.0"
+        versionCode = 17
+        versionName = "1.5.0"
 
         buildConfigField("String", "BILLING_BASE_URL", quoted(billingBaseUrl.trim()))
         buildConfigField("String", "AD_SLOT_ID", quoted(adSlotId.trim()))
         buildConfigField("String", "AI_BASE_URL", quoted(aiBaseUrl.trim()))
-        buildConfigField("String", "TOR_STORAGE", quoted(""))
     }
 
     signingConfigs {

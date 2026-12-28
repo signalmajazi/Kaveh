@@ -43,8 +43,6 @@ import ir.kaveh.browser.ui.screens.SubscriptionScreen
 import ir.kaveh.browser.ui.screens.SyncScreen
 import ir.kaveh.browser.ui.screens.TabsScreen
 import ir.kaveh.browser.ui.screens.ThemeStudioScreen
-import ir.kaveh.browser.ui.screens.TorGateScreen
-import ir.kaveh.browser.ui.screens.TorSpaceScreen
 import ir.kaveh.browser.ui.theme.KavehBackground
 import ir.kaveh.browser.ui.theme.KavehTheme
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
@@ -61,8 +59,6 @@ enum class KavehScreen {
     SETTINGS,
     APPEARANCE,
     SUBSCRIPTION,
-    TOR_GATE,
-    TOR_SPACE,
     AI,
     PARENTAL,
     SYNC,
@@ -91,6 +87,8 @@ class NavState {
     }
 
     fun go(screen: KavehScreen) {
+        // Kaveh subscription is intentionally locked: tapping it must never open anything.
+        if (screen == KavehScreen.SUBSCRIPTION) return
         if (screen == current) return
         stack.add(current)
         current = screen
@@ -155,7 +153,12 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
                 // Shared links show the action menu first so the user chooses where to open them.
                 tabs.showLinkMenu(LinkTarget(url = url, fromExternalApp = true))
             } else {
-                tabs.newTab(url)
+                val owner = tabs.activeTab
+                if (owner?.isPrivate == true) {
+                    tabs.newTab(url, isPrivate = true)
+                } else {
+                    tabs.newTab(url, groupId = owner?.groupId)
+                }
             }
             if (nav.current != KavehScreen.BROWSER) nav.go(KavehScreen.BROWSER)
         }
@@ -225,8 +228,6 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
                     KavehScreen.SETTINGS -> SettingsScreen(nav = nav, tabs = tabs)
                     KavehScreen.APPEARANCE -> ThemeStudioScreen(nav = nav)
                     KavehScreen.SUBSCRIPTION -> SubscriptionScreen(nav = nav)
-                    KavehScreen.TOR_GATE -> TorGateScreen(nav = nav)
-                    KavehScreen.TOR_SPACE -> TorSpaceScreen(nav = nav)
                     KavehScreen.AI -> AiScreen(nav = nav, tabs = tabs)
                     KavehScreen.PARENTAL -> ParentalScreen(nav = nav)
                     KavehScreen.SYNC -> SyncScreen(nav = nav)

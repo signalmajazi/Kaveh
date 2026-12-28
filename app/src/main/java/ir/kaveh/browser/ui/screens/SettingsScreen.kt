@@ -71,7 +71,6 @@ import ir.kaveh.browser.data.SearchEngine
 import ir.kaveh.browser.security.AppLockState
 import ir.kaveh.browser.security.BiometricAuth
 import ir.kaveh.browser.security.PinHasher
-import ir.kaveh.browser.tor.TorPower
 import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
 import ir.kaveh.browser.ui.components.ActionRow
@@ -94,7 +93,6 @@ import ir.kaveh.browser.util.Support
 fun SettingsScreen(nav: NavState, tabs: TabManager) {
     val p = LocalKavehPalette.current
     val store = App.store
-    val tor = App.tor
     val context = LocalContext.current
     val scroll = rememberScrollState()
 
@@ -403,7 +401,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         tint = p.danger,
                         onClick = {
                             tabs.closeAllAndClear()
-                            store.clearHistory()
+                            store.clearAllBrowsingData()
                             Toast.makeText(
                                 context,
                                 tr("داده‌های مرور پاک شد.", "Browsing data cleared."),
@@ -704,74 +702,6 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         subtitle = tr("پلن فعلی: ${App.entitlement.effectivePlan.title}", "Current plan: ${App.entitlement.effectivePlan.title}"),
                         onClick = { nav.go(KavehScreen.SUBSCRIPTION) },
                     )
-                }
-
-                // ------------------------------------------------------------ Tor space
-                SectionTitle(text = tr("فضای ویژه", "Special space"))
-                if (tor.unlocked) {
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        radius = 22.dp,
-                        strong = true,
-                        contentPadding = PaddingValues(6.dp),
-                    ) {
-                        ActionRow(
-                            icon = Icons.Outlined.Shield,
-                            title = tr("فضای تور", "Tor space"),
-                            subtitle = tr(
-                                "وضعیت: ${torStatusLabel(tor.power)}",
-                                "Status: ${torStatusLabel(tor.power)}",
-                            ),
-                            onClick = { nav.go(KavehScreen.TOR_SPACE) },
-                        )
-                    }
-                } else {
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        radius = 22.dp,
-                        strong = true,
-                        onClick = { nav.go(KavehScreen.TOR_GATE) },
-                        contentPadding = PaddingValues(14.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(p.glass),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Lock,
-                                    contentDescription = null,
-                                    tint = p.accent,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tr("فعال‌سازی فضای ویژه", "Enable special space"),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = p.text,
-                                )
-                                Text(
-                                    text = tr(
-                                        "یک فضای جداگانه و محافظت‌شده برای مرور؛ اختیاری و فقط با تأیید شما.",
-                                        "A separate, protected browsing space; optional and only with your approval.",
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = p.textMuted,
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Outlined.ChevronLeft,
-                                contentDescription = null,
-                                tint = p.textMuted,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
                 }
 
                 // -------------------------------------------- about & support (merged)
@@ -1182,13 +1112,6 @@ private fun EngineRow(
             )
         }
     }
-}
-
-internal fun torStatusLabel(power: TorPower): String = when (power) {
-    TorPower.OFF -> tr("خاموش", "Off")
-    TorPower.CONNECTING -> tr("در حال اتصال…", "Connecting…")
-    TorPower.CONNECTED -> tr("متصل", "Connected")
-    TorPower.ERROR -> tr("خطا", "Error")
 }
 
 @Composable

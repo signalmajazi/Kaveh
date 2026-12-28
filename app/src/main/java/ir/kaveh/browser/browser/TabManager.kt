@@ -12,6 +12,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
 import android.net.http.SslError
+import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
@@ -37,13 +38,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.webkit.ProfileStore
 import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import ir.kaveh.browser.App
 import ir.kaveh.browser.data.AdBlocker
 import ir.kaveh.browser.data.DownloadItem
-import ir.kaveh.browser.tor.TorPower
-import ir.kaveh.browser.tor.TorSecurityLevel
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -58,7 +59,6 @@ class BrowserTab(
 ) {
     var title by mutableStateOf("")
     var url by mutableStateOf("")
-    var isTorSpace by mutableStateOf(false)
     /** Tab group this tab belongs to, or null when the tab is ungrouped. */
     var groupId by mutableStateOf<String?>(null)
     /** Parent tab when this tab is nested inside another tab, or null for a top-level tab. */
@@ -122,6 +122,10 @@ class TabManager(private val activity: Activity) {
 
     var blockedAds by mutableStateOf(0)
 
+    /** Live private (incognito) tabs. Their cookies/storage are isolated and wiped on exit. */
+    val privateTabCount: Int
+        get() = tabs.count { it.isPrivate }
+
     /** Google search URLs that already failed once and were retried on Bing (loop guard). */
     private val googleFallbacks = mutableSetOf<String>()
 
@@ -144,6 +148,23 @@ class TabManager(private val activity: Activity) {
     /** Small cached preview bitmaps (by tab id) used by the Chrome-style tab grid. */
     private val previews = mutableMapOf<String, Bitmap>()
 
+    /**
+     * Incognito isolation. On Android 10+ private tabs run in a throwaway WebView profile that is
+     * deleted when the last private tab closes, so cookies/cache/storage never touch the normal
+     * profile. Older WebViews do not support profiles; there cookies are disabled for the
+     * duration of the private session and session data is wiped on exit.
+     */
+    private var privateProfileName: String? = null
+    /** Name of the most recent profile handed to a private WebView in this process. */
+    private var loadedPrivateProfile: String? = null
+    private var privateSessionCount = 0
+    private var legacyPrivateCookies = false
+    private var privateSessionSeq = 0
+
+    /** True when the browser is (or has just been) in a private session; hides normal suggestions. */
+    val isPrivateActive: Boolean
+        get() = tabs.any { it.isPrivate } || privateSessionCount > 0
+
     private var counter = 0
     private var groupCounter = 0
     private val defaultUserAgent: String = WebSettings.getDefaultUserAgent(activity)
@@ -162,6 +183,8 @@ class TabManager(private val activity: Activity) {
         parentId: String? = null,
     ): BrowserTab {
         val id = "tab-${++counter}"
+        // Prepare the ephemeral private profile before the WebView is created (Android 10+).
+        if (isPrivate) preparePrivateProfileIfNeeded()
         // Always give WebView a light-mode context so pages (Google/Bing/etc.) request their light
         // theme via prefers-color-scheme instead of turning black on phones using night mode.
         val lightContext = runCatching {
@@ -174,9 +197,20 @@ class TabManager(private val activity: Activity) {
             )
         }.getOrElse { activity }
         val webView = WebView(lightContext)
+        if (isPrivate) {
+            val profileName = privateProfileName
+            if (profileName != null && supportsPrivateProfiles()) {
+                runCatching {
+                    // setProfile creates the profile on demand and must be called before any
+                    // other WebView setup. Using the String overload avoids holding a Profile
+                    // instance in memory (which would block deleteProfile afterwards).
+                    WebViewCompat.setProfile(webView, profileName)
+                    loadedPrivateProfile = profileName
+                }
+            }
+        }
         webView.setBackgroundColor(Color.WHITE)
         val tab = BrowserTab(id, isPrivate, webView)
-        tab.isTorSpace = App.tor.isArmed
         val parent = parentId?.let { pid -> tabs.firstOrNull { it.id == pid } }
         // Private tabs never join a regular tab group, whichever caller passes one.
         val resolvedGroup = if (isPrivate) null else groupId ?: parent?.groupId
@@ -189,16 +223,14 @@ class TabManager(private val activity: Activity) {
         }
         configure(webView, tab)
         tabs.add(tab)
+        if (isPrivate) privateSessionCount += 1
         if (select) {
             activeTabId = id
             pageError = null
             progress = 100
+            applyLegacyPrivateCookiePolicy(isPrivate)
         }
-        if (App.tor.isBlocking) {
-            // Fail closed: never start a direct request while the Tor space is not connected.
-            pageError = tr("فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد.", "Tor space is not connected; loading stopped to prevent leaks.")
-            applyPagePolicy(webView, "")
-        } else if (url.isNullOrBlank()) {
+        if (url.isNullOrBlank()) {
             // New tabs open the built-in Chrome-like search page instead of an external site.
             tab.isNewTabPage = true
             applyPagePolicy(webView, "")
@@ -219,7 +251,13 @@ class TabManager(private val activity: Activity) {
     /** Opens [url] as a child tab nested under [parentId] (and inherits the parent's group). */
     fun openChildTab(url: String, parentId: String? = activeTabId): BrowserTab {
         val parent = parentId?.let { pid -> tabs.firstOrNull { it.id == pid } }
-        return newTab(url = url, groupId = parent?.groupId, parentId = parent?.id)
+        // A nested tab stays private when its parent is private, never joining a regular group.
+        return newTab(
+            url = url,
+            isPrivate = parent?.isPrivate == true,
+            groupId = if (parent?.isPrivate == true) null else parent?.groupId,
+            parentId = parent?.id,
+        )
     }
 
     fun selectTab(id: String) {
@@ -228,6 +266,7 @@ class TabManager(private val activity: Activity) {
         linkMenuTarget = null
         wakeTab(tab)
         activeTabId = id
+        applyLegacyPrivateCookiePolicy(tab.isPrivate || privateTabCount > 0)
         pageError = null
         progress = 100
     }
@@ -301,11 +340,23 @@ class TabManager(private val activity: Activity) {
     }
 
     /** Opens [url] as a background tab (no tab switch) in the active tab's group, if any. */
-    fun openLinkInBackground(url: String, groupId: String? = activeTab?.groupId): BrowserTab =
-        newTab(url = url, select = false, groupId = groupId)
+    fun openLinkInBackground(url: String, groupId: String? = activeTab?.groupId): BrowserTab {
+        val owner = activeTab
+        // Private tabs stay isolated: background tabs opened from them are private too.
+        return if (owner?.isPrivate == true) {
+            newTab(url = url, select = false, isPrivate = true)
+        } else {
+            newTab(url = url, select = false, groupId = groupId)
+        }
+    }
 
     /** Opens [url] in a fresh colored tab group and returns the group id. */
     fun openLinkInNewGroup(url: String): String {
+        // A private tab must never turn into a saved/regular group.
+        if (activeTab?.isPrivate == true) {
+            newTab(url = url, isPrivate = true)
+            return ""
+        }
         val group = createGroup(name = tr("گروه ${groups.size + 1}", "Group ${groups.size + 1}"), colorIndex = groups.size)
         newTab(url = url, groupId = group.id)
         return group.id
@@ -323,8 +374,8 @@ class TabManager(private val activity: Activity) {
         } else {
             emptyList()
         }
-        // Private and Tor tabs are never restorable, so closing them really wipes their state.
-        if (!tab.isPrivate && !tab.isTorSpace) {
+        // Private tabs are never restorable, so closing them really wipes their state.
+        if (!tab.isPrivate) {
             lastClosed = ClosedTab(
                 title = tab.title,
                 url = tab.url,
@@ -334,20 +385,20 @@ class TabManager(private val activity: Activity) {
                 parentId = tab.parentId,
                 isNewTabPage = tab.isNewTabPage,
             )
-        } else {
-            lastClosed = null
         }
         // Promote nested children to the closed tab's parent so they are not orphaned.
         tabs.forEach { child ->
             if (child.parentId == tab.id) child.parentId = tab.parentId
         }
         detachAndDestroy(tab)
-        if (tab.isPrivate) clearPrivateArtifacts()
         tabs.remove(tab)
+        // Wipe every trace of the private session as soon as the last private tab closes.
+        if (tab.isPrivate && tabs.none { it.isPrivate }) clearPrivateArtifacts()
         if (groupId != null && tabs.none { it.groupId == groupId }) {
             groups.removeAll { it.id == groupId }
         }
         if (activeTabId == id) activeTabId = groupSiblings.lastOrNull() ?: tabs.lastOrNull()?.id
+        applyLegacyPrivateCookiePolicy(tabs.any { it.isPrivate })
         if (tabs.isEmpty()) {
             activeTabId = null
             progress = 0
@@ -356,6 +407,7 @@ class TabManager(private val activity: Activity) {
     }
 
     fun closeAll() {
+        val hadPrivate = tabs.any { it.isPrivate }
         linkMenuTarget = null
         tabs.toList().forEach { detachAndDestroy(it) }
         tabs.clear()
@@ -364,6 +416,7 @@ class TabManager(private val activity: Activity) {
         progress = 0
         pageError = null
         lastClosed = null
+        if (hadPrivate) clearPrivateArtifacts()
     }
 
     fun clearLastClosed() {
@@ -414,6 +467,8 @@ class TabManager(private val activity: Activity) {
         groups.add(group)
         tabIds.forEach { tid ->
             val tab = tabs.firstOrNull { it.id == tid } ?: return@forEach
+            // Private tabs never join groups, even if a caller passes their ids.
+            if (tab.isPrivate) return@forEach
             tab.groupId = id
             if (tab.parentId != null && tabs.none { it.id == tab.parentId && it.groupId == id }) {
                 tab.parentId = null
@@ -425,6 +480,7 @@ class TabManager(private val activity: Activity) {
     fun addTabToGroup(tabId: String, groupId: String) {
         val tab = tabs.firstOrNull { it.id == tabId } ?: return
         val group = groups.firstOrNull { it.id == groupId } ?: return
+        if (tab.isPrivate) return
         if (tab.parentId != null && tabs.none { it.id == tab.parentId && it.groupId == group.id }) {
             tab.parentId = null
         }
@@ -452,6 +508,8 @@ class TabManager(private val activity: Activity) {
             tab.parentId = null
             return
         }
+        // Private and regular tabs never nest under one another.
+        if (tab.isPrivate != parent.isPrivate) return
         // Never create a cycle: the new parent must not be a descendant of this tab.
         var cursor: BrowserTab? = parent
         var guard = 0
@@ -510,7 +568,7 @@ class TabManager(private val activity: Activity) {
         groups.removeAll { it.id == groupId }
     }
 
-    /** Used when the Tor space is switched off: close its tabs and wipe browsing state. */
+    /** Closes every tab and wipes all WebView data (used by clear-on-exit). */
     fun closeAllAndClear() {
         closeAll()
         clearWebViewData()
@@ -531,14 +589,10 @@ class TabManager(private val activity: Activity) {
     fun navigate(input: String, tabId: String? = null) {
         val text = input.trim()
         if (text.isEmpty()) return
-        if (App.tor.isBlocking) {
-            pageError = tr("فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد.", "Tor space is not connected; loading stopped to prevent leaks.")
-            return
-        }
         val url = UrlUtils.normalize(text, App.store.searchEngine().searchUrl)
         if (url.isBlank()) return
-        if (UrlUtils.isOnion(url) && App.tor.power != TorPower.CONNECTED) {
-            pageError = tr("برای باز کردن نشانی‌های .onion ابتدا فضای تور را روشن کنید.", "To open .onion addresses, turn on Tor space first.")
+        if (UrlUtils.isOnion(url)) {
+            pageError = tr("نشانی‌های .onion در این نسخه پشتیبانی نمی‌شوند.", ".onion addresses are not supported in this version.")
             return
         }
         if (App.parental.isBlocked(url)) {
@@ -598,25 +652,8 @@ class TabManager(private val activity: Activity) {
         }
         // Dark pages: let WebView darken light sites when the user enabled dark pages.
         applyDarkPages(webView)
-        if (App.tor.isArmed) {
-            when (App.tor.securityLevel) {
-                TorSecurityLevel.STANDARD -> {
-                    s.javaScriptEnabled = true
-                    s.loadsImagesAutomatically = true
-                }
-                TorSecurityLevel.SAFER -> {
-                    s.javaScriptEnabled = url.startsWith("https://", ignoreCase = true)
-                    s.loadsImagesAutomatically = true
-                }
-                TorSecurityLevel.SAFEST -> {
-                    s.javaScriptEnabled = false
-                    s.loadsImagesAutomatically = false
-                }
-            }
-        } else {
-            s.javaScriptEnabled = true
-            s.loadsImagesAutomatically = !App.store.dataSaver
-        }
+        s.javaScriptEnabled = true
+        s.loadsImagesAutomatically = !App.store.dataSaver
     }
 
     private fun applyDarkPages(webView: WebView) {
@@ -655,11 +692,91 @@ class TabManager(private val activity: Activity) {
         }
     }
 
-    private fun clearPrivateArtifacts() {
-        runCatching {
-            CookieManager.getInstance().removeSessionCookies(null)
-            CookieManager.getInstance().flush()
+    private fun supportsPrivateProfiles(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+
+    private fun profileStoreOrNull(): ProfileStore? =
+        if (supportsPrivateProfiles()) runCatching { ProfileStore.getInstance() }.getOrNull() else null
+
+    /**
+     * Starts a private session: on Android 10+ a brand-new throwaway WebView profile is prepared
+     * (one unique profile per incognito session) and leftover profiles from earlier sessions are
+     * queued for deletion. On older WebViews, where profiles do not exist, cookies are disabled
+     * for the whole time any private tab is alive and wiped when the session ends.
+     */
+    private fun preparePrivateProfileIfNeeded() {
+        if (tabs.any { it.isPrivate } || privateSessionCount > 0) return
+        if (supportsPrivateProfiles()) {
+            // Nothing is using an old profile right now (no private tabs exist), so any
+            // incognito profile still on disk is stale and can be removed in the background.
+            cleanupStalePrivateProfiles()
+            val name = "$PRIVATE_PROFILE_PREFIX${System.currentTimeMillis()}-${++privateSessionSeq}"
+            privateProfileName = name
+        } else {
+            legacyPrivateCookies = true
+            runCatching { CookieManager.getInstance().setAcceptCookie(false) }
         }
+    }
+
+    /** Deletes any leftover incognito profiles from earlier sessions (none has a live WebView). */
+    private fun cleanupStalePrivateProfiles() {
+        val store = profileStoreOrNull() ?: return
+        val names = runCatching { store.allProfileNames }.getOrDefault(emptyList())
+        names
+            .filter { it.startsWith(PRIVATE_PROFILE_PREFIX) && !isProfileInUse(it) }
+            .forEach { scheduleProfileDeletion(it) }
+    }
+
+    private fun isProfileInUse(name: String): Boolean = name == privateProfileName || name == loadedPrivateProfile
+
+    /**
+     * Deletes an incognito profile once its WebViews have really gone. AndroidX throws
+     * IllegalStateException while any WebView still references the profile, and deletion itself
+     * runs asynchronously; so retry a few times with a short delay and never force a delete that
+     * could throw. Any profile that could not be removed before app exit is cleaned next session.
+     */
+    private fun scheduleProfileDeletion(name: String?, attempt: Int = 0) {
+        if (name.isNullOrBlank() || !supportsPrivateProfiles()) return
+        if (name == privateProfileName) return
+        val store = profileStoreOrNull() ?: return
+        val deleted = runCatching { store.deleteProfile(name) }.getOrDefault(false)
+        if (deleted || attempt >= PROFILE_DELETE_RETRIES) return
+        Handler(Looper.getMainLooper()).postDelayed(
+            { scheduleProfileDeletion(name, attempt + 1) },
+            PROFILE_DELETE_RETRY_MS,
+        )
+    }
+
+    private fun applyLegacyPrivateCookiePolicy(privateActive: Boolean) {
+        if (supportsPrivateProfiles()) return
+        runCatching {
+            val cm = CookieManager.getInstance()
+            if (privateActive) cm.setAcceptCookie(false) else cm.setAcceptCookie(true)
+        }
+    }
+
+    /** Wipes every trace of the private session after its last tab is destroyed. */
+    private fun clearPrivateArtifacts() {
+        privateSessionCount = 0
+        legacyPrivateCookies = false
+        if (supportsPrivateProfiles()) {
+            val current = privateProfileName
+            privateProfileName = null
+            scheduleProfileDeletion(current)
+            if (loadedPrivateProfile == current) loadedPrivateProfile = null
+        } else {
+            // Legacy WebView: no profile isolation, so drop every cookie and the HTTP cache that
+            // the private session may have written while cookies were disabled.
+            runCatching {
+                val cm = CookieManager.getInstance()
+                cm.removeAllCookies(null)
+                cm.removeSessionCookies(null)
+                cm.flush()
+                cm.setAcceptCookie(true)
+            }
+        }
+        runCatching { App.store.clearPrivateBrowsingState() }
     }
 
     // ------------------------------------------------------------------ save page as PDF
@@ -671,6 +788,8 @@ class TabManager(private val activity: Activity) {
      */
     fun printActivePage(): Boolean {
         val tab = activeTab ?: return false
+        // Printing/saving to PDF writes a file to storage, which private mode must not do.
+        if (tab.isPrivate) return false
         if (tab.isNewTabPage || tab.url.isBlank()) return false
         return runCatching {
             val printManager = activity.getSystemService(Context.PRINT_SERVICE) as PrintManager
@@ -686,14 +805,14 @@ class TabManager(private val activity: Activity) {
     // ------------------------------------------------------------------ tab utilities
 
     /**
-     * Closes duplicate regular tabs (same URL, the first occurrence is kept). Private and Tor
-     * tabs are ignored so their isolated state is never touched. Returns how many were closed.
+     * Closes duplicate regular tabs (same URL, the first occurrence is kept). Private tabs
+     * are ignored so their isolated state is never touched. Returns how many were closed.
      */
     fun closeDuplicateTabs(): Int {
         val seen = HashSet<String>()
         val duplicates = ArrayList<String>()
         tabs.forEach { tab ->
-            if (tab.isPrivate || tab.isTorSpace) return@forEach
+            if (tab.isPrivate) return@forEach
             val key = if (tab.isNewTabPage) "kaveh://newtab" else tab.url.trim()
             if (key.isBlank()) return@forEach
             if (!seen.add(key)) duplicates.add(tab.id)
@@ -721,7 +840,7 @@ class TabManager(private val activity: Activity) {
 
     /**
      * Extracts the visible readable text of the active page with a small DOM script. Returns an
-     * empty string when JavaScript is disabled (e.g. Tor SAFEST) or when extraction fails.
+     * empty string when JavaScript is disabled or when extraction fails.
      */
     fun extractArticle(onResult: (title: String, text: String) -> Unit) {
         val w = activeTab?.webView
@@ -771,6 +890,11 @@ class TabManager(private val activity: Activity) {
      */
     fun capturePreview(tab: BrowserTab? = activeTab) {
         val target = tab ?: return
+        // Incognito tabs never keep previews: nothing about them survives leaving the page.
+        if (target.isPrivate) {
+            previews.remove(target.id)
+            return
+        }
         if (target.isNewTabPage || target.url.isBlank()) {
             previews.remove(target.id)
             return
@@ -792,7 +916,10 @@ class TabManager(private val activity: Activity) {
     }
 
     fun captureScreenshot(): String? {
-        val w = activeTab?.webView ?: return null
+        val tab = activeTab ?: return null
+        // Saving a private page to shared storage would defeat incognito, so it is refused.
+        if (tab.isPrivate) return null
+        val w = tab.webView
         if (w.width <= 0 || w.height <= 0) return null
         return runCatching {
             val bitmap = Bitmap.createBitmap(w.width, w.height, Bitmap.Config.ARGB_8888)
@@ -863,9 +990,11 @@ class TabManager(private val activity: Activity) {
                 AdBlocker.ensureLoaded(activity)
                 if (AdBlocker.isBlockedHost(host)) {
                     val category = AdBlocker.classify(host)
-                    activity.runOnUiThread {
-                        blockedAds += 1
-                        App.store.recordBlocked(host, category)
+                    if (!tab.isPrivate) {
+                        activity.runOnUiThread {
+                            blockedAds += 1
+                            App.store.recordBlocked(host, category)
+                        }
                     }
                     return WebResourceResponse(
                         "text/plain",
@@ -882,12 +1011,8 @@ class TabManager(private val activity: Activity) {
                 if (scheme == "http" || scheme == "https") {
                     if (!request.isForMainFrame) return false
                     val target = uri.toString()
-                    if (App.tor.isBlocking) {
-                        pageError = tr("فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد.", "Tor space is not connected; loading stopped to prevent leaks.")
-                        return true
-                    }
-                    if (UrlUtils.isOnion(target) && App.tor.power != TorPower.CONNECTED) {
-                        pageError = tr("برای باز کردن نشانی‌های .onion ابتدا فضای تور را روشن کنید.", "To open .onion addresses, turn on Tor space first.")
+                    if (UrlUtils.isOnion(target)) {
+                        pageError = tr("نشانی‌های .onion در این نسخه پشتیبانی نمی‌شوند.", ".onion addresses are not supported in this version.")
                         return true
                     }
                     if (App.parental.isBlocked(target)) {
@@ -924,13 +1049,16 @@ class TabManager(private val activity: Activity) {
                 val current = url ?: return
                 tab.url = current
                 if (tab.title.isBlank()) tab.title = view.title ?: current
-                if (!tab.isPrivate && !tab.isTorSpace && !App.tor.isArmed) {
+                // Normal browsing data is saved only for a signed-in account with saving enabled;
+                // private tabs stop earlier and never reach these calls.
+                if (!tab.isPrivate && App.store.isSavingForAccount) {
                     App.store.addHistory(tab.title, current)
                     // Every normal page the user opens is also recorded as its own home shortcut.
                     val lower = current.lowercase()
                     if (lower.startsWith("http://") || lower.startsWith("https://")) {
                         App.store.addQuickLink(view.title ?: tab.title, current)
                     }
+                    App.store.touchAccountSync()
                 }
                 if (tab.id == activeTabId) progress = 100
                 // Grab a small preview once the page has painted, for the tab grid.
@@ -964,11 +1092,7 @@ class TabManager(private val activity: Activity) {
                     }
                 }
                 if (tab.id != activeTabId) return
-                pageError = if (App.tor.isArmed) {
-                    tr("اتصال از مسیر تور برقرار نشد. وضعیت فضای تور را بررسی کنید.", "Could not connect through Tor. Check the Tor space status.")
-                } else {
-                    tr("بارگذاری صفحه ممکن نشد: ${error.description}", "Could not load the page: ${error.description}")
-                }
+                pageError = tr("بارگذاری صفحه ممکن نشد: ${error.description}", "Could not load the page: ${error.description}")
             }
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
@@ -992,9 +1116,11 @@ class TabManager(private val activity: Activity) {
                 capturePreview(owner)
                 val child = newTab(
                     url = null,
-                    groupId = owner.groupId,
+                    isPrivate = owner.isPrivate,
+                    groupId = if (owner.isPrivate) null else owner.groupId,
                     select = true,
                 )
+                if (owner.isPrivate) child.parentId = owner.parentId
                 val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
                 transport.webView = child.webView
                 resultMsg.sendToTarget()
@@ -1011,7 +1137,13 @@ class TabManager(private val activity: Activity) {
         }
 
         webView.setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
-            downloadUrl(url, contentDisposition, mimetype, userAgent)
+            // A download started from an incognito page must not write a cookie header, a file
+            // in shared storage or a DownloadManager record tied to the user's identity.
+            if (tab.isPrivate) {
+                toast(tr("در حالت ناشناس دانلود ذخیره نمی‌شود.", "Downloads are not saved in private mode."))
+            } else {
+                downloadUrl(url, contentDisposition, mimetype, userAgent)
+            }
         }
 
         wireLongPress(webView)
@@ -1112,8 +1244,8 @@ class TabManager(private val activity: Activity) {
         mimetype: String? = null,
         userAgent: String = defaultUserAgent,
     ) {
-        if (App.tor.isArmed) {
-            toast(tr("در فضای تور دانلود غیرفعال است تا ترافیک از مسیر تور خارج نشود.", "Downloads are disabled in Tor space so traffic never leaves the Tor path."))
+        if (activeTab?.isPrivate == true) {
+            toast(tr("در حالت ناشناس دانلود ذخیره نمی‌شود.", "Downloads are not saved in private mode."))
             return
         }
         if (url.startsWith("data:") || url.startsWith("blob:")) {
@@ -1155,6 +1287,10 @@ class TabManager(private val activity: Activity) {
 
     companion object {
         const val GROUP_COLORS = 8
+
+        private const val PRIVATE_PROFILE_PREFIX = "kaveh-incognito-"
+        private const val PROFILE_DELETE_RETRIES = 6
+        private const val PROFILE_DELETE_RETRY_MS = 400L
 
         private const val DESKTOP_UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +

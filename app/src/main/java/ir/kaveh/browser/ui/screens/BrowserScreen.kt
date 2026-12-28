@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.SubdirectoryArrowLeft
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MoreVert
@@ -107,7 +109,6 @@ import ir.kaveh.browser.billing.Feature
 import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.browser.TabGroup
 import ir.kaveh.browser.browser.UrlUtils
-import ir.kaveh.browser.tor.TorPower
 import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
 import ir.kaveh.browser.ui.components.AdSlot
@@ -132,7 +133,6 @@ fun BrowserScreen(activity: Activity, nav: NavState, tabs: TabManager) {
 private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabManager) {
     val p = LocalKavehPalette.current
     val store = App.store
-    val tor = App.tor
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
@@ -142,7 +142,6 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
     var address by remember { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
     var showGroupPicker by remember { mutableStateOf(false) }
-    var groupStripCollapsed by remember { mutableStateOf(false) }
     var showFind by remember { mutableStateOf(false) }
     var findText by remember { mutableStateOf("") }
     var readerLoading by remember { mutableStateOf(false) }
@@ -151,16 +150,12 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
     var readerFont by remember { mutableStateOf(17f) }
 
     val tab = tabs.activeTab
+    val inPrivate = tab?.isPrivate == true
     val showBottomBar = App.theme.config.showBottomBar
     val activeGroup = tab?.groupId?.let { gid -> tabs.groups.firstOrNull { it.id == gid } }
 
-    // Whenever the user moves to another tab inside a group the Chrome-like strip opens again.
-    LaunchedEffect(tab?.id) {
-        if (activeGroup != null) groupStripCollapsed = false
-    }
-
-    // If the browser opens with no live tab (first launch, after closing the last tab, or after
-    // the Tor space was toggled) create one lazily.
+    // If the browser opens with no live tab (first launch or after closing the last tab),
+    // create one lazily.
     LaunchedEffect(tabs.activeTabId) {
         if (tabs.activeTab == null) {
             tabs.newTab()
@@ -232,6 +227,10 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
     }
 
     fun screenshot() {
+        if (inPrivate) {
+            toast(tr("در حالت ناشناس اسکرین‌شات ذخیره نمی‌شود.", "Screenshots are not saved in private mode."))
+            return
+        }
         val path = tabs.captureScreenshot()
         if (path != null) {
             toast(tr("اسکرین‌شات ذخیره شد: $path", "Screenshot saved: $path"))
@@ -295,6 +294,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         if (tabs.canGoBack()) tabs.goBack() else nav.back()
                     },
                 )
+                AccountMenuButton(onClick = { nav.go(KavehScreen.SYNC) })
                 Spacer(Modifier.width(2.dp))
 
                 val pillShape = RoundedCornerShape(50)
@@ -438,43 +438,6 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                 }
             }
 
-            if (tor.isArmed) {
-                val label = when (tor.power) {
-                    TorPower.OFF -> tr("خاموش", "Off")
-                    TorPower.CONNECTING -> tr("در حال اتصال…", "Connecting…")
-                    TorPower.CONNECTED -> tr("متصل", "Connected")
-                    TorPower.ERROR -> tr("خطا — بارگذاری مسدود است", "Error — loading is blocked")
-                }
-                val tint = when (tor.power) {
-                    TorPower.CONNECTED -> p.success
-                    TorPower.ERROR -> p.danger
-                    else -> p.warning
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color.White)
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(tint.copy(alpha = 0.10f))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Shield,
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = tr("فضای تور • $label", "Tor space • $label"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tint,
-                    )
-                }
-            }
-
             if (showFind) {
                 Row(
                     modifier = Modifier
@@ -537,6 +500,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                 tabs.navigate(url, liveTab.id)
                             },
                             modifier = Modifier.fillMaxSize(),
+                            isPrivate = liveTab.isPrivate,
                         )
                     } else {
                         key(liveTab.id) {
@@ -577,20 +541,9 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                 PillButton(
                                     text = tr("تلاش دوباره", "Try again"),
                                     onClick = {
-                                        if (tor.isBlocking) {
-                                            toast(tr("ابتدا فضای تور را روشن کنید.", "Turn on Tor space first."))
-                                        } else {
-                                            tabs.reload()
-                                        }
+                                        tabs.reload()
                                     },
                                 )
-                                if (tor.unlocked) {
-                                    PillButton(
-                                        text = tr("فضای تور", "Tor space"),
-                                        filled = false,
-                                        onClick = { nav.go(KavehScreen.TOR_SPACE) },
-                                    )
-                                }
                             }
                         }
                     }
@@ -598,18 +551,18 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
             }
 
             // ---------------------------------------------------------------- bottom bar
-            // When the active tab lives in a group, Chrome replaces the regular toolbar with
-            // the group strip: collapse chevron, "+" for a new tab in the group, and circular
-            // favicon chips for every tab of the group (the active one ringed with a close x).
-            if (showBottomBar && activeGroup != null && !groupStripCollapsed) {
-                ChromeGroupStrip(
-                    tabs = tabs,
-                    group = activeGroup,
-                    activeTabId = tab?.id,
-                    onCollapse = { groupStripCollapsed = true },
-                    onNewTab = { tabs.newTab(null, groupId = activeGroup.id) },
-                )
-            } else if (showBottomBar) {
+            // Like Chrome, when the active tab lives in a group the group's strip (name, "+" and
+            // one favicon chip per tab) sits above the regular toolbar; the toolbar itself is
+            // always reachable so menu, tabs and home keep working inside groups.
+            if (showBottomBar) {
+                if (activeGroup != null) {
+                    ChromeGroupStrip(
+                        tabs = tabs,
+                        group = activeGroup,
+                        activeTabId = tab?.id,
+                        onNewTab = { tabs.newTab(null, groupId = activeGroup.id) },
+                    )
+                }
                 val barInk = p.text
                 Row(
                     modifier = Modifier
@@ -620,23 +573,6 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         .height(46.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Collapsed group strip: a small coloured dot brings the strip back.
-                    if (activeGroup != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .clickable { groupStripCollapsed = false },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clip(CircleShape)
-                                    .background(groupColor(activeGroup.colorIndex)),
-                            )
-                        }
-                    }
                     // RTL row mirrors the physical order: home (right), +, tab pill, menu (left).
                     ChromeBottomSlot(onClick = {
                         tabs.capturePreview()
@@ -646,7 +582,12 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     }
                     ChromeBottomSlot(onClick = {
                         tabs.capturePreview()
-                        tabs.newTab(null, groupId = tabs.activeTab?.groupId)
+                        val owner = tabs.activeTab
+                        tabs.newTab(
+                            null,
+                            isPrivate = owner?.isPrivate == true,
+                            groupId = if (owner?.isPrivate == true) null else owner?.groupId,
+                        )
                         nav.replace(KavehScreen.BROWSER)
                     }) {
                         ChromeBottomIcon(painterResource(R.drawable.ic_kv_plus), tr("تب جدید", "New tab"), barInk)
@@ -686,7 +627,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     .clickable(interactionSource = interaction, indication = null) { showMenu = false },
             ) {
                 val host = tabs.activeTab?.url?.let { UrlUtils.hostOf(it) }
-                val bookmarked = tabs.activeTab?.url?.let { store.isBookmarked(it) } == true
+                val bookmarked = !inPrivate && tabs.activeTab?.url?.let { store.isBookmarked(it) } == true
                 GlassCard(
                     strong = true,
                     radius = 24.dp,
@@ -719,10 +660,10 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                             val pageUrl = tabs.activeTab?.url.orEmpty()
-                            val myRating = store.siteRating(pageUrl)
-                            val highlighted = store.highlightUrl.isNotBlank() &&
+                            val myRating = if (inPrivate) 0 else store.siteRating(pageUrl)
+                            val highlighted = !inPrivate && store.highlightUrl.isNotBlank() &&
                                 UrlUtils.hostOf(store.highlightUrl) == host
-                            Row(
+                            if (!inPrivate) Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 10.dp, vertical = 2.dp),
@@ -783,7 +724,11 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             title = tr("تب جدید", "New tab"),
                             onClick = {
                                 showMenu = false
-                                tabs.newTab(null, groupId = tabs.activeTab?.groupId)
+                                tabs.newTab(
+                                    null,
+                                    isPrivate = inPrivate,
+                                    groupId = if (inPrivate) null else tabs.activeTab?.groupId,
+                                )
                             },
                         )
                         MenuItem(
@@ -838,23 +783,25 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                 nav.go(KavehScreen.READING_LIST)
                             },
                         )
-                        MenuItem(
-                            iconRes = R.drawable.ic_kv_bookmark,
-                            title = if (bookmarked) tr("حذف از بوکمارک‌ها", "Remove bookmark") else tr("افزودن به بوکمارک‌ها", "Add bookmark"),
-                            onClick = {
-                                val current = tabs.activeTab
-                                if (current != null && current.url.isNotBlank()) {
-                                    if (bookmarked) {
-                                        store.removeBookmark(current.url)
-                                        toast(tr("از بوکمارک‌ها حذف شد.", "Removed from bookmarks."))
-                                    } else {
-                                        store.addBookmark(current.title, current.url)
-                                        toast(tr("به بوکمارک‌ها اضافه شد.", "Added to bookmarks."))
+                        if (!inPrivate) {
+                            MenuItem(
+                                iconRes = R.drawable.ic_kv_bookmark,
+                                title = if (bookmarked) tr("حذف از بوکمارک‌ها", "Remove bookmark") else tr("افزودن به بوکمارک‌ها", "Add bookmark"),
+                                onClick = {
+                                    val current = tabs.activeTab
+                                    if (current != null && current.url.isNotBlank()) {
+                                        if (bookmarked) {
+                                            store.removeBookmark(current.url)
+                                            toast(tr("از بوکمارک‌ها حذف شد.", "Removed from bookmarks."))
+                                        } else {
+                                            store.addBookmark(current.title, current.url)
+                                            toast(tr("به بوکمارک‌ها اضافه شد.", "Added to bookmarks."))
+                                        }
                                     }
-                                }
-                                showMenu = false
-                            },
-                        )
+                                    showMenu = false
+                                },
+                            )
+                        }
                         MenuItem(
                             icon = Icons.Outlined.FindInPage,
                             title = tr("جست‌وجو در صفحه", "Find in page"),
@@ -907,7 +854,9 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                             subtitle = tr("در پنجرهٔ چاپ، «ذخیره به PDF» را انتخاب کنید", "In the print dialog, choose “Save as PDF”"),
                             onClick = {
                                 showMenu = false
-                                if (!tabs.printActivePage()) {
+                                if (inPrivate) {
+                                    toast(tr("در حالت ناشناس PDF ذخیره نمی‌شود.", "PDFs are not saved in private mode."))
+                                } else if (!tabs.printActivePage()) {
                                     toast(
                                         tr(
                                             "این صفحه را نمی‌توان به PDF ذخیره کرد.",
@@ -954,16 +903,6 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                 nav.go(KavehScreen.AD_BLOCK_STATS)
                             },
                         )
-                        if (tor.unlocked) {
-                            MenuItem(
-                                iconRes = R.drawable.ic_kv_shield_check,
-                                title = tr("فضای تور", "Tor space"),
-                                onClick = {
-                                    showMenu = false
-                                    nav.go(KavehScreen.TOR_SPACE)
-                                },
-                            )
-                        }
                         MenuItem(
                             icon = Icons.Outlined.SupportAgent,
                             title = tr("پشتیبانی", "Support"),
@@ -1139,7 +1078,6 @@ private fun ChromeGroupStrip(
     tabs: TabManager,
     group: TabGroup,
     activeTabId: String?,
-    onCollapse: () -> Unit,
     onNewTab: () -> Unit,
 ) {
     val p = LocalKavehPalette.current
@@ -1155,8 +1093,7 @@ private fun ChromeGroupStrip(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(p.bgBase)
-            .navigationBarsPadding(),
+            .background(p.bgBase),
     ) {
         Box(
             modifier = Modifier
@@ -1173,18 +1110,22 @@ private fun ChromeGroupStrip(
         ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .clickable { onCollapse() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.ExpandLess,
-                contentDescription = tr("جمع‌کردن نوار گروه", "Collapse group strip"),
-                tint = p.text,
-                modifier = Modifier.size(22.dp),
-            )
-        }
+                .padding(start = 6.dp, end = 4.dp)
+                .size(width = 10.dp, height = 30.dp)
+                .clip(RoundedCornerShape(50))
+                .background(tone),
+        )
+        Text(
+            text = group.name,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = p.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .widthIn(max = 96.dp)
+                .padding(end = 4.dp),
+        )
         Box(
             modifier = Modifier
                 .size(38.dp)
@@ -1378,6 +1319,43 @@ private fun MenuItem(
             if (!subtitle.isNullOrBlank()) {
                 Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = p.textMuted)
             }
+        }
+    }
+}
+
+
+@Composable
+private fun AccountMenuButton(onClick: () -> Unit) {
+    val p = LocalKavehPalette.current
+    val email = App.store.accountEmail
+    val verified = App.store.accountVerified
+    val initial = email.trim().take(1).uppercase()
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(if (verified) p.accent else Color.Transparent)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (verified && initial.isNotEmpty()) {
+            Text(
+                text = initial,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.Person,
+                contentDescription = if (email.isNotBlank()) {
+                    tr("حساب $email", "Account $email")
+                } else {
+                    tr("ورود با ایمیل", "Sign in with email")
+                },
+                tint = p.textMuted,
+                modifier = Modifier.size(21.dp),
+            )
         }
     }
 }

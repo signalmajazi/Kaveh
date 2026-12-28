@@ -37,9 +37,11 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.HorizontalDivider
@@ -78,7 +80,6 @@ import ir.kaveh.browser.browser.SuggestionKind
 import ir.kaveh.browser.browser.UrlUtils
 import ir.kaveh.browser.data.QuickLink
 import ir.kaveh.browser.data.SearchEngine
-import ir.kaveh.browser.tor.TorPower
 import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
 import ir.kaveh.browser.ui.components.AdSlot
@@ -108,6 +109,26 @@ private const val UI_PREFS = "kaveh_ui_prefs"
 private const val KEY_FEED_DISMISSED = "home_feed_dismissed"
 
 /**
+ * True when typed text would be sent to a search engine rather than opened as a web address:
+ * it has no scheme, is not a bare host/IP/localhost and contains a space or has no dot. Mirrors
+ * the rules in [UrlUtils.normalize] so recent searches only ever hold real search phrases.
+ */
+private fun looksLikeSearchPhrase(text: String): Boolean {
+    val value = text.trim()
+    if (value.isEmpty()) return false
+    if (value.contains("://") || value.startsWith("//")) return false
+    val lower = value.lowercase()
+    if (lower.startsWith("about:") || lower.startsWith("data:") || lower.startsWith("javascript:") ||
+        lower.startsWith("mailto:") || lower.startsWith("tel:") || lower.startsWith("file:") ||
+        lower.startsWith("blob:") || lower.startsWith("content:")
+    ) return false
+    if (value.contains(" ")) return true
+    if (value.contains(".")) return false
+    if (lower.startsWith("localhost")) return false
+    return true
+}
+
+/**
  * Kaveh's start/search page shared by the home screen and the built-in new-tab page of every
  * tab: a warm paper surface, teal Kaveh wordmark, compact search card with voice and image
  * search, a shortcuts card, a dismissible tip card, continue-browsing and local suggestions
@@ -119,10 +140,10 @@ fun ChromeStartPage(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
+    isPrivate: Boolean = false,
 ) {
     val p = LocalKavehPalette.current
     val store = App.store
-    val tor = App.tor
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val scrollState = rememberScrollState()
@@ -136,28 +157,28 @@ fun ChromeStartPage(
     var newUrl by remember { mutableStateOf("") }
     var feedDismissed by remember { mutableStateOf(prefs.getBoolean(KEY_FEED_DISMISSED, false)) }
 
-    fun openUrl(raw: String) {
+    fun openUrl(raw: String, searchPhrase: String? = null) {
         val text = raw.trim()
         if (text.isEmpty()) return
-        if (tor.isBlocking) {
-            message = tr(
-                "فضای تور متصل نیست؛ برای جلوگیری از نشت، بارگذاری متوقف شد.",
-                "Tor space is not connected; loading stopped to prevent leaks.",
-            )
-            return
-        }
+        // A phrase becomes a search unless it looks like a web address/host; only real search
+        // phrases are remembered (and only for a signed-in account with saving on).
+        val isSearchPhrase = looksLikeSearchPhrase(text)
+        val phraseToRemember = searchPhrase ?: text.takeIf { isSearchPhrase }
         val url = UrlUtils.normalize(text, store.searchEngine().searchUrl)
         if (url.isBlank()) return
-        if (UrlUtils.isOnion(url) && tor.power != TorPower.CONNECTED) {
+        if (UrlUtils.isOnion(url)) {
             message = tr(
-                "برای باز کردن نشانی‌های .onion ابتدا فضای تور را روشن کنید.",
-                "Turn on the Tor space before opening .onion addresses.",
+                "نشانی‌های .onion در این نسخه پشتیبانی نمی‌شوند.",
+                ".onion addresses are not supported in this version.",
             )
             return
         }
         message = null
         focus.clearFocus()
         query = ""
+        // Search phrases are kept only for a signed-in account with saving turned on; private
+        // tabs never reach this line because the caller checks isPrivate.
+        if (!isPrivate && phraseToRemember != null) store.addRecentSearch(phraseToRemember)
         onOpenUrl(url)
     }
 
@@ -203,16 +224,18 @@ fun ChromeStartPage(
     }
 
     val engine = store.searchEngine()
-    val historySnapshot = store.history.toList()
-    val bookmarkSnapshot = store.bookmarks.toList()
-    val quickSnapshot = store.quickLinks.toList()
-    val suggestions = remember(query, engine, historySnapshot, bookmarkSnapshot, quickSnapshot) {
+    val historySnapshot = if (isPrivate) emptyList() else store.history.toList()
+    val bookmarkSnapshot = if (isPrivate) emptyList() else store.bookmarks.toList()
+    val quickSnapshot = if (isPrivate) emptyList() else store.quickLinks.toList()
+    val recentSearchSnapshot = if (isPrivate) emptyList() else store.recentSearches.toList()
+    val suggestions = remember(query, engine, historySnapshot, bookmarkSnapshot, quickSnapshot, recentSearchSnapshot) {
         SearchSuggestions.build(
             query = query,
             engine = engine,
             history = historySnapshot,
             bookmarks = bookmarkSnapshot,
             quickLinks = quickSnapshot,
+            recentSearches = recentSearchSnapshot,
         )
     }
     val searching = query.isNotBlank()
@@ -234,19 +257,30 @@ fun ChromeStartPage(
 
         if (!searching) {
             // ------------------------------------------------------------ brand
+            Spacer(Modifier.height(4.dp))
             KavehWordmark()
+            if (isPrivate) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = tr("مرور خصوصی و ناشناس", "Private and incognito browsing"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = p.accent,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+            }
             Spacer(Modifier.height(20.dp))
         } else {
             Spacer(Modifier.height(4.dp))
         }
 
         // ------------------------------------------------------------ compact search card
-        val barShape = RoundedCornerShape(16.dp)
+        val barShape = RoundedCornerShape(26.dp)
         Row(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(54.dp)
                 .clip(barShape)
                 .background(NtpCard)
                 .border(1.dp, p.border, barShape),
@@ -259,7 +293,7 @@ fun ChromeStartPage(
                     .size(32.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                EngineBadge(engine = engine, size = 24.dp)
+                EngineBadge(engine = engine, size = 26.dp)
             }
             BasicTextField(
                 value = query,
@@ -386,6 +420,7 @@ fun ChromeStartPage(
                 suggestions.forEachIndexed { index, item ->
                     val icon = when (item.kind) {
                         SuggestionKind.SEARCH -> Icons.Outlined.Search
+                        SuggestionKind.RECENT_SEARCH -> Icons.Outlined.Schedule
                         SuggestionKind.HISTORY -> Icons.Outlined.History
                         SuggestionKind.BOOKMARK -> Icons.Outlined.Star
                         SuggestionKind.QUICK_LINK -> Icons.Outlined.Public
@@ -393,7 +428,16 @@ fun ChromeStartPage(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { openUrl(item.url) }
+                            .clickable {
+                                val typed = query.trim()
+                                val typedIsSearch = typed.isNotEmpty() && looksLikeSearchPhrase(typed)
+                                val phrase = when (item.kind) {
+                                    SuggestionKind.RECENT_SEARCH -> item.text
+                                    SuggestionKind.SEARCH -> typed.takeIf { typedIsSearch }
+                                    else -> null
+                                }
+                                openUrl(item.url, searchPhrase = phrase)
+                            }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -548,7 +592,7 @@ fun ChromeStartPage(
                             text = tr("ذخیرهٔ میان‌بر", "Save shortcut"),
                             onClick = {
                                 if (newUrl.isNotBlank()) {
-                                    store.addQuickLink(newTitle, newUrl)
+                                    store.addQuickLink(newTitle, newUrl, manual = true)
                                     newTitle = ""
                                     newUrl = ""
                                     addingQuick = false
@@ -569,7 +613,15 @@ fun ChromeStartPage(
                 Spacer(Modifier.height(10.dp))
             }
 
+            if (isPrivate) {
+                Spacer(Modifier.height(8.dp))
+                PrivateModeNotice()
+                Spacer(Modifier.height(10.dp))
+            } else {
             // -------------------------------------------------------- shortcuts card
+            // Like Chrome, the shortcuts sit a little lower on the page, below the search card and
+            // the brand area, and unfold as a vertical list so every site stays visible.
+            Spacer(Modifier.height(8.dp))
             ShortcutsCard(
                 quickLinks = quickSnapshot,
                 editing = quickEdit,
@@ -616,9 +668,137 @@ fun ChromeStartPage(
                 )
                 Spacer(Modifier.height(14.dp))
             }
+            }
+
+            // -------------------------------------------------------- popular sites / quick actions
+            if (!isPrivate) {
+                QuickActionsRow(
+                    onPopular = { nav.go(KavehScreen.POPULAR_SITES) },
+                    onBookmarks = { nav.go(KavehScreen.BOOKMARKS) },
+                    onHistory = { nav.go(KavehScreen.HISTORY) },
+                )
+                Spacer(Modifier.height(10.dp))
+            }
 
             Spacer(Modifier.height(20.dp))
         }
+    }
+}
+
+@Composable
+private fun PrivateModeNotice() {
+    val p = LocalKavehPalette.current
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NtpCard)
+            .border(1.dp, p.accent.copy(alpha = 0.25f), shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(p.accent.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Lock,
+                contentDescription = null,
+                tint = p.accent,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+        Spacer(Modifier.width(11.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = tr("هیچ‌چیز ذخیره نمی‌شود", "Nothing is saved"),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = ChromeInk,
+            )
+            Text(
+                text = tr(
+                    "تاریخچه، کوکی‌ها، میان‌برها و پیشنهادها در این تب نگه داشته نمی‌شوند.",
+                    "History, cookies, shortcuts and suggestions are not kept in this tab.",
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = p.textMuted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickActionsRow(
+    onPopular: () -> Unit,
+    onBookmarks: () -> Unit,
+    onHistory: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        QuickActionChip(
+            icon = Icons.Outlined.Public,
+            label = tr("سایت‌های محبوب", "Popular sites"),
+            onClick = onPopular,
+            modifier = Modifier.weight(1f),
+        )
+        QuickActionChip(
+            icon = Icons.Outlined.Star,
+            label = tr("بوکمارک‌ها", "Bookmarks"),
+            onClick = onBookmarks,
+            modifier = Modifier.weight(1f),
+        )
+        QuickActionChip(
+            icon = Icons.Outlined.History,
+            label = tr("تاریخچه", "History"),
+            onClick = onHistory,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun QuickActionChip(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalKavehPalette.current
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(NtpCard)
+            .border(1.dp, p.border, shape)
+            .clickable { onClick() }
+            .padding(vertical = 10.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = p.accent,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.height(5.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = ChromeInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -639,65 +819,6 @@ private fun KavehWordmark() {
                 fontWeight = FontWeight.Bold,
                 fontFamily = kavehFontFamily(),
             ),
-        )
-    }
-}
-
-@Composable
-private fun PopularSitesEntry(onClick: () -> Unit) {
-    val p = LocalKavehPalette.current
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .clip(shape)
-            .background(NtpCard)
-            .border(1.dp, Color(0xFFE5E9F0), shape)
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
-            val preview = listOf(
-                0xFFE0244A, 0xFF1A8FE3, 0xFF2BB24C, 0xFFE0A21B,
-            )
-            preview.forEach { tone ->
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(Color(tone).copy(alpha = 0.16f))
-                        .border(2.dp, NtpCard, CircleShape),
-                )
-            }
-        }
-        Spacer(Modifier.width(11.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = tr("وب‌سایت‌های پربازدید", "Popular websites"),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = ChromeInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = tr(
-                    "دیجی‌کالا، ترب، اسنپ و سایت‌های پرمصرف ایرانی",
-                    "Digikala, Torob, Snapp and other popular Iranian sites",
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF566862),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(
-            imageVector = Icons.Outlined.ChevronLeft,
-            contentDescription = tr("وب‌سایت‌های پربازدید", "Popular websites"),
-            tint = p.accent,
-            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -810,6 +931,17 @@ private fun EngineBadge(engine: SearchEngine, size: Dp) {
         "duckduckgo" -> Badge(Color(0xFFDE5833), Color.White, "D", false)
         "bing" -> Badge(Color(0xFF008373), Color.White, "B", false)
         "yandex" -> Badge(Color(0xFFFC3F1D), Color.White, "Y", false)
+        "parsgd" -> Badge(Color(0xFF0E7C86), Color.White, "پ", false)
+        "brave" -> Badge(Color(0xFFFB542B), Color.White, "B", false)
+        "startpage" -> Badge(Color(0xFF3B5BDB), Color.White, "S", false)
+        "ecosia" -> Badge(Color(0xFF1C9E62), Color.White, "E", false)
+        "qwant" -> Badge(Color(0xFF5B5BD6), Color.White, "Q", false)
+        "mojeek" -> Badge(Color(0xFF0B7285), Color.White, "M", false)
+        "yahoo" -> Badge(Color(0xFF5F01D1), Color.White, "Y", false)
+        "wikipedia" -> Badge(Color(0xFF333333), Color.White, "W", false)
+        "yep" -> Badge(Color(0xFFE0004D), Color.White, "Y", false)
+        "searx" -> Badge(Color(0xFF3050A0), Color.White, "S", false)
+        "mullvad" -> Badge(Color(0xFF4C6EF5), Color.White, "L", false)
         else -> {
             val palette = listOf(
                 Color(0xFF4285F4),
@@ -852,50 +984,79 @@ private fun ShortcutsCard(
     onAdd: () -> Unit,
     onEdit: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val p = LocalKavehPalette.current
+    val shape = RoundedCornerShape(24.dp)
     Column(
         modifier = Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(shape)
-            .background(NtpCard),
+            .background(NtpCard)
+            .border(1.dp, p.border, shape),
     ) {
         // Header stays visible so the shortcuts can be folded/unfolded like a drawer.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onToggleCollapsed() }
-                .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 6.dp),
+                .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = tr("میان‌برها", "Shortcuts"),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
-                color = ChromeInk,
-                modifier = Modifier.weight(1f),
-            )
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(p.accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Public,
+                    contentDescription = null,
+                    tint = p.accent,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+            Spacer(Modifier.width(9.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr("میان‌برها", "Shortcuts"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = ChromeInk,
+                )
+                if (quickLinks.isNotEmpty()) {
+                    Text(
+                        text = tr(
+                            "${abNum(quickLinks.size)} سایت ذخیره‌شده",
+                            "${abNum(quickLinks.size)} saved sites",
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = p.textMuted,
+                    )
+                }
+            }
             Icon(
                 imageVector = if (collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
                 contentDescription = tr(
-                    if (collapsed) tr("باز کردن میان‌برها", "Show shortcuts") else tr("جمع کردن میان‌برها", "Hide shortcuts"),
+                    if (collapsed) "باز کردن میان‌برها" else "جمع کردن میان‌برها",
                     if (collapsed) "Show shortcuts" else "Hide shortcuts",
                 ),
-                tint = ChromeInk,
-                modifier = Modifier.size(20.dp),
+                tint = p.textMuted,
+                modifier = Modifier.size(22.dp),
             )
         }
         if (!collapsed) {
-            Row(
+            HorizontalDivider(color = p.border, thickness = 1.dp, modifier = Modifier.padding(horizontal = 10.dp))
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                // One row per shortcut (vertical dropdown list, never side-by-side) so the user
+                // can read every saved site clearly.
                 quickLinks.forEach { link ->
-                    QuickLinkTile(
+                    ShortcutListRow(
                         link = link,
                         editable = editing,
                         onOpen = { onOpen(link) },
@@ -903,16 +1064,128 @@ private fun ShortcutsCard(
                         onLongPress = onLongPress,
                     )
                 }
-                AddQuickTile(onClick = onAdd)
-                if (!editing) {
-                    IconQuickTile(
-                        title = tr("ویرایش", "Edit"),
-                        painter = painterResource(R.drawable.ic_kv_edit),
-                        tint = Color(0xFF566862),
-                        onClick = onEdit,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onAdd() }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(p.accent.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = tr("افزودن میان‌بر", "Add shortcut"),
+                            tint = p.accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = tr("افزودن میان‌بر جدید", "Add a new shortcut"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = p.accent,
+                        modifier = Modifier.weight(1f),
                     )
+                    if (!editing) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onEdit() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_kv_edit),
+                                contentDescription = tr("ویرایش میان‌برها", "Edit shortcuts"),
+                                tint = p.textMuted,
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShortcutListRow(
+    link: QuickLink,
+    editable: Boolean,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val p = LocalKavehPalette.current
+    val colors = ThemeCatalog.quickLinkColors
+    val color = Color(colors[link.colorIndex.mod(colors.size)])
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .combinedClickable(
+                onClick = { if (editable) onDelete() else onOpen() },
+                onLongClick = onLongPress,
+            )
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = link.title.trim().take(1).ifEmpty { "•" },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = color,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = link.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = if (editable) p.danger else ChromeInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = UrlUtils.hostOf(link.url) ?: link.url,
+                style = MaterialTheme.typography.labelSmall,
+                color = p.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (editable) {
+            Icon(
+                painter = painterResource(R.drawable.ic_kv_close),
+                contentDescription = tr("حذف", "Delete"),
+                tint = p.danger,
+                modifier = Modifier.size(18.dp),
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.ChevronLeft,
+                contentDescription = tr("باز کردن", "Open"),
+                tint = p.textMuted,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

@@ -5,6 +5,7 @@ import ir.kaveh.browser.browser.SuggestionKind
 import ir.kaveh.browser.data.Bookmark
 import ir.kaveh.browser.data.HistoryEntry
 import ir.kaveh.browser.data.QuickLink
+import ir.kaveh.browser.data.RecentSearch
 import ir.kaveh.browser.data.SearchEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -59,5 +60,30 @@ class SearchSuggestionsTest {
         val history = (1..10).map { HistoryEntry("کاوه $it", "https://kaveh$it.example/", it.toLong()) }
         val rows = SearchSuggestions.build("کاوه", engine, history, emptyList(), emptyList(), limit = 4)
         assertEquals(4, rows.size)
+    }
+
+    @Test
+    fun recentSearchesComeAfterTheDirectAction() {
+        val recent = listOf(RecentSearch("کاوه وب", 5L), RecentSearch("کاوه پروژه", 4L))
+        val rows = SearchSuggestions.build(
+            "کاوه",
+            engine,
+            emptyList(),
+            emptyList(),
+            emptyList(),
+            recentSearches = recent,
+        )
+        assertEquals(SuggestionKind.SEARCH, rows[0].kind)
+        assertEquals(SuggestionKind.RECENT_SEARCH, rows[1].kind)
+        assertEquals("کاوه وب", rows[1].text)
+        assertTrue(rows[1].url.contains("search?q="))
+    }
+
+    @Test
+    fun recentSearchUsesActiveEngine() {
+        val recent = listOf(RecentSearch("kaveh", 1L))
+        val rows = SearchSuggestions.build("kav", engine, emptyList(), emptyList(), emptyList(), recentSearches = recent)
+        val row = rows.first { it.kind == SuggestionKind.RECENT_SEARCH }
+        assertTrue(row.url.startsWith("https://www.google.com/search?q="))
     }
 }

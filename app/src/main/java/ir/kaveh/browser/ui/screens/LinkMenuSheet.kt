@@ -72,7 +72,6 @@ data class LinkPreview(
 
 /**
  * Fetches a small HTML preview (title + meta description) for a link without JavaScript.
- * It refuses to run inside the Tor space so no direct request can leak out of that space.
  */
 object LinkPreviewFetcher {
 
@@ -80,10 +79,6 @@ object LinkPreviewFetcher {
         val main = Handler(Looper.getMainLooper())
         fun deliver(preview: LinkPreview?, error: String?) {
             main.post { onResult(preview, error) }
-        }
-        if (App.tor.isArmed) {
-            deliver(null, tr("در فضای تور پیش‌نمایش صفحه بارگذاری نمی‌شود.", "Page previews are not loaded in Tor space."))
-            return
         }
         if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
             deliver(null, tr("پیش‌نمایش فقط برای نشانی‌های وب در دسترس است.", "Preview is available only for web addresses."))
@@ -249,8 +244,9 @@ fun LinkMenuSheet(
         if (nav.current != KavehScreen.BROWSER) nav.go(KavehScreen.BROWSER)
     }
 
-    val bookmarked = url.isNotBlank() && store.isBookmarked(url)
-    val inReadingList = url.isNotBlank() && store.isInReadingList(url)
+    val inPrivate = tabs.activeTab?.isPrivate == true
+    val bookmarked = !inPrivate && url.isNotBlank() && store.isBookmarked(url)
+    val inReadingList = !inPrivate && url.isNotBlank() && store.isInReadingList(url)
 
     fun openPreview() {
         if (previewLoading) return
@@ -277,7 +273,12 @@ fun LinkMenuSheet(
         onDismiss()
         tabs.dismissLinkMenu()
         // مثل کروم، باز کردن پیوند در زبانهٔ جدید از داخل گروه، تب را در همان گروه می‌سازد.
-        tabs.newTab(url, groupId = tabs.activeTab?.groupId)
+        val owner = tabs.activeTab
+        if (owner?.isPrivate == true) {
+            tabs.newTab(url, isPrivate = true)
+        } else {
+            tabs.newTab(url, groupId = owner?.groupId)
+        }
         goBrowser()
     }
     actions += LinkAction(R.drawable.ic_kv_incognito, tr("باز کردن در زبانهٔ ناشناس", "Open in private tab")) {
@@ -306,7 +307,7 @@ fun LinkMenuSheet(
             toast(tr("در پس‌زمینه باز شد.", "Opened in background."))
         }
     }
-    if (store.linkMenuPreview) {
+    if (store.linkMenuPreview && !inPrivate) {
         actions += LinkAction(R.drawable.ic_kv_eye, tr("پیش‌نمایش صفحه", "Page preview")) { openPreview() }
     }
     actions += LinkAction(R.drawable.ic_kv_copy, tr("کپی نشانی پیوند", "Copy link address")) {
@@ -321,37 +322,39 @@ fun LinkMenuSheet(
             copy(tr("نوشتار پیوند", "Link text"), target.text)
         }
     }
-    actions += LinkAction(R.drawable.ic_kv_download, tr("دانلود پیوند", "Download link")) {
-        onDismiss()
-        tabs.dismissLinkMenu()
-        tabs.downloadUrl(url)
-    }
-    actions += LinkAction(
-        icon = R.drawable.ic_kv_reading,
-        label = if (inReadingList) tr("حذف از فهرست خواندن", "Remove from reading list") else tr("افزودن به فهرست خواندن", "Add to reading list"),
-    ) {
-        onDismiss()
-        tabs.dismissLinkMenu()
-        if (inReadingList) {
-            store.removeReadingItem(url)
-            toast(tr("از فهرست خواندن حذف شد.", "Removed from reading list."))
-        } else {
-            store.addReadingItem(title, url)
-            toast(tr("به فهرست خواندن اضافه شد.", "Added to reading list."))
+    if (!inPrivate) {
+        actions += LinkAction(R.drawable.ic_kv_download, tr("دانلود پیوند", "Download link")) {
+            onDismiss()
+            tabs.dismissLinkMenu()
+            tabs.downloadUrl(url)
         }
-    }
-    actions += LinkAction(
-        icon = R.drawable.ic_kv_bookmark,
-        label = if (bookmarked) tr("حذف از بوکمارک‌ها", "Remove bookmark") else tr("افزودن به بوکمارک‌ها", "Add bookmark"),
-    ) {
-        onDismiss()
-        tabs.dismissLinkMenu()
-        if (bookmarked) {
-            store.removeBookmark(url)
-            toast(tr("از بوکمارک‌ها حذف شد.", "Removed from bookmarks."))
-        } else {
-            store.addBookmark(title, url)
-            toast(tr("به بوکمارک‌ها اضافه شد.", "Added to bookmarks."))
+        actions += LinkAction(
+            icon = R.drawable.ic_kv_reading,
+            label = if (inReadingList) tr("حذف از فهرست خواندن", "Remove from reading list") else tr("افزودن به فهرست خواندن", "Add to reading list"),
+        ) {
+            onDismiss()
+            tabs.dismissLinkMenu()
+            if (inReadingList) {
+                store.removeReadingItem(url)
+                toast(tr("از فهرست خواندن حذف شد.", "Removed from reading list."))
+            } else {
+                store.addReadingItem(title, url)
+                toast(tr("به فهرست خواندن اضافه شد.", "Added to reading list."))
+            }
+        }
+        actions += LinkAction(
+            icon = R.drawable.ic_kv_bookmark,
+            label = if (bookmarked) tr("حذف از بوکمارک‌ها", "Remove bookmark") else tr("افزودن به بوکمارک‌ها", "Add bookmark"),
+        ) {
+            onDismiss()
+            tabs.dismissLinkMenu()
+            if (bookmarked) {
+                store.removeBookmark(url)
+                toast(tr("از بوکمارک‌ها حذف شد.", "Removed from bookmarks."))
+            } else {
+                store.addBookmark(title, url)
+                toast(tr("به بوکمارک‌ها اضافه شد.", "Added to bookmarks."))
+            }
         }
     }
     actions += LinkAction(R.drawable.ic_kv_share, tr("اشتراک‌گذاری پیوند", "Share link")) {
@@ -367,10 +370,12 @@ fun LinkMenuSheet(
 
     val imageActions = mutableListOf<LinkAction>()
     if (store.linkMenuImageActions && imageUrl != null && imageUrl != url) {
-        imageActions += LinkAction(R.drawable.ic_kv_download, tr("ذخیرهٔ تصویر", "Save image")) {
-            onDismiss()
-            tabs.dismissLinkMenu()
-            tabs.downloadUrl(imageUrl, mimetype = null)
+        if (!inPrivate) {
+            imageActions += LinkAction(R.drawable.ic_kv_download, tr("ذخیرهٔ تصویر", "Save image")) {
+                onDismiss()
+                tabs.dismissLinkMenu()
+                tabs.downloadUrl(imageUrl, mimetype = null)
+            }
         }
         imageActions += LinkAction(R.drawable.ic_kv_copy, tr("کپی نشانی تصویر", "Copy image address")) {
             onDismiss()
@@ -380,7 +385,7 @@ fun LinkMenuSheet(
         imageActions += LinkAction(R.drawable.ic_kv_open_new, tr("باز کردن تصویر", "Open image")) {
             onDismiss()
             tabs.dismissLinkMenu()
-            tabs.newTab(imageUrl)
+            if (inPrivate) tabs.newTab(imageUrl, isPrivate = true) else tabs.newTab(imageUrl, groupId = tabs.activeTab?.groupId)
             goBrowser()
         }
     }

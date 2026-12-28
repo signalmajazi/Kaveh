@@ -50,7 +50,6 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SubdirectoryArrowLeft
 import androidx.compose.material.icons.outlined.Tab
 import androidx.compose.material3.Icon
@@ -173,7 +172,7 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
     }
 
     fun isAddressable(tab: BrowserTab): Boolean =
-        !tab.isNewTabPage && tab.url.isNotBlank() && !tab.url.startsWith("about:")
+        !tab.isPrivate && !tab.isNewTabPage && tab.url.isNotBlank() && !tab.url.startsWith("about:")
 
     fun openBrowserOn(tab: BrowserTab) {
         tabs.capturePreview()
@@ -1167,7 +1166,6 @@ private fun TabCard(
                 else -> PagePlaceholder(
                     host = UrlUtils.hostOf(tab.url) ?: tab.url,
                     private = tab.isPrivate,
-                    tor = tab.isTorSpace,
                 )
             }
             if (tab.isSleeping) {
@@ -1202,12 +1200,6 @@ internal fun TabFavicon(tab: BrowserTab, fg: Color, size: Dp = 22.dp) {
     when {
         tab.isPrivate -> Icon(
             imageVector = Icons.Outlined.Lock,
-            contentDescription = null,
-            tint = fg,
-            modifier = Modifier.size(size),
-        )
-        tab.isTorSpace -> Icon(
-            imageVector = Icons.Outlined.Shield,
             contentDescription = null,
             tint = fg,
             modifier = Modifier.size(size),
@@ -1325,7 +1317,7 @@ private fun MiniNtpPreview() {
 }
 
 @Composable
-private fun PagePlaceholder(host: String, private: Boolean, tor: Boolean) {
+private fun PagePlaceholder(host: String, private: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1334,11 +1326,7 @@ private fun PagePlaceholder(host: String, private: Boolean, tor: Boolean) {
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = when {
-                private -> Icons.Outlined.Lock
-                tor -> Icons.Outlined.Shield
-                else -> Icons.Outlined.Public
-            },
+            imageVector = if (private) Icons.Outlined.Lock else Icons.Outlined.Public,
             contentDescription = null,
             tint = Color(0xFF9AA0A6),
             modifier = Modifier.size(26.dp),
@@ -1608,7 +1596,7 @@ internal fun TabMenuDialog(
                 onDismiss()
             },
         )
-        if (tab.id != tabs.activeTabId && !tab.pinned && !tab.isSleeping && !tab.isTorSpace) {
+        if (tab.id != tabs.activeTabId && !tab.pinned && !tab.isSleeping) {
             DialogActionRow(
                 icon = Icons.Outlined.Pause,
                 title = tr("خواباندن تب", "Put tab to sleep"),
@@ -1633,7 +1621,7 @@ internal fun TabMenuDialog(
                 },
             )
         }
-        if (!tab.isNewTabPage && tab.url.isNotBlank() && !tab.isPrivate && !tab.isTorSpace) {
+        if (!tab.isNewTabPage && tab.url.isNotBlank() && !tab.isPrivate) {
             DialogActionRow(
                 icon = Icons.Outlined.Star,
                 title = tr("افزودن به هایلایت‌ها", "Add to highlights"),

@@ -17,12 +17,6 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         tabs = TabManager(this)
 
-        // Entering or leaving the Tor space closes every tab and wipes browsing state so the
-        // two spaces never share pages, cookies or history.
-        App.tor.onTurnedOn = { runOnUiThread { tabs.closeAllAndClear() } }
-        App.tor.onTurnedOff = { runOnUiThread { tabs.closeAllAndClear() } }
-        App.tor.onAppStart()
-
         handleIntent(intent)
 
         setContent {
@@ -77,11 +71,10 @@ class MainActivity : FragmentActivity() {
 
     override fun onDestroy() {
         if (isFinishing) {
-            runCatching { App.tor.shutdown() }
             if (::tabs.isInitialized) {
                 if (App.store.clearOnExit) {
                     runCatching { tabs.closeAllAndClear() }
-                    App.store.clearHistory()
+                    App.store.clearAllBrowsingData()
                 } else {
                     runCatching { tabs.closeAll() }
                 }

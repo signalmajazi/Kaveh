@@ -21,6 +21,12 @@ data class QuickLink(
     val colorIndex: Int = 0,
 )
 
+/** A query the signed-in user searched for; saved only while account saving is on. */
+data class RecentSearch(
+    val query: String,
+    val searchedAt: Long = System.currentTimeMillis(),
+)
+
 data class ReadingItem(
     val title: String,
     val url: String,
@@ -67,6 +73,16 @@ val SEARCH_ENGINES: List<SearchEngine>
         SearchEngine("yandex", tr("یاندکس", "Yandex"), "https://yandex.com/search/?text=%s", "https://yandex.com"),
         SearchEngine("duckduckgo", tr("داک‌داک‌گو", "DuckDuckGo"), "https://duckduckgo.com/?q=%s", "https://duckduckgo.com"),
         SearchEngine("google", tr("گوگل", "Google"), "https://www.google.com/search?q=%s", "https://www.google.com"),
+        SearchEngine("brave", tr("بریو", "Brave Search"), "https://search.brave.com/search?q=%s", "https://search.brave.com"),
+        SearchEngine("startpage", tr("استارت‌پیج", "Startpage"), "https://www.startpage.com/sp/search?query=%s", "https://www.startpage.com"),
+        SearchEngine("ecosia", tr("اکوشا", "Ecosia"), "https://www.ecosia.org/search?q=%s", "https://www.ecosia.org"),
+        SearchEngine("qwant", tr("کوانت", "Qwant"), "https://www.qwant.com/?q=%s", "https://www.qwant.com"),
+        SearchEngine("mojeek", tr("مجیک", "Mojeek"), "https://www.mojeek.com/search?q=%s", "https://www.mojeek.com"),
+        SearchEngine("yahoo", tr("یاهو", "Yahoo"), "https://search.yahoo.com/search?p=%s", "https://search.yahoo.com"),
+        SearchEngine("wikipedia", tr("ویکی‌پدیا", "Wikipedia"), "https://fa.wikipedia.org/w/index.php?search=%s", "https://fa.wikipedia.org"),
+        SearchEngine("yep", tr("یپ", "Yep"), "https://yep.com/web?q=%s", "https://yep.com"),
+        SearchEngine("searx", tr("سیرکس", "SearXNG"), "https://searx.be/search?q=%s", "https://searx.be"),
+        SearchEngine("mullvad", tr("لتا", "Leta"), "https://leta.mullvad.net/search?q=%s", "https://leta.mullvad.net"),
     )
 
 /**

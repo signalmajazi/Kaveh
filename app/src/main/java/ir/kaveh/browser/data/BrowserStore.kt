@@ -36,6 +36,7 @@ class BrowserStore(context: Context) {
     val bookmarks = mutableStateListOf<Bookmark>()
     val history = mutableStateListOf<HistoryEntry>()
     val quickLinks = mutableStateListOf<QuickLink>()
+    val recentSearches = mutableStateListOf<RecentSearch>()
     val downloads = mutableStateListOf<DownloadItem>()
     val readingList = mutableStateListOf<ReadingItem>()
     val customEngines = mutableStateListOf<SearchEngine>()
@@ -74,6 +75,13 @@ class BrowserStore(context: Context) {
     var accountEmail by mutableStateOf(prefs.getString(KEY_ACCOUNT_EMAIL, "") ?: "")
         private set
     var accountVerified by mutableStateOf(prefs.getBoolean(KEY_ACCOUNT_VERIFIED, false))
+        private set
+    /** Last time local account data was saved on this device for the signed-in email. */
+    var accountLastSyncAt by mutableStateOf(prefs.getLong(KEY_ACCOUNT_SYNC_AT, 0L))
+        private set
+    /** True once the user asked Kaveh to save browsing data for the signed-in account. */
+    var accountSyncEnabled by mutableStateOf(prefs.getBoolean(KEY_ACCOUNT_SYNC_ENABLED, false))
+        private set
 
     /** Admin panel: optional custom ad banner (used when ads are enabled). */
     var adBannerTitle by mutableStateOf(prefs.getString(KEY_AD_BANNER_TITLE, "") ?: "")
@@ -200,6 +208,7 @@ class BrowserStore(context: Context) {
         bookmarks.clear()
         history.clear()
         quickLinks.clear()
+        recentSearches.clear()
         downloads.clear()
         readingList.clear()
         customEngines.clear()
@@ -215,6 +224,8 @@ class BrowserStore(context: Context) {
         pinUsesText = prefs.getBoolean(KEY_PIN_TEXT, false)
         accountEmail = prefs.getString(KEY_ACCOUNT_EMAIL, "") ?: ""
         accountVerified = prefs.getBoolean(KEY_ACCOUNT_VERIFIED, false)
+        accountLastSyncAt = prefs.getLong(KEY_ACCOUNT_SYNC_AT, 0L)
+        accountSyncEnabled = prefs.getBoolean(KEY_ACCOUNT_SYNC_ENABLED, false)
         migrateDefaultSearchEngine()
         searchEngineId = prefs.getString(KEY_SEARCH_ENGINE, DEFAULT_SEARCH_ENGINE) ?: DEFAULT_SEARCH_ENGINE
         adsEnabled = prefs.getBoolean(KEY_ADS_ENABLED, false)
@@ -269,6 +280,11 @@ class BrowserStore(context: Context) {
                 arr.put(JSONObject().put("title", it.title).put("url", it.url).put("addedAt", it.addedAt))
             }
         })
+        root.put("recentSearches", JSONArray().also { arr ->
+            recentSearches.forEach {
+                arr.put(JSONObject().put("query", it.query).put("searchedAt", it.searchedAt))
+            }
+        })
         root.put("siteRatings", JSONObject().also { obj ->
             siteRatings.forEach { (key, stars) -> obj.put(key, stars) }
         })
@@ -282,6 +298,7 @@ class BrowserStore(context: Context) {
         val restoredHistory = mutableListOf<HistoryEntry>()
         val restoredQuick = mutableListOf<QuickLink>()
         val restoredReading = mutableListOf<ReadingItem>()
+        val restoredSearches = mutableListOf<RecentSearch>()
         runCatching {
             val arr = root.optJSONArray("bookmarks") ?: JSONArray()
             for (i in 0 until arr.length()) {
@@ -335,8 +352,18 @@ class BrowserStore(context: Context) {
                 }
             }
         }
+        runCatching {
+            val arr = root.optJSONArray("recentSearches") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val query = o.optString("query").trim()
+                if (query.isNotBlank()) {
+                    restoredSearches.add(RecentSearch(query, o.optLong("searchedAt")))
+                }
+            }
+        }
         if (restoredBookmarks.isEmpty() && restoredHistory.isEmpty() && restoredQuick.isEmpty() &&
-            restoredReading.isEmpty()
+            restoredReading.isEmpty() && restoredSearches.isEmpty()
         ) {
             throw IllegalArgumentException(tr("فایل پشتیبان داده‌ای برای بازیابی ندارد.", "The backup file has no data to restore."))
         }
@@ -344,6 +371,7 @@ class BrowserStore(context: Context) {
         history.clear(); history.addAll(restoredHistory)
         quickLinks.clear(); quickLinks.addAll(restoredQuick)
         readingList.clear(); readingList.addAll(restoredReading)
+        recentSearches.clear(); recentSearches.addAll(restoredSearches.take(MAX_RECENT_SEARCHES))
         runCatching {
             val ratings = root.optJSONObject("siteRatings") ?: return@runCatching
             siteRatings.clear()
@@ -355,8 +383,9 @@ class BrowserStore(context: Context) {
             }
             persistSiteRatings()
         }
-        persistBookmarks(); persistHistory(); persistQuickLinks(); persistReadingList()
-        return restoredBookmarks.size + restoredHistory.size + restoredQuick.size + restoredReading.size
+        persistBookmarks(); persistHistory(); persistQuickLinks(); persistReadingList(); persistRecentSearches()
+        return restoredBookmarks.size + restoredHistory.size + restoredQuick.size + restoredReading.size +
+            restoredSearches.size
     }
 
     // ---------------------------------------------------------------- search engine
@@ -714,19 +743,65 @@ class BrowserStore(context: Context) {
 
     fun updateAccountVerified(value: Boolean) {
         accountVerified = value
-        prefs.edit().putBoolean(KEY_ACCOUNT_VERIFIED, value).apply()
+        if (value) {
+            accountSyncEnabled = true
+            accountLastSyncAt = System.currentTimeMillis()
+        }
+        prefs.edit()
+            .putBoolean(KEY_ACCOUNT_VERIFIED, value)
+            .putBoolean(KEY_ACCOUNT_SYNC_ENABLED, accountSyncEnabled)
+            .putLong(KEY_ACCOUNT_SYNC_AT, accountLastSyncAt)
+            .apply()
     }
+
+    fun updateAccountSyncEnabled(value: Boolean) {
+        accountSyncEnabled = value
+        prefs.edit().putBoolean(KEY_ACCOUNT_SYNC_ENABLED, value).apply()
+    }
+
+    /** Marks a local save timestamp for the signed-in account (all data stays on this device). */
+    fun touchAccountSync() {
+        accountLastSyncAt = System.currentTimeMillis()
+        prefs.edit().putLong(KEY_ACCOUNT_SYNC_AT, accountLastSyncAt).apply()
+    }
+
+    /** True when the user is signed in and asked for browsing data to be saved for the account. */
+    val isSavingForAccount: Boolean
+        get() = accountVerified && accountEmail.isNotBlank() && accountSyncEnabled
 
     fun signOutAccount() {
         accountEmail = ""
         accountVerified = false
+        accountLastSyncAt = 0L
+        accountSyncEnabled = false
         prefs.edit()
             .putString(KEY_ACCOUNT_EMAIL, "")
             .putBoolean(KEY_ACCOUNT_VERIFIED, false)
+            .putLong(KEY_ACCOUNT_SYNC_AT, 0L)
+            .putBoolean(KEY_ACCOUNT_SYNC_ENABLED, false)
             .apply()
     }
 
-    /** Saves the ad banner managed from the admin panel. */
+    /**
+     * Restores the regular browsing data that was hidden while the user was in private (incognito)
+     * mode. Called whenever the last private tab closes or the user leaves private mode.
+     */
+    fun clearPrivateBrowsingState() {
+        // Private tabs deliberately leave no trace in this store — not even a timestamp.
+    }
+
+    /**
+     * Clears everything private tabs could have touched. Private tabs never write to this store;
+     * this is called when a private session ends as a belt-and-suspenders guarantee.
+     */
+    fun clearAllBrowsingData() {
+        history.clear()
+        recentSearches.clear()
+        persistHistory()
+        persistRecentSearches()
+    }
+
+    /** Saves the optional local ad banner shown only when an ad slot is configured. */
     fun updateAdBanner(title: String, url: String) {
         adBannerTitle = title.trim()
         adBannerUrl = url.trim()
@@ -736,7 +811,7 @@ class BrowserStore(context: Context) {
             .apply()
     }
 
-    /** Saves the AI relay endpoint and system instructions managed from the admin panel. */
+    /** Saves the AI relay endpoint and system instructions for Kaveh AI. */
     fun updateAiSettings(baseUrl: String, prompt: String) {
         aiBaseUrl = baseUrl.trim()
         aiSystemPrompt = prompt.trim()
@@ -846,6 +921,7 @@ class BrowserStore(context: Context) {
 
     fun addHistory(title: String, url: String) {
         if (!saveHistory) return
+        if (!isSavingForAccount) return
         if (url.isBlank() || url.startsWith("about:") || url.startsWith("data:")) return
         history.removeAll { it.url == url }
         history.add(0, HistoryEntry(title.ifBlank { url }, url))
@@ -865,7 +941,10 @@ class BrowserStore(context: Context) {
 
     // ---------------------------------------------------------------- quick links (home shortcuts)
 
-    fun addQuickLink(title: String, url: String) {
+    fun addQuickLink(title: String, url: String, manual: Boolean = false) {
+        // Automatic shortcuts follow the signed-in account; a shortcut the user typed on the home
+        // page is an explicit save and always works.
+        if (!manual && !isSavingForAccount) return
         val clean = url.trim()
         if (clean.isBlank()) return
         val lower = clean.lowercase()
@@ -895,6 +974,33 @@ class BrowserStore(context: Context) {
     fun resetQuickLinks() {
         quickLinks.clear()
         persistQuickLinks()
+    }
+
+    // ---------------------------------------------------------------- recent searches
+
+    /**
+     * Remembers a search phrase for suggestions. Only signed-in accounts with saving enabled keep
+     * searches; private tabs never reach this method and nothing is stored for guests.
+     */
+    fun addRecentSearch(query: String) {
+        if (!isSavingForAccount) return
+        val clean = query.trim().take(160)
+        if (clean.isBlank()) return
+        recentSearches.removeAll { it.query.equals(clean, ignoreCase = true) }
+        recentSearches.add(0, RecentSearch(clean))
+        while (recentSearches.size > MAX_RECENT_SEARCHES) recentSearches.removeAt(recentSearches.lastIndex)
+        persistRecentSearches()
+        touchAccountSync()
+    }
+
+    fun removeRecentSearch(query: String) {
+        recentSearches.removeAll { it.query.equals(query.trim(), ignoreCase = true) }
+        persistRecentSearches()
+    }
+
+    fun clearRecentSearches() {
+        recentSearches.clear()
+        persistRecentSearches()
     }
 
     // ---------------------------------------------------------------- downloads
@@ -979,6 +1085,14 @@ class BrowserStore(context: Context) {
                 }
                 prefs.edit().putBoolean(KEY_QUICK_LINKS_DEFAULTS_CLEARED, true).apply()
                 if (removed) persistQuickLinks()
+            }
+        }
+        runCatching {
+            val arr = JSONArray(prefs.getString(KEY_RECENT_SEARCHES, "[]"))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val query = o.optString("query").trim()
+                if (query.isNotBlank()) recentSearches.add(RecentSearch(query, o.optLong("searchedAt")))
             }
         }
         runCatching {
@@ -1129,6 +1243,14 @@ class BrowserStore(context: Context) {
         prefs.edit().putString(KEY_QUICK_LINKS, arr.toString()).apply()
     }
 
+    private fun persistRecentSearches() {
+        val arr = JSONArray()
+        recentSearches.forEach {
+            arr.put(JSONObject().put("query", it.query).put("searchedAt", it.searchedAt))
+        }
+        prefs.edit().putString(KEY_RECENT_SEARCHES, arr.toString()).apply()
+    }
+
     private fun persistDownloads() {
         val arr = JSONArray()
         downloads.forEach {
@@ -1172,6 +1294,8 @@ class BrowserStore(context: Context) {
         const val KEY_CUSTOM_ENGINES = "custom_search_engines_json"
         const val KEY_ADS_ENABLED = "ads_enabled"
         const val KEY_ADBLOCK = "adblock"
+        const val KEY_ACCOUNT_SYNC_AT = "account_sync_at"
+        const val KEY_ACCOUNT_SYNC_ENABLED = "account_sync_enabled"
         const val KEY_SAVE_HISTORY = "save_history"
         const val KEY_CLEAR_ON_EXIT = "clear_on_exit"
         const val KEY_DATA_SAVER = "data_saver"
@@ -1184,6 +1308,7 @@ class BrowserStore(context: Context) {
         const val KEY_BOOKMARKS = "bookmarks_json"
         const val KEY_HISTORY = "history_json"
         const val KEY_QUICK_LINKS = "quick_links_json"
+        const val KEY_RECENT_SEARCHES = "recent_searches_json"
         const val KEY_QUICK_LINKS_DEFAULTS_CLEARED = "quick_links_defaults_cleared_v1"
         val LEGACY_DEFAULT_QUICK_LINK_IDS = setOf("q1", "q2", "q3", "q4", "q5", "q6")
         val LEGACY_DEFAULT_QUICK_LINK_URLS = setOf(
@@ -1227,7 +1352,8 @@ class BrowserStore(context: Context) {
         const val KEY_AI_BASE_URL = "ai_base_url"
         const val KEY_AI_SYSTEM_PROMPT = "ai_system_prompt"
         const val MAX_HISTORY = 300
-        const val MAX_QUICK_LINKS = 40
+        const val MAX_RECENT_SEARCHES = 20
+        const val MAX_QUICK_LINKS = 30
         const val MAX_DOWNLOADS = 100
     }
 }

@@ -52,8 +52,10 @@ import ir.kaveh.browser.ui.components.KavehTextField
 import ir.kaveh.browser.ui.components.PillButton
 import ir.kaveh.browser.ui.components.ScreenTopBar
 import ir.kaveh.browser.ui.components.SectionTitle
+import ir.kaveh.browser.ui.components.SwitchRow
 import ir.kaveh.browser.ui.i18n.tr
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
+import ir.kaveh.browser.util.JalaliDate
 
 @Composable
 fun SyncScreen(nav: NavState) {
@@ -152,22 +154,67 @@ fun SyncScreen(nav: NavState) {
                                         color = p.text,
                                     )
                                     Text(
-                                        text = tr("حساب تأیید شد و آمادهٔ همگام‌سازی است.", "Account verified and ready to sync."),
+                                        text = tr("حساب تأیید شد.", "Account verified."),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = p.textMuted,
                                     )
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
+                            SwitchRow(
+                                title = tr("ذخیرهٔ داده‌های مرور برای این حساب", "Save browsing data for this account"),
+                                subtitle = tr(
+                                    "جست‌وجوها، سایت‌ها، تاریخچه و میان‌برها برای این ایمیل روی دستگاه ذخیره می‌شوند.",
+                                    "Searches, sites, history and shortcuts are saved on this device for this email.",
+                                ),
+                                checked = store.accountSyncEnabled,
+                                onCheckedChange = { enabled ->
+                                    store.updateAccountSyncEnabled(enabled)
+                                    if (enabled) {
+                                        message = tr(
+                                            "ذخیره برای حساب فعال شد.",
+                                            "Saving for this account was turned on.",
+                                        )
+                                    } else {
+                                        message = tr(
+                                            "ذخیره برای حساب غیرفعال شد؛ داده‌های فعلی حفظ می‌شوند.",
+                                            "Saving for this account was turned off; existing data is kept.",
+                                        )
+                                    }
+                                },
+                            )
+                            Spacer(Modifier.height(6.dp))
                             InfoNote(
                                 text = tr(
-                                    "داده‌های همگام‌شونده: ${store.bookmarks.size} بوکمارک، ${store.history.size} تاریخچه، " +
-                                        tr("${store.readingList.size} فهرست خواندن، ${store.quickLinks.size} میان‌بر، ", "${store.readingList.size} reading-list items, ${store.quickLinks.size} shortcuts, ") +
-                                        tr("${store.siteRatings.size} امتیاز سایت و تنظیمات مرورگر.", "${store.siteRatings.size} site ratings and browser settings."),
-                                    "Data kept in sync: ${store.bookmarks.size} bookmarks, ${store.history.size} history items, " +
-                                        "${store.readingList.size} reading list items, ${store.quickLinks.size} shortcuts, " +
-                                        "${store.siteRatings.size} site ratings and browser settings.",
+                                    "داده‌های ذخیره‌شده برای این حساب: ${store.bookmarks.size} بوکمارک، ${store.history.size} تاریخچه، " +
+                                        "${store.recentSearches.size} جست‌وجوی اخیر، ${store.quickLinks.size} میان‌بر و " +
+                                        "${store.readingList.size} فهرست خواندن. همه روی همین دستگاه ذخیره می‌شوند.",
+                                    "Data saved for this account: ${store.bookmarks.size} bookmarks, ${store.history.size} history items, " +
+                                        "${store.recentSearches.size} recent searches, ${store.quickLinks.size} shortcuts and " +
+                                        "${store.readingList.size} reading list items. Everything stays on this device.",
                                 ),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = if (store.accountLastSyncAt > 0L) {
+                                    tr(
+                                        "آخرین ذخیره روی این دستگاه: ${JalaliDate.formatDateTime(store.accountLastSyncAt)}",
+                                        "Last saved on this device: ${JalaliDate.formatDateTime(store.accountLastSyncAt)}",
+                                    )
+                                } else {
+                                    tr("هنوز داده‌ای برای این حساب ذخیره نشده است.", "Nothing has been saved for this account yet.")
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = p.textMuted,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = tr(
+                                    "تب‌های ناشناس هیچ‌وقت ذخیره نمی‌شوند، حتی وقتی ذخیره برای حساب روشن است.",
+                                    "Private tabs are never saved, even when account saving is on.",
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = p.success,
                             )
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -175,9 +222,10 @@ fun SyncScreen(nav: NavState) {
                                     text = tr("همگام‌سازی الان", "Sync now"),
                                     icon = Icons.Outlined.Sync,
                                     onClick = {
+                                        store.touchAccountSync()
                                         message = tr(
-                                            "همگام‌سازی محلی انجام شد؛ تا اتصال سرور، نسخهٔ پشتیبان رمزنگاری‌شده در دستگاه آماده است.",
-                                            "Local sync finished; until the server is connected the encrypted backup is ready on this device.",
+                                            "داده‌های حساب روی دستگاه ذخیره شد؛ نسخهٔ پشتیبان رمزنگاری‌شده هم آماده است.",
+                                            "Account data was saved on this device; the encrypted backup is ready too.",
                                         )
                                     },
                                 )
@@ -190,6 +238,10 @@ fun SyncScreen(nav: NavState) {
                                         codeInput = ""
                                         sentCode = ""
                                         accountError = null
+                                        message = tr(
+                                            "از حساب خارج شدید؛ ذخیره‌سازی برای حساب متوقف شد.",
+                                            "Signed out; saving for the account is stopped.",
+                                        )
                                     },
                                 )
                             }
@@ -280,8 +332,8 @@ fun SyncScreen(nav: NavState) {
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = tr(
-                                    "ایمیل خود را وارد کنید تا با آن وارد شوید و بوکمارک‌ها، تاریخچه، میان‌برها و تنظیمات همگام شوند.",
-                                    "Enter your email to sign in and sync bookmarks, history, shortcuts and settings.",
+                                    "برای ذخیرهٔ خودکار جست‌وجوها، سایت‌های بازشده، تاریخچه و میان‌برها با ایمیل خود وارد شوید. تا وقتی وارد نشده‌اید این داده‌های مرور ذخیره نمی‌شوند؛ میان‌برها و بوکمارک‌هایی که خودتان دستی می‌سازید و تنظیمات برنامه همچنان ذخیره می‌شوند.",
+                                    "Sign in with your email so searches, visited sites, history and shortcuts are saved automatically. Until you sign in those browsing records are not kept; shortcuts/bookmarks you add by hand and the app's own settings are still saved.",
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = p.textMuted,
@@ -353,9 +405,13 @@ fun SyncScreen(nav: NavState) {
                             color = p.textMuted,
                         )
                         Spacer(Modifier.height(12.dp))
-                        PillButton(
-                            text = tr("مشاهدهٔ پلن‌ها", "View plans"),
-                            onClick = { nav.go(KavehScreen.SUBSCRIPTION) },
+                        Text(
+                            text = tr(
+                                "اشتراک کاوه فعلاً در دسترس نیست.",
+                                "Kaveh subscription is currently unavailable.",
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = p.textMuted,
                         )
                     }
                     Spacer(Modifier.height(20.dp))

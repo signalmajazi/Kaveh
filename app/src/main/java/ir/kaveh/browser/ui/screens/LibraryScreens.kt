@@ -570,8 +570,8 @@ fun DownloadsScreen(nav: NavState) {
                 if (all.isNotEmpty()) {
                     InfoNote(
                         text = tr(
-                            "دانلودها با مدیر دانلود اندروید ذخیره می‌شوند. آهنگ‌ها و ویدیوها را همین‌جا پخش کنید؛ در فضای تور دانلود غیرفعال است.",
-                            "Downloads are saved by Android's download manager. Play songs and videos right here; downloads are disabled in Tor space.",
+                            "دانلودها با مدیر دانلود اندروید ذخیره می‌شوند. آهنگ‌ها و ویدیوها را همین‌جا پخش کنید.",
+                            "Downloads are saved by Android's download manager. Play songs and videos right here.",
                         ),
                     )
                 }
