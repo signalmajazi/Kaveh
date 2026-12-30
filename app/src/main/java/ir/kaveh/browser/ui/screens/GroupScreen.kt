@@ -135,12 +135,12 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
             if (group == null) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
-                        text = tr("این گروه دیگر وجود ندارد.", "این گروه دیگر وجود ندارد."),
+                        text = tr("این گروه دیگر وجود ندارد.", "This group no longer exists."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = p.text,
                     )
                     Spacer(Modifier.height(12.dp))
-                    PillButton(text = tr("بازگشت", "بازگشت"), onClick = { leaveGroup() })
+                    PillButton(text = tr("بازگشت", "Back"), onClick = { leaveGroup() })
                 }
                 return@Column
             }
@@ -156,7 +156,7 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
             ) {
                 // فلش سمت راست: رفتن به تب فعال گروه
                 GroupSheetButton(
-                    contentDescription = tr("رفتن به تب گروه", "رفتن به تب گروه"),
+                    contentDescription = tr("رفتن به تب گروه", "Go to group tab"),
                     onClick = { openGroupActive() },
                 ) {
                     Icon(
@@ -169,7 +169,7 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
                 Spacer(Modifier.weight(1f))
                 // دکمهٔ + : ساخت صفحهٔ جدید در همین گروه
                 GroupSheetButton(
-                    contentDescription = tr("تب جدید در گروه", "تب جدید در گروه"),
+                    contentDescription = tr("تب جدید در گروه", "New tab in group"),
                     onClick = { newTabInGroup() },
                 ) {
                     Icon(
@@ -181,7 +181,7 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
                 }
                 // منوی سه‌نقطهٔ گروه
                 GroupSheetButton(
-                    contentDescription = tr("گزینه‌های گروه", "گزینه‌های گروه"),
+                    contentDescription = tr("گزینه‌های گروه", "Group options"),
                     onClick = { showOptions = true },
                 ) {
                     Icon(
@@ -220,7 +220,7 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
                 Text(
                     text = tr(
                         "${JalaliDate.toPersianDigits(count.toString())} تب",
-                        "${JalaliDate.toPersianDigits(count.toString())} تب",
+                        if (count == 1) "1 tab" else "$count tabs",
                     ),
                     fontSize = 12.sp,
                     color = p.textMuted,
@@ -253,7 +253,7 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
                         Text(
                             text = tr(
                                 "این گروه هنوز تبی ندارد. با دکمهٔ + یک صفحهٔ جدید داخل همین گروه بسازید.",
-                                "این گروه هنوز تبی ندارد. با دکمهٔ + یک صفحهٔ جدید داخل همین گروه بسازید.",
+                                "This group has no tabs yet. Tap + to open a new page in this group.",
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = p.text,
@@ -393,7 +393,7 @@ private fun GroupTabCard(
     val image = remember(preview) { preview?.asImageBitmap() }
     val title = tab.title.ifBlank {
         if (tab.isNewTabPage || tab.url.isBlank()) {
-            tr("صفحهٔ جدید", "صفحهٔ جدید")
+            tr("صفحهٔ جدید", "New page")
         } else {
             UrlUtils.hostOf(tab.url) ?: tab.url
         }
@@ -433,7 +433,7 @@ private fun GroupTabCard(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_kv_close),
-                    contentDescription = tr("بستن تب", "بستن تب"),
+                    contentDescription = tr("بستن تب", "Close tab"),
                     tint = p.textMuted,
                     modifier = Modifier.size(16.dp),
                 )
@@ -464,7 +464,7 @@ private fun GroupTabCard(
                     KavehLogo(size = 30.dp)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = tr("صفحهٔ جدید", "صفحهٔ جدید"),
+                        text = tr("صفحهٔ جدید", "New page"),
                         fontSize = 11.sp,
                         color = p.textMuted,
                     )

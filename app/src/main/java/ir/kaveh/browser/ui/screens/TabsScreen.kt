@@ -532,12 +532,15 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
             })
             DialogActionRow(Icons.Outlined.Folder, tr("گروه جدید", "New group"), onClick = {
                 showTopMenu = false
+                // مثل کروم: گروه تازه با تب فعال پر می‌شود تا گروه خالی و بی‌استفاده نماند.
+                val active = tabs.activeTab?.takeIf { !it.isPrivate }
                 val group = tabs.createGroup(
                     name = tr(
                         "گروه ${JalaliDate.toPersianDigits((tabs.groups.size + 1).toString())}",
                         "Group ${tabs.groups.size + 1}",
                     ),
                     colorIndex = tabs.groups.size % TabGroupColors.size,
+                    tabIds = listOfNotNull(active?.id),
                 )
                 groupOptionsFor = group.id
             })

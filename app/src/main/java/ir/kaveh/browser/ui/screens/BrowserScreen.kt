@@ -709,7 +709,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                                 )
                                                 toast(
                                                     tr(
-                                                        tr("این سایت برای استوری ذخیره شد.", "This site was saved as a story."),
+                                                        "این سایت برای استوری ذخیره شد.",
                                                         "Saved this site as a story highlight.",
                                                     ),
                                                 )

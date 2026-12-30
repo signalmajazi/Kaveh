@@ -213,8 +213,18 @@ class TabManager(private val activity: Activity) {
         val tab = BrowserTab(id, isPrivate, webView)
         val parent = parentId?.let { pid -> tabs.firstOrNull { it.id == pid } }
         // Private tabs never join a regular tab group, whichever caller passes one.
-        val resolvedGroup = if (isPrivate) null else groupId ?: parent?.groupId
-        if (resolvedGroup != null && groups.any { it.id == resolvedGroup }) {
+        // مثل کروم/بریو: هر تب یا پیوند تازه که داخل یک گروه باز می‌شود، به‌طور خودکار
+        // عضو همان گروه است؛ اگر گروهی صریح داده نشده باشد از تب والد و در نهایت از تب
+        // فعال ارث می‌برد تا هیچ‌وقت بی‌دلیل تب بی‌گروه یا گروه تازه ساخته نشود.
+        val resolvedGroup = GroupResolver.resolve(
+            isPrivate = isPrivate,
+            explicitGroupId = groupId,
+            hasParent = parent != null,
+            parentGroupId = parent?.groupId,
+            activeGroupId = activeTab?.groupId,
+            existingGroups = groups.map { it.id },
+        )
+        if (resolvedGroup != null) {
             tab.groupId = resolvedGroup
             setGroupCollapsed(resolvedGroup, false)
         }
