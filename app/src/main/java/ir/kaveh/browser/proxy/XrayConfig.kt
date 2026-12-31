@@ -20,11 +20,23 @@ object XrayConfig {
 
     fun build(profile: ServerProfile, port: Int, options: ProxyOptions): String {
         val outbound = outbound(profile, options)
+        // Explicit private ranges instead of "geoip:private": geoip.dat is not bundled inside
+        // the gomobile library, so a geoip rule makes xray-core fail to start on a phone.
         val routingRules = ArrayList<Any?>()
         if (options.routing != "all") {
             routingRules.add(Json.obj(
                 "type" to "field",
-                "ip" to Json.arr(listOf("geoip:private", "127.0.0.0/8", "::1/128")),
+                "ip" to Json.arr(listOf(
+                    "10.0.0.0/8",
+                    "172.16.0.0/12",
+                    "192.168.0.0/16",
+                    "127.0.0.0/8",
+                    "169.254.0.0/16",
+                    "100.64.0.0/10",
+                    "::1/128",
+                    "fc00::/7",
+                    "fe80::/10",
+                )),
                 "outboundTag" to "direct",
             ))
         }
@@ -66,11 +78,32 @@ object XrayConfig {
             Json.obj("tag" to "direct", "protocol" to "freedom", "settings" to Json.obj("domainStrategy" to "AsIs")),
             Json.obj("tag" to "block", "protocol" to "blackhole", "settings" to Json.obj()),
         ))
-        root["routing"] = Json.obj(
-            "domainStrategy" to "IPIfNonMatch",
-            "rules" to Json.arr(routingRules),
-        )
+        if (routingRules.isNotEmpty()) {
+            root["routing"] = Json.obj(
+                "domainStrategy" to "IPIfNonMatch",
+                "rules" to Json.arr(routingRules),
+            )
+        }
         return Json.stringify(Json.wrap(root))
+    }
+
+    /** Xray rejects an empty/placeholder method for Shadowsocks, so fall back to a safe default. */
+    private fun ssMethod(method: String): String {
+        val m = method.trim().lowercase()
+        return if (m.isBlank() || m == "auto") "aes-256-gcm" else method.trim()
+    }
+
+    /**
+     * VLESS "xtls-rprx-vision" only makes sense on raw/TCP with TLS or REALITY. Xray rejects
+     * or mis-handles that flow on WebSocket/gRPC, so drop it instead of breaking the core.
+     */
+    private fun vlessFlow(profile: ServerProfile): String {
+        val flow = profile.flow.trim()
+        if (flow.isEmpty()) return ""
+        val network = networkName(profile.network)
+        val secure = profile.security == "tls" || profile.security == "reality"
+        val raw = network == "raw"
+        return if (raw && secure) flow else ""
     }
 
     private fun outbound(profile: ServerProfile, options: ProxyOptions): JsonValue.Obj {
@@ -84,7 +117,7 @@ object XrayConfig {
                             Json.obj(
                                 "id" to profile.credential,
                                 "encryption" to "none",
-                                "flow" to profile.flow,
+                                "flow" to vlessFlow(profile),
                             ),
                         )),
                     ),
@@ -119,7 +152,7 @@ object XrayConfig {
                     Json.obj(
                         "address" to profile.address,
                         "port" to profile.port,
-                        "method" to profile.method,
+                        "method" to ssMethod(profile.method),
                         "password" to profile.credential,
                     ),
                 )),
@@ -141,18 +174,19 @@ object XrayConfig {
                 }
                 Json.obj("servers" to Json.arr(listOf(server)))
             }
-            "wireguard" -> Json.obj(
-                "secretKey" to profile.wgPrivateKey.ifBlank { profile.credential },
-                "address" to Json.arr(listOf(profile.wgAddress)),
-                "mtu" to profile.wgMtu,
-                "peers" to Json.arr(listOf(
-                    Json.obj(
-                        "publicKey" to profile.wgPeerPublicKey,
-                        "endpoint" to "${profile.address}:${profile.port}",
-                        "preSharedKey" to profile.wgPresharedKey,
-                    ),
-                )),
-            )
+            "wireguard" -> {
+                val address = profile.wgAddress.ifBlank { "172.16.0.2/32" }
+                val peer = LinkedHashMap<String, Any?>()
+                peer["publicKey"] = profile.wgPeerPublicKey
+                peer["endpoint"] = "${profile.address}:${profile.port}"
+                if (profile.wgPresharedKey.isNotBlank()) peer["preSharedKey"] = profile.wgPresharedKey
+                Json.obj(
+                    "secretKey" to profile.wgPrivateKey.ifBlank { profile.credential },
+                    "address" to Json.arr(listOf(address)),
+                    "mtu" to profile.wgMtu.coerceAtLeast(576),
+                    "peers" to Json.arr(listOf(Json.obj(*peer.toList().toTypedArray()))),
+                )
+            }
             else -> Json.obj()
         }
 

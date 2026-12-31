@@ -59,6 +59,7 @@ internal fun ServerRow(
     server: ServerProfile,
     selected: Boolean,
     active: Boolean,
+    pinging: Boolean = false,
     onSelect: () -> Unit,
     onQr: () -> Unit,
     onEdit: () -> Unit,
@@ -104,10 +105,14 @@ internal fun ServerRow(
                         append(" • ")
                         append(server.security.uppercase())
                     }
-                    if (server.lastPingMs > 0) {
-                        append(" • ")
-                        append(server.lastPingMs)
-                        append("ms")
+                    when {
+                        pinging -> append(tr(" • در حال تست…", " • testing…"))
+                        server.lastPingMs > 0 -> {
+                            append(" • ")
+                            append(server.lastPingMs)
+                            append(tr(" میلی‌ثانیه", " ms"))
+                        }
+                        server.lastPingMs < 0 -> append(tr(" • ناموفق", " • failed"))
                     }
                 },
                 style = MaterialTheme.typography.labelSmall,

@@ -50,7 +50,8 @@ class ProxyConfigStoreTest {
         val vnext = firstObj(settings.items("vnext"))
         val user = firstObj(vnext.items("users"))
         assertEquals("uuid-1", user.str("id"))
-        assertEquals("xtls-rprx-vision", user.str("flow"))
+        // xtls-rprx-vision is only valid on raw/TCP with TLS or REALITY; on WebSocket it is dropped.
+        assertEquals("", user.str("flow"))
 
         val stream = proxy.obj("streamSettings")!!
         assertEquals("ws", stream.str("network"))
@@ -60,15 +61,42 @@ class ProxyConfigStoreTest {
     }
 
     @Test
+    fun vlessFlowIsKeptOnRawWithReality() {
+        val raw = ServerProfile(
+            name = "raw", protocol = "vless", address = "r.example.com", port = 443,
+            credential = "uuid-2", flow = "xtls-rprx-vision", network = "tcp",
+            security = "reality", sni = "cdn.example.com", publicKey = "PUBKEY", shortId = "abcd",
+        )
+        val cfg = parseConfig(XrayConfig.build(raw, 1080, ProxyOptions()))
+        val proxy = outbound(cfg)
+        val vnext = firstObj(proxy.obj("settings")!!.items("vnext"))
+        val user = firstObj(vnext.items("users"))
+        assertEquals("xtls-rprx-vision", user.str("flow"))
+        val stream = proxy.obj("streamSettings")!!
+        assertEquals("raw", stream.str("network"))
+        assertEquals("reality", stream.str("security"))
+        assertEquals("PUBKEY", stream.obj("realitySettings")!!.str("publicKey"))
+
+        val ws = parseConfig(XrayConfig.build(vless, 1080, ProxyOptions()))
+        val wsUser = firstObj(firstObj(outbound(ws).obj("settings")!!.items("vnext")).items("users"))
+        assertEquals("", wsUser.str("flow"))
+    }
+
+    @Test
     fun routingAndDnsOptionsChangeConfig() {
         val bypass = parseConfig(XrayConfig.build(vless, 1080, ProxyOptions(routing = "bypass-local", remoteDns = true)))
         val rule = firstObj(bypass.obj("routing")!!.items("rules"))
         assertEquals("direct", rule.str("outboundTag"))
+        // geoip.dat is not inside the gomobile library, so the rule must only list raw CIDRs.
+        val ips = (rule["ip"] as JsonValue.Arr).items.map { (it as JsonValue.Str).value }
+        assertTrue(ips.contains("10.0.0.0/8"))
+        assertFalse(ips.any { it.startsWith("geoip:") })
         assertNotNull(bypass["dns"])
 
         val directDns = parseConfig(XrayConfig.build(vless, 1080, ProxyOptions(routing = "all", remoteDns = false)))
         assertNull(directDns["dns"])
-        assertTrue(directDns.obj("routing")!!.items("rules").isEmpty())
+        // No rules at all means the routing block is left out instead of shipping an empty one.
+        assertNull(directDns["routing"])
     }
 
     @Test

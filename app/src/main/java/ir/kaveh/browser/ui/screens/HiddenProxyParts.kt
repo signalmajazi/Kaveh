@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -119,7 +120,7 @@ internal fun HiddenLockGate(onBack: () -> Unit, onUnlocked: () -> Unit) {
 
     LaunchedEffect(Unit) { if (bioAvailable) tryBiometric() }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         ScreenTopBar(
             title = tr("قفل صفحهٔ اتصال", "Connection screen lock"),
             onBack = onBack,
@@ -360,11 +361,30 @@ internal fun StatusCard(
         }
         if (failed && controller.lastError.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
-            InfoNote(
-                text = tr(
+            val reason = when (controller.lastError) {
+                "ping_failed" -> tr(
+                    "هسته بالا آمد ولی سرور پاسخ نداد. سرور یا شبکهٔ آن را بررسی کنید.",
+                    "The core started but the server did not answer. Check the server and its network.",
+                )
+                "core_start" -> tr(
+                    "هستهٔ اتصال بالا نیامد. یک بار دیگر تلاش کنید.",
+                    "The connection core did not start. Try again.",
+                )
+                "no_port" -> tr(
+                    "پورت محلی خالی پیدا نشد. برنامه را ببندید و دوباره باز کنید.",
+                    "No free local port was found. Close the app and open it again.",
+                )
+                "all_failed" -> tr(
+                    "هیچ‌کدام از سرورها پاسخ ندادند.",
+                    "None of the servers answered.",
+                )
+                else -> tr(
                     "اتصال برقرار نشد (کد: ${controller.lastError}). سرور یا تنظیمات آن را بررسی کنید.",
                     "Could not connect (code: ${controller.lastError}). Check the server and its settings.",
-                ),
+                )
+            }
+            InfoNote(
+                text = reason,
                 tint = p.danger,
             )
         }

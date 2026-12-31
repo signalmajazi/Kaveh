@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -141,7 +142,7 @@ private fun HiddenProxyContent(nav: NavState, back: () -> Unit) {
         ).show()
     }
 
-    Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         ScreenTopBar(
             title = tr("هستهٔ اتصال (Xray)", "Xray connection core"),
             subtitle = tr("مخفی • فقط روی این دستگاه", "Hidden • on this device only"),
@@ -217,6 +218,7 @@ private fun HiddenProxyContent(nav: NavState, back: () -> Unit) {
                         server = server,
                         selected = controller.selectedId == server.id || (controller.selectedId.isBlank() && index == 0),
                         active = controller.status == XrayController.Status.CONNECTED && controller.activeId == server.id,
+                        pinging = controller.pingingIds.contains(server.id),
                         onSelect = { controller.select(server.id) },
                         onQr = {
                             qrTitle = server.displayName()
@@ -233,9 +235,9 @@ private fun HiddenProxyContent(nav: NavState, back: () -> Unit) {
             }
             Spacer(Modifier.height(6.dp))
             PillButton(
-                text = if (controller.testing) tr("در حال آزمایش…", "Testing…") else tr("تست پینگ همه", "Ping all"),
+                text = if (controller.pinging) tr("در حال تست پینگ…", "Testing ping…") else tr("تست پینگ همه", "Ping all"),
                 filled = false,
-                enabled = controller.servers.isNotEmpty() && !controller.testing,
+                enabled = controller.servers.isNotEmpty() && !controller.pinging,
                 onClick = { controller.pingAll() },
             )
 

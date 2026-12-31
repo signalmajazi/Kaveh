@@ -11,7 +11,6 @@ import ir.kaveh.xray.xraymobile.Xraymobile
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Proxy
-import java.net.ServerSocket
 import java.net.Socket
 import java.net.URL
 import java.util.concurrent.Executors
@@ -29,6 +28,10 @@ object XrayController {
     private const val PREFS = "kaveh_hidden_proxy"
     private const val KEY_ENABLED = "protection_enabled"
     private const val HEALTH_URL = "https://www.gstatic.com/generate_204"
+    private const val HEALTH_URL_ALT = "https://cp.cloudflare.com/generate_204"
+    private const val INBOUND_TIMEOUT_MS = 3000L
+    private const val PING_TIMEOUT_MS = 5000
+    private const val CONNECT_TIMEOUT_MS = 8000
     private const val SPEED_URL = "https://speed.cloudflare.com/__down?bytes=25000000"
     private const val HEALTH_INTERVAL_SEC = 18L
     private const val FAILS_BEFORE_SWITCH = 2
@@ -54,6 +57,12 @@ object XrayController {
         private set
     var testing by mutableStateOf(false)
         private set
+    /** True while "ping all" is running. */
+    var pinging by mutableStateOf(false)
+        private set
+    /** Server ids whose ping is currently being measured, for per-row progress. */
+    var pingingIds by mutableStateOf(setOf<String>())
+        private set
     /** True once the user has connected at least once and asked protection to stay on. */
     var protectionWanted by mutableStateOf(false)
         private set
@@ -61,7 +70,6 @@ object XrayController {
     private var appContext: Context? = null
     private var loaded = false
     private val worker = Executors.newSingleThreadExecutor()
-    private val probePool = Executors.newFixedThreadPool(4)
     private var healthTask: ScheduledFuture<*>? = null
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
     private val restarts = AtomicBoolean(false)
@@ -104,6 +112,8 @@ object XrayController {
 
     fun selected(): ServerProfile? =
         servers.firstOrNull { it.id == selectedId } ?: servers.firstOrNull()
+
+    fun activeServer(): ServerProfile? = servers.firstOrNull { it.id == activeId }
 
     fun select(id: String) {
         if (servers.none { it.id == id }) return
@@ -185,6 +195,8 @@ object XrayController {
             ProxyController.block()
             return
         }
+        status = Status.CONNECTING
+        lastError = ""
         worker.execute { startCore(profile) }
     }
 
@@ -211,49 +223,93 @@ object XrayController {
 
     private fun startCore(profile: ServerProfile) {
         ProxyController.block()
+        stopHealth()
         status = Status.CONNECTING
         lastError = ""
-        val port = freePort()
+        val port = LocalPort.free()
         if (port <= 0) {
-            status = Status.FAILED
-            lastError = "no_port"
+            fail("no_port")
             return
         }
         val config = XrayConfig.build(profile, port, options)
-        val ok = runCatching { Xraymobile.start(config) }
+        val started = runCatching { Xraymobile.start(config) }
             .onFailure { Log.w(TAG, "core start failed", it) }
             .isSuccess
-        if (!ok) {
-            runCatching { Xraymobile.stop() }
-            status = Status.FAILED
-            lastError = "core_start"
-            ProxyController.block()
+        if (!started) {
+            fail("core_start")
             return
         }
-        ProxyController.enable(port)
-        activePort = port
-        activeId = profile.id
-        connectedAt = System.currentTimeMillis()
-        status = Status.CONNECTED
-        healthFailures = 0
-        val ctx = appContext
-        if (ctx != null) {
-            val updated = profile.copy(lastPingMs = measurePing(port))
-            val idx = servers.indexOfFirst { it.id == updated.id }
-            if (idx >= 0 && updated.lastPingMs > 0) {
-                servers[idx] = updated
-                persist()
-            }
+        // Xraymobile.start returning normally only means the config was accepted. Wait until
+        // the loopback mixed inbound actually accepts connections before saying CONNECTED.
+        if (!waitForInbound(port)) {
+            Log.w(TAG, "core did not open loopback port $port")
+            fail("core_start")
+            return
         }
+        // Real latency through the running core; a dead path must show as a failure, not
+        // as a green "connected" badge.
+        val ping = measurePing(port, CONNECT_TIMEOUT_MS)
+        if (ping <= 0) {
+            Log.w(TAG, "core is up on $port but the server did not answer")
+            updatePing(profile.id, -1)
+            fail("ping_failed")
+            return
+        }
+        if (!protectionWanted) {
+            // User pressed disconnect while we were still probing.
+            runCatching { Xraymobile.stop() }
+            status = Status.STOPPED
+            activeId = ""
+            activePort = 0
+            return
+        }
+        updatePing(profile.id, ping)
+        activate(port)
+        activeId = profile.id
         startHealth()
     }
 
-    private fun freePort(): Int = runCatching {
-        ServerSocket(0).use { socket ->
-            socket.bind(InetSocketAddress("127.0.0.1", 0))
-            socket.localPort
+    private fun activate(port: Int) {
+        ProxyController.enable(port)
+        activePort = port
+        connectedAt = System.currentTimeMillis()
+        status = Status.CONNECTED
+        lastError = ""
+        healthFailures = 0
+    }
+
+    private fun fail(code: String) {
+        runCatching { Xraymobile.stop() }.onFailure { Log.w(TAG, "stop failed", it) }
+        ProxyController.block()
+        activeId = ""
+        activePort = 0
+        connectedAt = 0L
+        status = Status.FAILED
+        lastError = code
+    }
+
+    private fun updatePing(id: String, ms: Int) {
+        val idx = servers.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            servers[idx] = servers[idx].copy(lastPingMs = ms)
+            persist()
         }
-    }.getOrDefault(0)
+    }
+
+    /** Waits for the local mixed inbound to accept a TCP connection on 127.0.0.1:[port]. */
+    private fun waitForInbound(port: Int): Boolean {
+        val deadline = System.currentTimeMillis() + INBOUND_TIMEOUT_MS
+        while (System.currentTimeMillis() < deadline) {
+            val open = runCatching {
+                Socket().use { socket ->
+                    socket.connect(InetSocketAddress("127.0.0.1", port), 400)
+                }
+            }.isSuccess
+            if (open) return true
+            runCatching { Thread.sleep(120) }
+        }
+        return false
+    }
 
     private fun startHealth() {
         stopHealth()
@@ -271,7 +327,8 @@ object XrayController {
         if (restarts.get()) return
         val port = activePort
         if (port <= 0) return
-        val alive = probeThroughProxy(port, HEALTH_URL, 7000) != null
+        val alive = probeThroughProxy(port, HEALTH_URL, 7000) != null ||
+            probeThroughProxy(port, HEALTH_URL_ALT, 7000) != null
         if (alive) {
             healthFailures = 0
             return
@@ -284,37 +341,46 @@ object XrayController {
     }
 
     private fun failover() {
-        val candidates = servers.filter { it.id != activeId }.sortedBy {
-            if (it.lastPingMs > 0) it.lastPingMs else Int.MAX_VALUE
-        }
-        if (candidates.isEmpty() || !restarts.compareAndSet(false, true)) return
+        if (!restarts.compareAndSet(false, true)) return
         worker.execute {
             try {
+                if (!protectionWanted) return@execute
+                stopHealth()
+                ProxyController.block()
+                status = Status.CONNECTING
+                val candidates = servers.filter { it.id != activeId }.sortedBy {
+                    if (it.lastPingMs > 0) it.lastPingMs else Int.MAX_VALUE
+                }
                 var switched = false
                 for (candidate in candidates) {
                     if (!protectionWanted) break
-                    val port = freePort()
+                    val port = LocalPort.free()
                     if (port <= 0) continue
-                    val ok = runCatching {
+                    val started = runCatching {
                         Xraymobile.start(XrayConfig.build(candidate, port, options))
-                    }.isSuccess
-                    if (!ok) continue
-                    ProxyController.enable(port)
-                    activePort = port
-                    activeId = candidate.id
+                    }.onFailure { Log.w(TAG, "failover start failed", it) }.isSuccess
+                    if (!started) continue
+                    if (!waitForInbound(port)) {
+                        runCatching { Xraymobile.stop() }
+                        continue
+                    }
+                    val ping = measurePing(port, CONNECT_TIMEOUT_MS)
+                    if (ping <= 0) {
+                        updatePing(candidate.id, -1)
+                        runCatching { Xraymobile.stop() }
+                        continue
+                    }
+                    updatePing(candidate.id, ping)
                     selectedId = candidate.id
-                    connectedAt = System.currentTimeMillis()
-                    status = Status.CONNECTED
-                    lastError = ""
+                    activate(port)
+                    activeId = candidate.id
                     persist()
+                    startHealth()
                     switched = true
                     break
                 }
                 if (!switched && protectionWanted) {
-                    runCatching { Xraymobile.stop() }
-                    ProxyController.block()
-                    status = Status.FAILED
-                    lastError = "all_failed"
+                    fail("all_failed")
                 }
             } finally {
                 restarts.set(false)
@@ -322,23 +388,54 @@ object XrayController {
         }
     }
 
-    /** Measures TCP reachability of every server without starting the core. */
+    /**
+     * Ping for every server. When nothing is connected, each server is started in the core
+     * for a moment and probed through it, so the result really says whether the server works.
+     * When a core is already running, the active server is probed through it and the rest
+     * get a plain TCP reachability check.
+     * 0 = never tested, -1 = failed, >0 = milliseconds.
+     */
     fun pingAll() {
-        testing = true
+        if (pinging) return
+        val snapshot = servers.toList()
+        if (snapshot.isEmpty()) return
+        pinging = true
+        pingingIds = snapshot.map { it.id }.toSet()
         worker.execute {
-            val results = servers.map { profile ->
-                probePool.submit<Pair<String, Int>> {
-                    profile.id to tcpPing(profile.address, profile.port)
+            try {
+                val proxyBusy = status == Status.CONNECTED || status == Status.CONNECTING
+                for (profile in snapshot) {
+                    if (!pinging) break
+                    val ms = if (proxyBusy) {
+                        if (status == Status.CONNECTED && activeId == profile.id) {
+                            measurePing(activePort)
+                        } else {
+                            tcpPing(profile.address, profile.port)
+                        }
+                    } else {
+                        probeServer(profile)
+                    }
+                    updatePing(profile.id, ms)
+                    pingingIds = pingingIds - profile.id
                 }
+            } finally {
+                pingingIds = emptySet()
+                pinging = false
             }
-            for (future in results) {
-                val (id, ms) = runCatching { future.get() }.getOrNull() ?: continue
-                val idx = servers.indexOfFirst { it.id == id }
-                if (idx >= 0) servers[idx] = servers[idx].copy(lastPingMs = ms)
-            }
-            persist()
-            testing = false
         }
+    }
+
+    /** Boots the core for one profile on a temporary port and measures real latency through it. */
+    private fun probeServer(profile: ServerProfile): Int {
+        val port = LocalPort.free()
+        if (port <= 0) return -1
+        val started = runCatching {
+            Xraymobile.start(XrayConfig.build(profile, port, options))
+        }.onFailure { Log.w(TAG, "ping start failed", it) }.isSuccess
+        if (!started) return -1
+        val ms = if (waitForInbound(port)) measurePing(port) else -1
+        runCatching { Xraymobile.stop() }.onFailure { Log.w(TAG, "ping stop failed", it) }
+        return ms
     }
 
     private fun tcpPing(address: String, port: Int): Int {
@@ -352,12 +449,17 @@ object XrayController {
         }.getOrDefault(-1)
     }
 
-    /** Real latency through the running core to the selected server. */
-    private fun measurePing(port: Int): Int {
-        val start = System.nanoTime()
-        val ok = probeThroughProxy(port, HEALTH_URL, 8000) != null
-        if (!ok) return 0
-        return ((System.nanoTime() - start) / 1_000_000L).toInt().coerceIn(1, 9999)
+    /** Real latency through the running core to the selected server; -1 when it does not answer. */
+    private fun measurePing(port: Int, timeoutMs: Int = PING_TIMEOUT_MS): Int {
+        if (port <= 0) return -1
+        for (url in listOf(HEALTH_URL, HEALTH_URL_ALT)) {
+            val start = System.nanoTime()
+            val ok = probeThroughProxy(port, url, timeoutMs) != null
+            if (ok) {
+                return ((System.nanoTime() - start) / 1_000_000L).toInt().coerceIn(1, 9999)
+            }
+        }
+        return -1
     }
 
     private fun probeThroughProxy(port: Int, url: String, timeoutMs: Int): Int? {
@@ -371,7 +473,8 @@ object XrayController {
             connection.requestMethod = "GET"
             try {
                 connection.connect()
-                connection.responseCode
+                val code = connection.responseCode
+                if (code in 200..399) code else null
             } finally {
                 connection.disconnect()
             }
