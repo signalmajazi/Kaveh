@@ -1,6 +1,7 @@
 # Kaveh APK (امضاشده)
 
-- فایل: `Kaveh-1.8.0.apk`
+- **لینک ثابت بروزرسانی (همیشه آخرین نسخه):** `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh.apk`
+- فایل نسخه‌دار همین انتشار: `Kaveh-1.8.0.apk` (محتوای هر دو فایل یکی است)
 - شناسهٔ بسته: `ir.kaveh.bor`
 - نسخه: `1.8.0` (versionCode 21)
 - امضا: APK Signature Scheme v2، کلید RSA-4096 با گواهی `CN=ir.kaveh.bor, O=Kaveh, C=IR`
