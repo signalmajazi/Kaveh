@@ -487,7 +487,7 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     .fillMaxWidth()
                     .clipToBounds()
                     .background(Color.White)
-                    .then(if (showBottomBar) Modifier else Modifier.navigationBarsPadding()),
+                    .then(if (showBottomBar || activeGroup != null) Modifier else Modifier.navigationBarsPadding()),
             ) {
                 val liveTab = tabs.activeTab
                 if (liveTab != null) {
@@ -554,15 +554,18 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
             // Like Chrome, when the active tab lives in a group the group's strip (name, "+" and
             // one favicon chip per tab) sits above the regular toolbar; the toolbar itself is
             // always reachable so menu, tabs and home keep working inside groups.
+            // The group strip is shown for every grouped tab even when the regular bottom bar
+            // is turned off, so a grouped tab always behaves and looks like Chrome/Brave.
+            if (activeGroup != null) {
+                ChromeGroupStrip(
+                    tabs = tabs,
+                    group = activeGroup,
+                    activeTabId = tab?.id,
+                    bottomInset = !showBottomBar,
+                    onNewTab = { tabs.newTab(null, groupId = activeGroup.id) },
+                )
+            }
             if (showBottomBar) {
-                if (activeGroup != null) {
-                    ChromeGroupStrip(
-                        tabs = tabs,
-                        group = activeGroup,
-                        activeTabId = tab?.id,
-                        onNewTab = { tabs.newTab(null, groupId = activeGroup.id) },
-                    )
-                }
                 val barInk = p.text
                 Row(
                     modifier = Modifier
@@ -1078,6 +1081,7 @@ private fun ChromeGroupStrip(
     tabs: TabManager,
     group: TabGroup,
     activeTabId: String?,
+    bottomInset: Boolean = false,
     onNewTab: () -> Unit,
 ) {
     val p = LocalKavehPalette.current
@@ -1093,7 +1097,8 @@ private fun ChromeGroupStrip(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(p.bgBase),
+            .background(p.bgBase)
+            .then(if (bottomInset) Modifier.navigationBarsPadding() else Modifier),
     ) {
         Box(
             modifier = Modifier

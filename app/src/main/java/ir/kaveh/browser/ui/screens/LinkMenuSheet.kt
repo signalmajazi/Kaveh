@@ -510,7 +510,13 @@ fun LinkMenuSheet(
                                 SmallActionButton(text = tr("باز کردن", "Open")) {
                                     onDismiss()
                                     tabs.dismissLinkMenu()
-                                    tabs.newTab(url)
+                                    // مثل کروم، باز کردن پیوند از داخل گروه، تب را در همان گروه می‌سازد.
+                                    val owner = tabs.activeTab
+                                    if (owner?.isPrivate == true) {
+                                        tabs.newTab(url, isPrivate = true)
+                                    } else {
+                                        tabs.newTab(url, groupId = owner?.groupId)
+                                    }
                                     goBrowser()
                                 }
                                 SmallActionButton(text = tr("از نو", "Retry")) { openPreview() }
