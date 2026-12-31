@@ -35,8 +35,8 @@ android {
         applicationId = "ir.kaveh.bor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.6.1"
+        versionCode = 20
+        versionName = "1.7.0"
 
         buildConfigField("String", "BILLING_BASE_URL", quoted(billingBaseUrl.trim()))
         buildConfigField("String", "AD_SLOT_ID", quoted(adSlotId.trim()))
