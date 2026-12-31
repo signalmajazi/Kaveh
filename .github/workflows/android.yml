@@ -94,6 +94,29 @@ jobs:
           done
           exit 1
 
+      - name: Publish failure details
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          mkdir -p ci-log
+          {
+            echo "run: $GITHUB_RUN_ID sha: $GITHUB_SHA"
+            for f in "$RUNNER_TEMP/gradle-test.log" "$RUNNER_TEMP/gradle-build.log"; do
+              [ -f "$f" ] || continue
+              echo "==== $(basename "$f") ===="
+              grep -E "^e: |error:|What went wrong|FAILED|Caused by|FAILURE:|Test.*> FAILED|expected:|AssertionError|Exception|Could not" "$f" | head -n 120 || true
+            done
+          } > ci-log/errors.txt
+          cd ci-log
+          git init -q
+          git checkout -q -b ci-log
+          git add errors.txt
+          git -c user.name="ci-log" -c user.email="ci-log@users.noreply.github.com" commit -q -m "ci failure ${GITHUB_RUN_ID}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-log
+
       - name: Collect APKs
         shell: bash
         run: |
