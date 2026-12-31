@@ -47,7 +47,7 @@ jobs:
       - name: Set up Go 1.27
         uses: actions/setup-go@v5
         with:
-          go-version: '1.27.5'
+          go-version: '1.26.x'
           cache: false
 
       - name: Build Xray Android library (gomobile)
@@ -70,8 +70,8 @@ jobs:
           LOG="$RUNNER_TEMP/gomobile.log"
           (cd xraymobile && go mod tidy) 2>&1 | tee "$LOG" || { tail -30 "$LOG" | while IFS= read -r l; do echo "::error::${l:0:900}"; done; exit 1; }
           go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca 2>&1 | tee -a "$LOG"
-          gomobile init 2>&1 | tee -a "$LOG"
-          gomobile bind -target=android -androidapi 26 -javapkg ir.kaveh.xray -o app/libs/libxray.aar ./xraymobile 2>&1 | tee -a "$LOG" || {
+          (cd xraymobile && gomobile init) 2>&1 | tee -a "$LOG"
+          (cd xraymobile && gomobile bind -target=android -androidapi 26 -javapkg ir.kaveh.xray -o ../app/libs/libxray.aar .) 2>&1 | tee -a "$LOG" || {
             tail -40 "$LOG" | while IFS= read -r l; do echo "::error::${l:0:900}"; done; exit 1;
           }
           ls -lh app/libs/libxray.aar
@@ -136,7 +136,7 @@ jobs:
           mkdir -p ci-log
           {
             echo "run: $GITHUB_RUN_ID sha: $GITHUB_SHA"
-            for f in "$RUNNER_TEMP/gradle-test.log" "$RUNNER_TEMP/gradle-build.log"; do
+            for f in "$RUNNER_TEMP/gradle-test.log" "$RUNNER_TEMP/gradle-build.log" "$RUNNER_TEMP/gomobile.log"; do
               [ -f "$f" ] || continue
               echo "==== $(basename "$f") ===="
               grep -E "^e: |error:|What went wrong|FAILED|Caused by|FAILURE:|Test.*> FAILED|expected:|AssertionError|Exception|Could not" "$f" | head -n 120 || true
