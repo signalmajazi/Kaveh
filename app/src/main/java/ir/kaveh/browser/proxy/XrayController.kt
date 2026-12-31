@@ -111,7 +111,7 @@ object XrayController {
         persist()
     }
 
-    fun setOptions(newOptions: ProxyOptions) {
+    fun applyOptions(newOptions: ProxyOptions) {
         options = newOptions
         persist()
         if (status == Status.CONNECTED) restart(selected())

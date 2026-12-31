@@ -258,12 +258,12 @@ private fun HiddenProxyContent(nav: NavState, back: () -> Unit) {
                     OptionChip(
                         text = tr("همه از پروکسی", "All via proxy"),
                         selected = controller.options.routing == "all",
-                        onClick = { controller.setOptions(controller.options.copy(routing = "all")) },
+                        onClick = { controller.applyOptions(controller.options.copy(routing = "all")) },
                     )
                     OptionChip(
                         text = tr("عبور شبکهٔ محلی", "Bypass local"),
                         selected = controller.options.routing == "bypass-local",
-                        onClick = { controller.setOptions(controller.options.copy(routing = "bypass-local")) },
+                        onClick = { controller.applyOptions(controller.options.copy(routing = "bypass-local")) },
                     )
                 }
                 Spacer(Modifier.height(10.dp))
@@ -281,7 +281,7 @@ private fun HiddenProxyContent(nav: NavState, back: () -> Unit) {
                         OptionChip(
                             text = fp,
                             selected = controller.options.uTlsFingerprint == fp,
-                            onClick = { controller.setOptions(controller.options.copy(uTlsFingerprint = fp)) },
+                            onClick = { controller.applyOptions(controller.options.copy(uTlsFingerprint = fp)) },
                         )
                     }
                 }
@@ -290,7 +290,7 @@ private fun HiddenProxyContent(nav: NavState, back: () -> Unit) {
                     title = tr("DNS داخل تونل", "DNS inside tunnel"),
                     subtitle = tr("نام‌ها از مسیر پروکسی حل شوند.", "Resolve names through the proxy."),
                     checked = controller.options.remoteDns,
-                    onCheckedChange = { controller.setOptions(controller.options.copy(remoteDns = it)) },
+                    onCheckedChange = { controller.applyOptions(controller.options.copy(remoteDns = it)) },
                 )
                 SwitchRow(
                     title = tr("کلید قطع (Kill switch)", "Kill switch"),
@@ -299,7 +299,7 @@ private fun HiddenProxyContent(nav: NavState, back: () -> Unit) {
                         "If the core stops, the browser never falls back to a direct connection.",
                     ),
                     checked = controller.options.killSwitch,
-                    onCheckedChange = { controller.setOptions(controller.options.copy(killSwitch = it)) },
+                    onCheckedChange = { controller.applyOptions(controller.options.copy(killSwitch = it)) },
                 )
                 SwitchRow(
                     title = tr("بستن QUIC", "Block QUIC"),
@@ -308,7 +308,7 @@ private fun HiddenProxyContent(nav: NavState, back: () -> Unit) {
                         "Prevent bypassing the proxy with HTTP/3.",
                     ),
                     checked = controller.options.blockQuic,
-                    onCheckedChange = { controller.setOptions(controller.options.copy(blockQuic = it)) },
+                    onCheckedChange = { controller.applyOptions(controller.options.copy(blockQuic = it)) },
                 )
             }
 
@@ -420,7 +420,7 @@ private fun HiddenProxyContent(nav: NavState, back: () -> Unit) {
                 val stored = ProxyStore.decode(text)
                 if (stored != null) {
                     controller.setServers(stored.servers)
-                    controller.setOptions(stored.options)
+                    controller.applyOptions(stored.options)
                     if (stored.selectedId.isNotBlank()) controller.select(stored.selectedId)
                     importOpen = false
                     stored.servers.size
