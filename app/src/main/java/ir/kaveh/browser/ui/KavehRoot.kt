@@ -32,6 +32,7 @@ import ir.kaveh.browser.ui.screens.BrowserScreen
 import ir.kaveh.browser.ui.screens.DownloadsScreen
 import ir.kaveh.browser.ui.screens.GroupScreen
 import ir.kaveh.browser.ui.screens.HistoryScreen
+import ir.kaveh.browser.ui.screens.HiddenProxyScreen
 import ir.kaveh.browser.ui.screens.HomeScreen
 import ir.kaveh.browser.ui.screens.LockScreen
 import ir.kaveh.browser.ui.screens.ParentalScreen

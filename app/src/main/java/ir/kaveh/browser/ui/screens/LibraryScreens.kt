@@ -325,7 +325,7 @@ fun DownloadsScreen(nav: NavState) {
         }
     }
 
-    private fun localUri(item: DownloadItem): Uri? {
+    fun localUri(item: DownloadItem): Uri? {
         if (item.localPath.isBlank()) return null
         return runCatching {
             androidx.core.content.FileProvider.getUriForFile(

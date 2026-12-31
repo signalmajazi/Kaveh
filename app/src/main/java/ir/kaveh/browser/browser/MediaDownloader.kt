@@ -20,7 +20,7 @@ import java.util.Locale
  * here with the same User-Agent, Referer and cookies the page used and saved to the app's
  * Downloads folder, then recorded in the normal downloads list.
  */
-internal object MediaDownloader {
+object MediaDownloader {
 
     data class Candidate(val url: String, val kind: String, val label: String)
 
