@@ -421,7 +421,7 @@ private fun SiteEditorDialog(
                                 "نشانی درست نیست؛ مثل «example.com» یا «https://example.com» وارد کن.",
                                 "That address isn't valid; try something like «example.com» or «https://example.com».",
                             )
-                        ) else if (onSave(title, clean, category)) {
+                        } else if (onSave(title, clean, category)) {
                             onDismiss()
                         }
                     },

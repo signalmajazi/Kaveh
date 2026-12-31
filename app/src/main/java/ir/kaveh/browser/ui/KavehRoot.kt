@@ -43,6 +43,7 @@ import ir.kaveh.browser.ui.screens.SubscriptionScreen
 import ir.kaveh.browser.ui.screens.SyncScreen
 import ir.kaveh.browser.ui.screens.TabsScreen
 import ir.kaveh.browser.ui.screens.ThemeStudioScreen
+import ir.kaveh.browser.ui.screens.UserSitesScreen
 import ir.kaveh.browser.ui.theme.KavehBackground
 import ir.kaveh.browser.ui.theme.KavehTheme
 import ir.kaveh.browser.ui.theme.LocalKavehPalette

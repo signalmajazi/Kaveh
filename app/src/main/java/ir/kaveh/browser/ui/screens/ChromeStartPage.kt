@@ -746,7 +746,7 @@ private fun QuickActionsRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         QuickActionChip(
-            icon = Icons.Outlined.Bookmarks,
+            icon = Icons.Outlined.Public,
             label = tr("سایت‌های من", "My sites"),
             onClick = onPopular,
             modifier = Modifier.weight(1f),
