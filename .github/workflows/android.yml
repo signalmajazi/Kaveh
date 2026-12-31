@@ -17,7 +17,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       KAVEH_KEYSTORE_BASE64: ${{ secrets.KAVEH_KEYSTORE_BASE64 }}
 
@@ -43,6 +43,38 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/signing"
           printf '%s' "$KAVEH_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/kaveh-release.jks"
+
+      - name: Set up Go 1.27
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+
+      - name: Build Xray Android library (gomobile)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_HOME="$SDK"
+          NDK="$SDK/ndk/27.2.12479018"
+          if [ ! -d "$NDK" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" >/dev/null
+          fi
+          export ANDROID_NDK_HOME="$NDK"
+          export ANDROID_NDK_ROOT="$NDK"
+          mkdir -p "$RUNNER_TEMP/gopath" app/libs
+          export GOPATH="$RUNNER_TEMP/gopath"
+          export GOBIN="$RUNNER_TEMP/gopath/bin"
+          export PATH="$GOBIN:$PATH"
+          LOG="$RUNNER_TEMP/gomobile.log"
+          (cd xraymobile && go mod tidy) 2>&1 | tee "$LOG" || { tail -30 "$LOG" | while IFS= read -r l; do echo "::error::${l:0:900}"; done; exit 1; }
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca 2>&1 | tee -a "$LOG"
+          gomobile init 2>&1 | tee -a "$LOG"
+          gomobile bind -target=android -androidapi 26 -javapkg ir.kaveh.xray -o app/libs/libxray.aar ./xraymobile 2>&1 | tee -a "$LOG" || {
+            tail -40 "$LOG" | while IFS= read -r l; do echo "::error::${l:0:900}"; done; exit 1;
+          }
+          ls -lh app/libs/libxray.aar
 
       - name: Unit tests
         shell: bash
