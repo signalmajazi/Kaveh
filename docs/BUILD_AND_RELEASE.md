@@ -28,7 +28,8 @@
 
 یک فایل واحد برای همهٔ معماری‌ها (arm64-v8a، armeabi-v7a، x86، x86_64) و اندروید ۸ (API 26) به بالا:
 
-- لینک: `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.8.0.apk`
+- لینک ثابت بروزرسانی (همیشه آخرین نسخه): `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh.apk`
+- همین نسخه با نام نسخه‌دار: `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.8.0.apk` (محتوای هر دو فایل یکی است)
 - شاخهٔ `apk-release` (اورفن؛ فقط APK و README)
 - ساخته‌شده از آخرین کامیت شاخهٔ `main` (نسخهٔ 1.8.0، versionCode 21، کامیت `c2b0675`)
 - امضا: APK Signature Scheme v2، RSA-4096، گواهی `CN=ir.kaveh.bor, O=Kaveh, C=IR`
@@ -41,7 +42,18 @@
 
 نکته: نسخه‌ای که قبلاً با کلید دیباگ (`CN=Android Debug`) نصب شده با این نسخه هم‌امضا نیست؛ برای نصب، ابتدا نسخهٔ قبلی را حذف کنید. کلید خصوصی این امضا در مخزن عمومی قرار ندارد.
 
-ورک‌فلوی `verify-apk.yml` پس از هر push به `main` یا با اجرای دستی (`workflow_dispatch`) فایل منتشرشده در شاخهٔ `apk-release` را دانلود و بررسی می‌کند؛ پس ابتدا APK جدید را در آن شاخه منتشر کنید و بعد push/اجرا کنید.
+ورک‌فلوی `verify-apk.yml` پس از هر push به `main` یا با اجرای دستی (`workflow_dispatch`) فایل ثابت `Kaveh.apk` در شاخهٔ `apk-release` را دانلود و بررسی می‌کند؛ پس ابتدا APK جدید را در آن شاخه منتشر کنید و بعد push/اجرا کنید.
+
+### انتشار نسخهٔ بعدی با لینک ثابت
+
+لینک بروزرسانی همیشه `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh.apk` است و به آخرین نسخه اشاره می‌کند. برای هر انتشار:
+
+1. APK امضاشده را بسازید و امضا/هش آن را بررسی کنید.
+2. در شاخهٔ `apk-release` فایل نسخه‌دار `Kaveh-<version>.apk` را اضافه کنید و همان فایل را بدون تغییر بایت‌ها روی `Kaveh.apk` جایگزین کنید (`cp -p Kaveh-<version>.apk Kaveh.apk`).
+3. نام فایل نسخه‌دار، نسخه و SHA-256 را در README همان شاخه، `README.md` و `verify-apk.yml` هماهنگ کنید.
+4. ابتدا شاخهٔ `apk-release` و سپس `main` را push کنید تا ورک‌فلوی Verify Published APK اجرا شود.
+
+`Kaveh.apk` باید دقیقاً همان بایت‌های APK امضاشده باشد و هرگز جداگانه امضا یا تغییر داده نشود.
 
 ### امضای نسخهٔ ریلیز
 
