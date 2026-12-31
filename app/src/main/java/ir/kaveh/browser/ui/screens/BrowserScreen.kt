@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,7 @@ import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FindInPage
@@ -1032,6 +1034,18 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                 }
                             },
                         )
+                        MenuItem(
+                            icon = Icons.Outlined.Download,
+                            title = tr("دانلود ویدیو/صدا از این صفحه", "Download video/audio on this page"),
+                            subtitle = tr(
+                                "پیدا کردن رسانه‌های قابل دانلود، حتی بدون دکمهٔ دانلود",
+                                "Find downloadable media even when the page has no download button",
+                            ),
+                            onClick = {
+                                showMenu = false
+                                tabs.findMedia()
+                            },
+                        )
 
                         Spacer(Modifier.height(4.dp))
                         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
@@ -1118,6 +1132,11 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
             } else {
                 showGroupPicker = false
             }
+        }
+
+        // ---------------------------------------------------------------- media downloader
+        if (tabs.showMediaPicker) {
+            MediaDownloadSheet(tabs = tabs)
         }
 
         // ---------------------------------------------------------------- reader overlay
@@ -1445,6 +1464,162 @@ private fun ChromeBottomButton(
                 color = if (enabled) p.textMuted else tint,
                 maxLines = 1,
             )
+        }
+    }
+}
+
+@Composable
+private fun MediaDownloadSheet(tabs: TabManager) {
+    val p = LocalKavehPalette.current
+    ChromeDialogCard(
+        title = tr("دانلود رسانه از صفحه", "Download media from this page"),
+        onDismiss = { tabs.closeMediaPicker() },
+    ) {
+        val running = tabs.mediaDownloadingLabel
+        if (running != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(p.accent.copy(alpha = 0.12f))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(
+                    color = p.accent,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("در حال دانلود: $running", "Downloading: $running"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (tabs.mediaDownloadProgressText.isNotBlank()) {
+                        Text(
+                            text = tabs.mediaDownloadProgressText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.textMuted,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        when {
+            tabs.mediaScanning -> Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(
+                    color = p.accent,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = tr("در حال جست‌وجوی ویدیو و صدا…", "Scanning for video and audio…"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = p.textMuted,
+                )
+            }
+            tabs.mediaCandidates.isEmpty() -> Text(
+                text = tr(
+                    "رسانهٔ قابل دانلودی در این صفحه پیدا نشد. اگر ویدیو فقط از طریق پخش‌کنندهٔ رمزنگاری‌شده بارگذاری می‌شود، امکان دانلود آن نیست.",
+                    "No downloadable media was found on this page. If the video loads only through an encrypted player, it cannot be downloaded.",
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = p.textMuted,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+            else -> {
+                Text(
+                    text = tr(
+                        "یکی از موارد زیر را انتخاب کنید. دانلود مستقیم به پوشهٔ دانلود کاوه ذخیره می‌شود.",
+                        "Choose an item below. The download is saved to Kaveh's Downloads folder.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textMuted,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                Column(modifier = Modifier.heightIn(max = 330.dp).verticalScroll(rememberScrollState())) {
+                    tabs.mediaCandidates.forEach { candidate ->
+                        val isHls = candidate.kind == "hls" ||
+                            candidate.url.substringBefore('?').substringBefore('#')
+                                .lowercase().endsWith(".m3u8")
+                        val kindLabel = when {
+                            candidate.kind == "audio" -> tr("صدا", "Audio")
+                            isHls -> tr("پخش جریانی HLS", "HLS stream")
+                            else -> tr("ویدیو", "Video")
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable(enabled = running == null) {
+                                    tabs.downloadCandidate(candidate)
+                                    if (!isHls) tabs.closeMediaPicker()
+                                }
+                                .padding(vertical = 9.dp, horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(p.accent.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Download,
+                                    contentDescription = null,
+                                    tint = p.accent,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = candidate.label.ifBlank {
+                                        UrlUtils.hostOf(candidate.url) ?: tr("رسانه", "Media")
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = p.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "$kindLabel · ${UrlUtils.hostOf(candidate.url).orEmpty()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = p.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = tr("دانلود", "Download"),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = p.accent,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = tr(
+                        "ویدیوهای پخش‌کننده‌های دارای DRM یا رمزنگاری AES قابل دانلود نیستند؛ کاوه در این حالت پیام شفاف نشان می‌دهد.",
+                        "Videos protected by DRM or AES encryption cannot be downloaded; Kaveh shows a clear message in that case.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textMuted,
+                )
+            }
         }
     }
 }

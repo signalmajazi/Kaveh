@@ -22,6 +22,7 @@ import android.print.PrintManager
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebView.HitTestResult
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
@@ -45,6 +46,8 @@ import androidx.webkit.WebViewFeature
 import ir.kaveh.browser.App
 import ir.kaveh.browser.data.AdBlocker
 import ir.kaveh.browser.data.DownloadItem
+import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -131,6 +134,9 @@ class TabManager(private val activity: Activity) {
     /** Pending SSL handlers waiting for the user's decision, keyed by tab id. */
     private val pendingSslHandlers = mutableMapOf<String, SslErrorHandler>()
 
+    /** Invalid-cert warnings that belong to tabs other than the active one (shown on switch). */
+    private val pendingSslWarnings = mutableMapOf<String, String>()
+
     /** Hosts the user chose to continue to during this session (cleared when app restarts). */
     private val insecureHosts = mutableSetOf<String>()
 
@@ -149,7 +155,16 @@ class TabManager(private val activity: Activity) {
 
     /** Link/image currently shown in the link action menu, or null when it is closed. */
     var linkMenuTarget by mutableStateOf<LinkTarget?>(null)
-        private set
+
+    /** Media found on the current page for the "download media" chooser. */
+    var mediaCandidates by mutableStateOf<List<MediaDownloader.Candidate>>(emptyList())
+    var showMediaPicker by mutableStateOf(false)
+    var mediaScanning by mutableStateOf(false)
+    /** Label of the HLS download currently running, or null when none is running. */
+    var mediaDownloadingLabel by mutableStateOf<String?>(null)
+    var mediaDownloadProgressText by mutableStateOf("")
+    /** Blob downloads waiting for the page's fetch() result, keyed by request id. */
+    private val pendingBlobs = mutableMapOf<String, Pair<String, String>>()
 
     /** External link waiting to be opened from a VIEW/SEND intent, consumed by the UI. */
     var pendingExternalLink by mutableStateOf<String?>(null)
@@ -181,6 +196,7 @@ class TabManager(private val activity: Activity) {
 
     private var counter = 0
     private var groupCounter = 0
+    private var blobCounter = 0
     private val defaultUserAgent: String = WebSettings.getDefaultUserAgent(activity)
 
     /**
@@ -295,10 +311,19 @@ class TabManager(private val activity: Activity) {
         val tab = tabs.firstOrNull { it.id == id } ?: return
         tab.groupId?.let { gid -> setGroupCollapsed(gid, false) }
         linkMenuTarget = null
+        // Keep the SSL warning attached to its own tab across tab switches.
+        val currentWarning = sslWarning
+        if (currentWarning != null && currentWarning.tabId != id) {
+            pendingSslWarnings[currentWarning.tabId] = currentWarning.host
+            sslWarning = null
+        }
         wakeTab(tab)
         activeTabId = id
         applyLegacyPrivateCookiePolicy(tab.isPrivate || privateTabCount > 0)
         pageError = null
+        pendingSslWarnings.remove(id)?.let { host ->
+            if (pendingSslHandlers.containsKey(id)) sslWarning = SslWarning(id, host)
+        }
         progress = 100
     }
 
@@ -375,6 +400,7 @@ class TabManager(private val activity: Activity) {
         val warning = sslWarning ?: return
         sslWarning = null
         if (warning.host.isNotEmpty()) insecureHosts.add(warning.host)
+        pendingSslWarnings.remove(warning.tabId)
         pendingSslHandlers.remove(warning.tabId)?.proceed()
         if (warning.tabId == activeTabId) pageError = null
     }
@@ -383,6 +409,7 @@ class TabManager(private val activity: Activity) {
     fun cancelSslWarning() {
         val warning = sslWarning ?: return
         sslWarning = null
+        pendingSslWarnings.remove(warning.tabId)
         pendingSslHandlers.remove(warning.tabId)?.cancel()
         val tab = tabs.firstOrNull { it.id == warning.tabId }
         if (tab != null) {
@@ -623,6 +650,39 @@ class TabManager(private val activity: Activity) {
         groups.removeAll { it.id == groupId }
     }
 
+    /**
+     * Chrome-style merge: moves every tab of [sourceId] into [targetId] and removes the source
+     * group. Nested tabs keep their parent only if that parent also ended up in the target group.
+     */
+    fun mergeGroups(sourceId: String, targetId: String): Boolean {
+        if (sourceId == targetId) return false
+        val source = groups.firstOrNull { it.id == sourceId } ?: return false
+        val target = groups.firstOrNull { it.id == targetId } ?: return false
+        val moved = tabs.filter { it.groupId == sourceId }
+        if (moved.isEmpty()) return false
+        moved.forEach { tab ->
+            tab.groupId = targetId
+            if (tab.parentId != null) {
+                val parent = tabs.firstOrNull { it.id == tab.parentId }
+                if (parent == null || parent.groupId != targetId) tab.parentId = null
+            }
+        }
+        groups.removeAll { it.id == sourceId }
+        setGroupCollapsed(targetId, false)
+        return true
+    }
+
+    /** Saves a group's open pages as a bookmark folder so it can be reopened later. */
+    fun saveGroupAsBookmarks(groupId: String): Int {
+        val group = groups.firstOrNull { it.id == groupId } ?: return 0
+        val members = tabs.filter { it.groupId == groupId && !it.isPrivate && it.url.isNotBlank() }
+        members.forEach { tab ->
+            val label = tab.title.ifBlank { tab.url }
+            App.store.addBookmark("${group.name} — $label", tab.url)
+        }
+        return members.size
+    }
+
     /** Closes all tabs of a group and removes the group itself. */
     fun closeGroup(groupId: String) {
         val ids = tabs.filter { it.groupId == groupId }.map { it.id }
@@ -639,6 +699,7 @@ class TabManager(private val activity: Activity) {
     private fun detachAndDestroy(tab: BrowserTab) {
         previews.remove(tab.id)
         pendingSslHandlers.remove(tab.id)?.cancel()
+        pendingSslWarnings.remove(tab.id)
         if (sslWarning?.tabId == tab.id) sslWarning = null
         (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
         runCatching {
@@ -675,6 +736,7 @@ class TabManager(private val activity: Activity) {
             sslWarning = null
             pendingSslHandlers.remove(tab.id)?.cancel()
         }
+        pendingSslWarnings.remove(tab.id)
         tab.isNewTabPage = false
         tab.title = ""
         tab.url = url
@@ -1184,14 +1246,25 @@ class TabManager(private val activity: Activity) {
                     failedHost == pageHost ||
                     failedHost.endsWith(".$pageHost") ||
                     pageHost.endsWith(".$failedHost")
-                if (!sameHost || tab.id != activeTabId) {
+                // Like Chrome, the warning belongs to its tab: if that tab is not active right now
+                // it is queued and shown as soon as the user switches to it, instead of being
+                // cancelled silently (which left the site blocked with no "continue" option).
+                if (!sameHost) {
                     handler.cancel()
+                    return
+                }
+                val host = failedHost.ifEmpty { pageHost }
+                if (tab.id != activeTabId) {
+                    pendingSslHandlers.remove(tab.id)?.cancel()
+                    pendingSslHandlers[tab.id] = handler
+                    pendingSslWarnings[tab.id] = host
                     return
                 }
                 pendingSslHandlers.remove(tab.id)?.cancel()
                 pendingSslHandlers[tab.id] = handler
+                pendingSslWarnings.remove(tab.id)
                 pageError = null
-                sslWarning = SslWarning(tab.id, failedHost.ifEmpty { pageHost })
+                sslWarning = SslWarning(tab.id, host)
             }
         }
 
@@ -1231,6 +1304,9 @@ class TabManager(private val activity: Activity) {
             }
         }
 
+        // Lets the save-media feature fetch blob: URLs from the page (they only exist inside
+        // the page's own JS context). The bridge exposes a single receive method.
+        runCatching { webView.addJavascriptInterface(KavehJsBridge(), "KavehBridge") }
         webView.setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
             // A download started from an incognito page must not write a cookie header, a file
             // in shared storage or a DownloadManager record tied to the user's identity.
@@ -1352,13 +1428,32 @@ class TabManager(private val activity: Activity) {
         contentDisposition: String? = null,
         mimetype: String? = null,
         userAgent: String = defaultUserAgent,
+        referer: String? = null,
     ) {
         if (activeTab?.isPrivate == true) {
             toast(tr("در حالت ناشناس دانلود ذخیره نمی‌شود.", "Downloads are not saved in private mode."))
             return
         }
-        if (url.startsWith("data:") || url.startsWith("blob:")) {
-            toast(tr("این نوع دانلود پشتیبانی نمی‌شود.", "This type of download is not supported."))
+        if (url.startsWith("blob:", ignoreCase = true)) {
+            val ext = MediaDownloader.extensionForMime(mimetype)
+            val name = safeName(URLUtil.guessFileName(url, contentDisposition, mimetype), "kaveh-file$ext")
+            downloadBlobFromPage(url, name, mimetype.orEmpty())
+            return
+        }
+        if (url.startsWith("data:", ignoreCase = true)) {
+            val meta = url.substringAfter("data:").substringBefore(',').substringBefore(';')
+            val mime = meta.ifBlank { mimetype.orEmpty() }
+            val name = safeName(
+                URLUtil.guessFileName(url, contentDisposition, mimetype),
+                "kaveh-file" + MediaDownloader.extensionForMime(mime),
+            )
+            val out = MediaDownloader.uniqueFile(downloadDir(), name)
+            if (MediaDownloader.saveDataUrl(url, out)) {
+                registerLocalDownload(out, mime.ifBlank { MediaDownloader.mimeForKind("video", out.name) })
+                toast(tr("ذخیره شد: ${out.name}", "Saved: ${out.name}"))
+            } else {
+                toast(tr("ذخیرهٔ این فایل ممکن نشد.", "Could not save this file."))
+            }
             return
         }
         runCatching {
@@ -1366,6 +1461,7 @@ class TabManager(private val activity: Activity) {
             val request = DownloadManager.Request(Uri.parse(url)).apply {
                 setMimeType(mimetype)
                 addRequestHeader("User-Agent", userAgent)
+                if (!referer.isNullOrBlank()) addRequestHeader("Referer", referer)
                 val cookie = CookieManager.getInstance().getCookie(url)
                 if (!cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
                 setTitle(fileName)
@@ -1389,6 +1485,187 @@ class TabManager(private val activity: Activity) {
             toast(tr("شروع دانلود ممکن نشد.", "Could not start the download."))
         }
     }
+
+    // ------------------------------------------------------------------ media download (no button on page)
+
+    /** Scans the active page for playable media and opens the chooser sheet. */
+    fun findMedia() {
+        val tab = activeTab ?: return
+        if (tab.isPrivate) {
+            toast(tr("در حالت ناشناس دانلود ذخیره نمی‌شود.", "Downloads are not saved in private mode."))
+            return
+        }
+        if (tab.isNewTabPage) {
+            toast(tr("در این صفحه رسانه‌ای برای دانلود پیدا نشد.", "No downloadable media found on this page."))
+            return
+        }
+        mediaCandidates = emptyList()
+        mediaScanning = true
+        showMediaPicker = true
+        runCatching {
+            tab.webView.evaluateJavascript(MediaDownloader.SCAN_SCRIPT) { result ->
+                val raw = runCatching { JSONTokener(result).nextValue() as? String }
+                    .getOrNull() ?: result.orEmpty()
+                mediaCandidates = MediaDownloader.parseCandidates(raw)
+                mediaScanning = false
+            }
+        }.onFailure {
+            mediaCandidates = emptyList()
+            mediaScanning = false
+        }
+    }
+
+    fun closeMediaPicker() {
+        showMediaPicker = false
+    }
+
+    /** Saves one chosen media item: direct files via DownloadManager, HLS via segment fetch. */
+    fun downloadCandidate(candidate: MediaDownloader.Candidate) {
+        val tab = activeTab
+        if (tab == null || tab.isPrivate) {
+            toast(tr("در حالت ناشناس دانلود ذخیره نمی‌شود.", "Downloads are not saved in private mode."))
+            return
+        }
+        val url = candidate.url
+        if (url.startsWith("data:", ignoreCase = true) || url.startsWith("blob:", ignoreCase = true)) {
+            downloadUrl(url, mimetype = null)
+            return
+        }
+        val lower = url.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
+        val isHls = candidate.kind == "hls" || lower.endsWith(".m3u8")
+        if (!isHls) {
+            downloadUrl(url, referer = tab.url)
+            return
+        }
+        if (mediaDownloadingLabel != null) {
+            toast(tr("یک دانلود دیگر در حال انجام است.", "Another download is already in progress."))
+            return
+        }
+        val pageUrl = tab.url
+        val name = MediaDownloader.fileNameFor(url, "hls", candidate.label, ".ts")
+        mediaDownloadingLabel = candidate.label.ifBlank { name }
+        mediaDownloadProgressText = tr("در حال آماده‌سازی…", "Preparing…")
+        val userAgent = tab.webView.settings.userAgentString ?: defaultUserAgent
+        val cookie = CookieManager.getInstance().getCookie(url)
+        MediaDownloader.downloadHls(
+            playlistUrl = url,
+            pageUrl = pageUrl,
+            userAgent = userAgent,
+            cookie = cookie,
+            dir = downloadDir(),
+            preferredName = name,
+            onProgress = { done, total ->
+                mediaDownloadProgressText = tr("بخش $done از $total", "Segment $done of $total")
+            },
+            onDone = { file, error ->
+                mediaDownloadingLabel = null
+                mediaDownloadProgressText = ""
+                when {
+                    file != null -> {
+                        registerLocalDownload(file, MediaDownloader.mimeForKind("video", file.name))
+                        toast(tr("ذخیره شد: ${file.name}", "Saved: ${file.name}"))
+                    }
+                    error == "encrypted" -> toast(
+                        tr(
+                            "این ویدیو رمزنگاری‌شده (AES) است و دانلود مستقیم ندارد.",
+                            "This video is encrypted (AES) and cannot be downloaded directly.",
+                        ),
+                    )
+                    error == "empty" -> toast(
+                        tr("این پخش‌کننده بخش قابل دانلودی ندارد.", "This playlist has no downloadable segments."),
+                    )
+                    else -> toast(tr("دانلود این رسانه ممکن نشد.", "Could not download this media."))
+                }
+            },
+        )
+    }
+
+    /** Runs in the page context to fetch a blob: URL and send its bytes back to Kaveh. */
+    private fun downloadBlobFromPage(url: String, name: String, mime: String) {
+        val wv = activeTab?.webView
+        if (wv == null) {
+            toast(tr("ذخیرهٔ این فایل ممکن نشد.", "Could not save this file."))
+            return
+        }
+        val requestId = "blob-${System.currentTimeMillis()}-${++blobCounter}"
+        pendingBlobs[requestId] = name to mime
+        val urlJson = JSONObject.quote(url)
+        val idJson = JSONObject.quote(requestId)
+        val js = """
+(function(){
+  function fail(){ try { KavehBridge.onBlobData($idJson, ''); } catch (e) {} }
+  try {
+    fetch($urlJson).then(function(r){ return r.blob(); }).then(function(b){
+      var fr = new FileReader();
+      fr.onload = function(){
+        try {
+          var s = String(fr.result || '');
+          var i = s.indexOf(',');
+          KavehBridge.onBlobData($idJson, i >= 0 ? s.substring(i + 1) : '');
+        } catch (e) { fail(); }
+      };
+      fr.onerror = fail;
+      fr.readAsDataURL(b);
+    }).catch(fail);
+  } catch (e) { fail(); }
+})()
+"""
+        runCatching { wv.evaluateJavascript(js, null) }.onFailure {
+            pendingBlobs.remove(requestId)
+            toast(tr("ذخیرهٔ این فایل ممکن نشد.", "Could not save this file."))
+        }
+    }
+
+    /** Bridge exposed to pages as window.KavehBridge; receives fetched blob bytes. */
+    inner class KavehJsBridge {
+        @JavascriptInterface
+        fun onBlobData(requestId: String, base64: String) {
+            val entry = synchronized(pendingBlobs) { pendingBlobs.remove(requestId) } ?: return
+            if (base64.isBlank()) {
+                Handler(Looper.getMainLooper()).post {
+                    toast(tr("ذخیرهٔ این فایل ممکن نشد.", "Could not save this file."))
+                }
+                return
+            }
+            val out = MediaDownloader.uniqueFile(downloadDir(), entry.first)
+            val ok = MediaDownloader.decodeBase64ToFile(base64, out)
+            val mime = entry.second.ifBlank { MediaDownloader.mimeForKind("video", out.name) }
+            Handler(Looper.getMainLooper()).post {
+                if (ok) {
+                    registerLocalDownload(out, mime)
+                    toast(tr("ذخیره شد: ${out.name}", "Saved: ${out.name}"))
+                } else {
+                    toast(tr("ذخیرهٔ این فایل ممکن نشد.", "Could not save this file."))
+                }
+            }
+        }
+    }
+
+    /** App-private Downloads folder for HLS/blob/data saves. */
+    private fun downloadDir(): File {
+        val base = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?: File(activity.filesDir, "downloads")
+        if (!base.exists()) base.mkdirs()
+        return base
+    }
+
+    /** Records a file saved directly by Kaveh (not by DownloadManager) in the downloads list. */
+    private fun registerLocalDownload(out: File, mime: String) {
+        App.store.addDownload(
+            DownloadItem(
+                id = -System.currentTimeMillis(),
+                fileName = out.name,
+                url = out.toURI().toString(),
+                mimeType = mime,
+                localPath = out.absolutePath,
+                sizeBytes = out.length(),
+                status = DownloadItem.STATUS_DONE,
+            ),
+        )
+    }
+
+    private fun safeName(name: String, fallback: String): String =
+        MediaDownloader.safeName(name, fallback)
 
     private fun toast(message: String) {
         Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()

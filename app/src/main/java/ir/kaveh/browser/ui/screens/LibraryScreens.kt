@@ -325,9 +325,21 @@ fun DownloadsScreen(nav: NavState) {
         }
     }
 
+    private fun localUri(item: DownloadItem): Uri? {
+        if (item.localPath.isBlank()) return null
+        return runCatching {
+            androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                java.io.File(item.localPath),
+            )
+        }.getOrNull()
+    }
+
     fun openFile(item: DownloadItem) {
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
-        val uri = runCatching { dm?.getUriForDownloadedFile(item.id) }.getOrNull()
+        val uri = if (item.id < 0) localUri(item) else runCatching { dm?.getUriForDownloadedFile(item.id) }.getOrNull()
+            ?: localUri(item)
         if (uri == null) {
             toast(tr("فایل روی دستگاه پیدا نشد", "The file was not found on this device"))
             return
@@ -343,7 +355,8 @@ fun DownloadsScreen(nav: NavState) {
 
     fun shareFile(item: DownloadItem) {
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
-        val uri = runCatching { dm?.getUriForDownloadedFile(item.id) }.getOrNull()
+        val uri = if (item.id < 0) localUri(item) else runCatching { dm?.getUriForDownloadedFile(item.id) }.getOrNull()
+            ?: localUri(item)
         if (uri == null) {
             toast(tr("فایل روی دستگاه پیدا نشد", "The file was not found on this device"))
             return
