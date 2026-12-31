@@ -1,0 +1,9 @@
+run: 52973995965 sha: 28bc9369796f0ff982f23062d14dd2c72a1f3898
+==== gradle-test.log ====
+ProxyParserTest > invalidJsonReturnsNull FAILED
+    java.lang.AssertionError at ProxyParserTest.kt:39
+> Task :app:testDebugUnitTest FAILED
+FAILURE: Build failed with an exception.
+* What went wrong:
+BUILD FAILED in 1m 3s
+==== gomobile.log ====
