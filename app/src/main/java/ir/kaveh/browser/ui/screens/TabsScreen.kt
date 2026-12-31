@@ -1070,7 +1070,7 @@ private fun TabCard(
     onMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(16.dp)
     val coloredHeader = active || groupColor != null
     val headerBg = when {
         active -> ChromeNavy
@@ -1092,15 +1092,15 @@ private fun TabCard(
         modifier = modifier
             .clip(shape)
             .background(Color.White)
-            .border(if (coloredHeader) 2.dp else 1.dp, borderColor, shape)
+            .border(if (coloredHeader) 1.5.dp else 1.dp, borderColor, shape)
             .combinedClickable(onClick = onOpen, onLongClick = onMenu),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(42.dp)
+                .height(34.dp)
                 .background(headerBg)
-                .padding(start = 8.dp, end = 4.dp),
+                .padding(start = 6.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TabFavicon(tab = tab, fg = headerFg)
@@ -1117,7 +1117,7 @@ private fun TabCard(
             Text(
                 text = title,
                 color = headerFg,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 fontFamily = kavehFontFamily(),
                 maxLines = 1,
@@ -1135,7 +1135,7 @@ private fun TabCard(
             }
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(24.dp)
                     .clip(CircleShape)
                     .clickable { onClose() },
                 contentAlignment = Alignment.Center,
@@ -1144,7 +1144,7 @@ private fun TabCard(
                     painter = painterResource(R.drawable.ic_kv_close),
                     contentDescription = tr("بستن تب", "Close tab"),
                     tint = if (coloredHeader) Color.White else TabsMuted,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(12.dp),
                 )
             }
         }
@@ -1152,10 +1152,10 @@ private fun TabCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(6.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .padding(4.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(NtpBackground)
-                .aspectRatio(0.72f),
+                .aspectRatio(0.95f),
         ) {
             when {
                 tab.isNewTabPage || tab.url.isBlank() -> MiniNtpPreview()
@@ -1360,7 +1360,7 @@ private fun GroupSection(
     onMenuTab: (BrowserTab) -> Unit,
 ) {
     val color = groupColor(group.colorIndex)
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(18.dp)
     val ink = TabsInk
     val muted = TabsMuted
     Column(
@@ -1368,8 +1368,8 @@ private fun GroupSection(
             .fillMaxWidth()
             .clip(shape)
             .background(color.copy(alpha = 0.13f))
-            .border(1.5.dp, color.copy(alpha = 0.5f), shape)
-            .padding(10.dp),
+            .border(1.dp, color.copy(alpha = 0.5f), shape)
+            .padding(7.dp),
     ) {
         // مثل کروم: سربرگ گروه (با نقطهٔ رنگی، نام و شمار تب‌ها) و زیر آن تب‌های گروه
         // در دو ستون کنار هم، نه یک ردیف افقی کوچک.
@@ -1378,19 +1378,19 @@ private fun GroupSection(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .combinedClickable(onClick = onOpenGroup)
-                .padding(vertical = 4.dp),
+                .padding(vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(13.dp)
+                    .size(11.dp)
                     .clip(CircleShape)
                     .background(color),
             )
-            Spacer(Modifier.width(9.dp))
+            Spacer(Modifier.width(7.dp))
             Text(
                 text = group.name,
-                fontSize = 15.sp,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = ink,
                 maxLines = 1,
@@ -1402,13 +1402,13 @@ private fun GroupSection(
                     "${JalaliDate.toPersianDigits(ordered.size.toString())} تب",
                     if (ordered.size == 1) "1 tab" else "${ordered.size} tabs",
                 ),
-                fontSize = 11.5.sp,
+                fontSize = 10.5.sp,
                 color = muted,
             )
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(2.dp))
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(26.dp)
                     .clip(CircleShape)
                     .combinedClickable(onClick = onGroupMenu),
                 contentAlignment = Alignment.Center,
@@ -1417,12 +1417,12 @@ private fun GroupSection(
                     painter = painterResource(R.drawable.ic_kv_menu),
                     contentDescription = tr("گزینه‌های گروه", "Group options"),
                     tint = ink,
-                    modifier = Modifier.size(17.dp),
+                    modifier = Modifier.size(14.dp),
                 )
             }
         }
         if (ordered.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(5.dp))
             TabGrid(
                 tabs = ordered,
                 manager = manager,

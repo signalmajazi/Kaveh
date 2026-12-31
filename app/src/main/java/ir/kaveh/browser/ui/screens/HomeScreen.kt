@@ -68,7 +68,7 @@ import ir.kaveh.browser.browser.TabManager
 import ir.kaveh.browser.ui.KavehScreen
 import ir.kaveh.browser.ui.NavState
 import ir.kaveh.browser.ui.components.GlassCard
-import ir.kaveh.browser.ui.components.KavehLogo
+
 import ir.kaveh.browser.ui.theme.ChromeLightPalette
 import ir.kaveh.browser.ui.theme.LocalKavehPalette
 import ir.kaveh.browser.ui.theme.kavehScreenBackground
@@ -144,9 +144,6 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
                                     verified = App.store.accountVerified,
                                     onClick = { nav.go(KavehScreen.SYNC) },
                                 )
-                                Spacer(Modifier.width(10.dp))
-                                // Kaveh brand mark.
-                                KavehLogo(size = 34.dp)
                                 Spacer(Modifier.weight(1f))
                                 // Small ads/tracker counter at the physical top-right; tap opens stats.
                                 AdBlockMiniButton(onClick = { nav.go(KavehScreen.AD_BLOCK_STATS) })

@@ -83,6 +83,16 @@ val SEARCH_ENGINES: List<SearchEngine>
         SearchEngine("yep", tr("یپ", "Yep"), "https://yep.com/web?q=%s", "https://yep.com"),
         SearchEngine("searx", tr("سیرکس", "SearXNG"), "https://searx.be/search?q=%s", "https://searx.be"),
         SearchEngine("mullvad", tr("لتا", "Leta"), "https://leta.mullvad.net/search?q=%s", "https://leta.mullvad.net"),
+        SearchEngine("aol", tr("ای‌او‌ال", "AOL"), "https://search.aol.com/aol/search?q=%s", "https://search.aol.com"),
+        SearchEngine("ask", tr("اسک", "Ask"), "https://www.ask.com/web?q=%s", "https://www.ask.com"),
+        SearchEngine("baidu", tr("بایدو", "Baidu"), "https://www.baidu.com/s?wd=%s", "https://www.baidu.com"),
+        SearchEngine("naver", tr("نیور", "Naver"), "https://search.naver.com/search.naver?query=%s", "https://search.naver.com"),
+        SearchEngine("presearch", tr("پری‌سرچ", "Presearch"), "https://presearch.com/search?q=%s", "https://presearch.com"),
+        SearchEngine("swisscows", tr("سوئیس‌کاوز", "Swisscows"), "https://swisscows.com/en/web?query=%s", "https://swisscows.com"),
+        SearchEngine("metager", tr("متاگر", "MetaGer"), "https://metager.org/meta/meta.ger3?eingabe=%s", "https://metager.org"),
+        SearchEngine("marginalia", tr("مارجینالیا", "Marginalia"), "https://search.marginalia.nu/search?query=%s", "https://search.marginalia.nu"),
+        SearchEngine("perplexity", tr("پرپلکسیتی", "Perplexity"), "https://www.perplexity.ai/search?q=%s", "https://www.perplexity.ai"),
+        SearchEngine("you", tr("یو", "You.com"), "https://you.com/search?q=%s", "https://you.com"),
     )
 
 /**

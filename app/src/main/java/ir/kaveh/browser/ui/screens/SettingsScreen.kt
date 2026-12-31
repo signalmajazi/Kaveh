@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +31,8 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -97,6 +100,7 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
     val scroll = rememberScrollState()
 
     var addingEngine by remember { mutableStateOf(false) }
+    var engineOpen by remember { mutableStateOf(false) }
     var engineName by remember { mutableStateOf("") }
     var engineTemplate by remember { mutableStateOf("") }
     var engineError by remember { mutableStateOf<String?>(null) }
@@ -193,18 +197,89 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                     strong = true,
                     contentPadding = PaddingValues(6.dp),
                 ) {
-                    store.allEngines().forEach { engine ->
-                        EngineRow(
-                            engine = engine,
-                            selected = store.searchEngineId == engine.id,
-                            custom = engine.id.startsWith("custom-"),
-                            onSelect = { store.setSearchEngine(engine.id) },
-                            onDelete = if (engine.id.startsWith("custom-")) {
-                                { store.removeCustomSearchEngine(engine.id) }
+                    // مثل کروم: فقط موتور فعلی دیده می‌شود و با زدن روی آن لیست موتورها باز می‌شود.
+                    val currentEngine = store.allEngines().firstOrNull { it.id == store.searchEngineId }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                engineOpen = !engineOpen
+                                if (!engineOpen) {
+                                    addingEngine = false
+                                    engineError = null
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(p.accent.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = currentEngine?.name?.trim()?.take(1)?.ifEmpty { "?" } ?: "?",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = p.accent,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = currentEngine?.name ?: tr("انتخاب موتور", "Choose engine"),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = p.text,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = tr("موتور جست‌وجوی فعلی", "Current search engine"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.textMuted,
+                            )
+                        }
+                        Icon(
+                            imageVector = if (engineOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = if (engineOpen) {
+                                tr("بستن فهرست", "Close list")
                             } else {
-                                null
+                                tr("باز کردن فهرست", "Open list")
                             },
+                            tint = p.textMuted,
+                            modifier = Modifier.size(24.dp),
                         )
+                    }
+                    if (engineOpen) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 300.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 4.dp)
+                                .padding(bottom = 4.dp),
+                        ) {
+                            store.allEngines().forEach { engine ->
+                                EngineRow(
+                                    engine = engine,
+                                    selected = store.searchEngineId == engine.id,
+                                    custom = engine.id.startsWith("custom-"),
+                                    onSelect = {
+                                        store.setSearchEngine(engine.id)
+                                        engineOpen = false
+                                    },
+                                    onDelete = if (engine.id.startsWith("custom-")) {
+                                        { store.removeCustomSearchEngine(engine.id) }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
+                        }
                     }
                     Row(
                         modifier = Modifier

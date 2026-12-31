@@ -113,7 +113,7 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
         if (current != null) openTab(current) else newTabInGroup()
     }
 
-    val sheetShape = RoundedCornerShape(28.dp)
+    val sheetShape = RoundedCornerShape(22.dp)
     val sheetBg = p.bgBase
     val cardBg = p.glassStrong
 
@@ -127,7 +127,7 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 10.dp, vertical = 12.dp)
+                .padding(horizontal = 6.dp, vertical = 8.dp)
                 .clip(sheetShape)
                 .background(sheetBg)
                 .border(1.dp, p.border, sheetShape),
@@ -151,7 +151,7 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // فلش سمت راست: رفتن به تب فعال گروه
@@ -197,19 +197,19 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 12.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(15.dp)
+                        .size(11.dp)
                         .clip(CircleShape)
                         .background(color),
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(7.dp))
                 Text(
                     text = group.name,
-                    style = MaterialTheme.typography.titleLarge,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = p.text,
                     maxLines = 1,
@@ -222,14 +222,14 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
                         "${JalaliDate.toPersianDigits(count.toString())} تب",
                         if (count == 1) "1 tab" else "$count tabs",
                     ),
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     color = p.textMuted,
                 )
             }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 12.dp)
                     .height(1.dp)
                     .background(p.border),
             )
@@ -246,7 +246,7 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
                     .fillMaxWidth()
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
                 if (ordered.isEmpty()) {
                     GlassCard(modifier = Modifier.fillMaxWidth(), radius = 20.dp) {
@@ -260,11 +260,11 @@ fun GroupScreen(nav: NavState, tabs: TabManager) {
                         )
                     }
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ordered.chunked(2).forEach { row ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 row.forEach { (tab, _) ->
                                     GroupTabCard(
@@ -367,7 +367,7 @@ private fun GroupSheetButton(
 ) {
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(36.dp)
             .clip(CircleShape)
             .combinedClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -389,7 +389,7 @@ private fun GroupTabCard(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalKavehPalette.current
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(14.dp)
     val image = remember(preview) { preview?.asImageBitmap() }
     val title = tab.title.ifBlank {
         if (tab.isNewTabPage || tab.url.isBlank()) {
@@ -409,24 +409,24 @@ private fun GroupTabCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
-                .padding(start = 10.dp, end = 6.dp),
+                .height(36.dp)
+                .padding(start = 6.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TabFavicon(tab = tab, fg = p.textMuted, size = 24.dp)
-            Spacer(Modifier.width(8.dp))
+            TabFavicon(tab = tab, fg = p.textMuted, size = 18.dp)
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = title,
                 color = p.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(26.dp)
                     .clip(CircleShape)
                     .combinedClickable(onClick = onClose),
                 contentAlignment = Alignment.Center,
@@ -435,7 +435,7 @@ private fun GroupTabCard(
                     painter = painterResource(R.drawable.ic_kv_close),
                     contentDescription = tr("بستن تب", "Close tab"),
                     tint = p.textMuted,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(12.dp),
                 )
             }
         }
@@ -443,10 +443,10 @@ private fun GroupTabCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 6.dp, end = 6.dp, bottom = 6.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .padding(start = 4.dp, end = 4.dp, bottom = 4.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .background(if (p.dark) p.glass else Color(0xFFF1F3F4))
-                .aspectRatio(0.8f),
+                .aspectRatio(0.95f),
         ) {
             when {
                 image != null -> Image(
