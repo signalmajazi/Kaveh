@@ -673,7 +673,7 @@ fun ChromeStartPage(
             // -------------------------------------------------------- popular sites / quick actions
             if (!isPrivate) {
                 QuickActionsRow(
-                    onPopular = { nav.go(KavehScreen.POPULAR_SITES) },
+                    onPopular = { nav.go(KavehScreen.USER_SITES) },
                     onBookmarks = { nav.go(KavehScreen.BOOKMARKS) },
                     onHistory = { nav.go(KavehScreen.HISTORY) },
                 )
@@ -746,8 +746,8 @@ private fun QuickActionsRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         QuickActionChip(
-            icon = Icons.Outlined.Public,
-            label = tr("سایت‌های محبوب", "Popular sites"),
+            icon = Icons.Outlined.Bookmarks,
+            label = tr("سایت‌های من", "My sites"),
             onClick = onPopular,
             modifier = Modifier.weight(1f),
         )

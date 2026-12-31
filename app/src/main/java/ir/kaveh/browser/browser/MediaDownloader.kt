@@ -152,7 +152,8 @@ object MediaDownloader {
     }.getOrDefault(false)
 
     private fun open(url: String, pageUrl: String, userAgent: String, cookie: String?): HttpURLConnection {
-        val c = (URL(url).openConnection() as HttpURLConnection)
+        val proxy = ir.kaveh.browser.browser.ProxyController.javaProxy()
+        val c = (if (proxy != null) URL(url).openConnection(proxy) else URL(url).openConnection()) as HttpURLConnection
         c.instanceFollowRedirects = true
         c.connectTimeout = 20000
         c.readTimeout = 30000

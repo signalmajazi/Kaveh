@@ -51,6 +51,7 @@ import org.json.JSONTokener
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -1458,6 +1459,13 @@ class TabManager(private val activity: Activity) {
         }
         runCatching {
             val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
+            // DownloadManager cannot be routed through the loopback Xray inbound, so while
+            // protection is on we never use it: the request would go out directly and leak.
+            // Instead, fetch through the local proxy and save into Kaveh's own Downloads folder.
+            if (ir.kaveh.browser.browser.ProxyController.isProxied()) {
+                downloadThroughLocalProxy(url, fileName, mimetype, userAgent, referer)
+                return
+            }
             val request = DownloadManager.Request(Uri.parse(url)).apply {
                 setMimeType(mimetype)
                 addRequestHeader("User-Agent", userAgent)
@@ -1647,6 +1655,61 @@ class TabManager(private val activity: Activity) {
             ?: File(activity.filesDir, "downloads")
         if (!base.exists()) base.mkdirs()
         return base
+    }
+
+    /**
+     * Saves [url] through the loopback Xray proxy without DownloadManager, because
+     * DownloadManager bypasses WebView's proxy override. Keeps downloads fail-closed.
+     */
+    private fun downloadThroughLocalProxy(
+        url: String,
+        fileName: String,
+        mimetype: String?,
+        userAgent: String,
+        referer: String?,
+    ) {
+        toast(tr("دانلود از پروکسی کاوه شروع شد…", "Download started through Kaveh proxy…"))
+        Thread {
+            val main = Handler(Looper.getMainLooper())
+            val result = runCatching {
+                val proxy = ir.kaveh.browser.browser.ProxyController.javaProxy()
+                    ?: throw IllegalStateException("no_proxy")
+                val c = URL(url).openConnection(proxy) as java.net.HttpURLConnection
+                c.instanceFollowRedirects = true
+                c.connectTimeout = 20000
+                c.readTimeout = 60000
+                c.setRequestProperty("User-Agent", userAgent)
+                if (!referer.isNullOrBlank()) c.setRequestProperty("Referer", referer)
+                val cookie = CookieManager.getInstance().getCookie(url)
+                if (!cookie.isNullOrBlank()) c.setRequestProperty("Cookie", cookie)
+                if (c.responseCode !in 200..299) {
+                    c.disconnect()
+                    throw IllegalStateException("HTTP ${c.responseCode}")
+                }
+                val out = MediaDownloader.uniqueFile(downloadDir(), safeName(fileName, "kaveh-download"))
+                c.inputStream.use { input ->
+                    FileOutputStream(out).use { fos ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            fos.write(buf, 0, n)
+                        }
+                    }
+                }
+                c.disconnect()
+                out
+            }
+            val out = result.getOrNull()
+            main.post {
+                if (out != null) {
+                    registerLocalDownload(out, mimetype ?: MediaDownloader.mimeForKind("video", out.name))
+                    toast(tr("ذخیره شد: ${out.name}", "Saved: ${out.name}"))
+                } else {
+                    toast(tr("دانلود از پروکسی ناموفق بود.", "Download through the proxy failed."))
+                }
+            }
+        }.start()
     }
 
     /** Records a file saved directly by Kaveh (not by DownloadManager) in the downloads list. */

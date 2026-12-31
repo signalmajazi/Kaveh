@@ -89,7 +89,7 @@ object LinkPreviewFetcher {
             try {
                 val parsed = URL(url)
                 val host = parsed.host.orEmpty()
-                connection = (parsed.openConnection() as HttpURLConnection).apply {
+                connection = (if (ir.kaveh.browser.browser.ProxyController.javaProxy() != null) parsed.openConnection(ir.kaveh.browser.browser.ProxyController.javaProxy()) else parsed.openConnection() as HttpURLConnection).let { it as HttpURLConnection }.apply {
                     connectTimeout = 6000
                     readTimeout = 6000
                     instanceFollowRedirects = true
@@ -212,6 +212,7 @@ fun LinkMenuSheet(
     var preview by remember(target) { mutableStateOf<LinkPreview?>(null) }
     var previewLoading by remember(target) { mutableStateOf(false) }
     var previewError by remember(target) { mutableStateOf<String?>(null) }
+    var qrUrl by remember(target) { mutableStateOf<String?>(null) }
 
     BackHandler { onDismiss() }
 
@@ -361,6 +362,9 @@ fun LinkMenuSheet(
         onDismiss()
         tabs.dismissLinkMenu()
         share(url)
+    }
+    actions += LinkAction(R.drawable.ic_kv_grid, tr("ساخت QR", "QR code")) {
+        qrUrl = url
     }
     actions += LinkAction(R.drawable.ic_kv_external, tr("باز کردن با برنامهٔ دیگر", "Open with another app")) {
         onDismiss()
@@ -554,6 +558,15 @@ fun LinkMenuSheet(
                 Spacer(Modifier.height(2.dp))
             }
         }
+    }
+
+    qrUrl?.let { payload ->
+        QrShareDialog(
+            title = tr("کد QR پیوند", "Link QR code"),
+            payload = payload,
+            onDismiss = { qrUrl = null },
+            subtitle = host.ifBlank { payload },
+        )
     }
 }
 

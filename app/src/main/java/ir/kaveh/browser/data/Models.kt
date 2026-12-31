@@ -151,6 +151,59 @@ data class Highlight(
     val addedAt: Long = System.currentTimeMillis(),
 )
 
+/** A website the user saved under «سایت‌های من» with an optional category. */
+data class UserSite(
+    val id: String,
+    val title: String,
+    val url: String,
+    val category: String = "",
+    val colorIndex: Int = 0,
+    /** Starter entries that can be removed by the user like any other site. */
+    val builtIn: Boolean = false,
+)
+
+/** Three removable starter sites offered the first time «سایت‌های من» opens. */
+val DEFAULT_USER_SITES: List<UserSite>
+    get() = listOf(
+        UserSite("seed-bale", tr("بله", "Bale"), "https://bale.ai", tr("پیام‌رسان‌ها", "Messaging"), 4, true),
+        UserSite("seed-my-gov", tr("دولت من", "My Gov"), "https://my.gov.ir", tr("دولتی", "Government"), 0, true),
+        UserSite("seed-sanjesh", tr("سازمان سنجش", "Sanjesh"), "https://sanjesh.org", tr("آموزشی", "Education"), 2, true),
+    )
+
+/** Pure helpers for «سایت‌های من»: URL cleanup, default titles and tile colors. */
+object UserSites {
+
+    /** Normalizes what the user typed into a usable http(s) URL, or null if it is not a site. */
+    fun normalizeUrl(raw: String): String? {
+        var text = raw.trim()
+        if (text.isEmpty()) return null
+        if (!text.startsWith("http://", ignoreCase = true) &&
+            !text.startsWith("https://", ignoreCase = true)
+        ) {
+            text = "https://$text"
+        }
+        val uri = runCatching { java.net.URI(text) }.getOrNull() ?: return null
+        val host = uri.host?.trim().orEmpty()
+        if (host.isEmpty() || host.any { it.isWhitespace() }) return null
+        if (!host.contains('.') && host != "localhost") return null
+        return text
+    }
+
+    /** A tidy label for a site whose title was left empty. */
+    fun titleFromUrl(url: String): String {
+        val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty()
+        return host.removePrefix("www.").ifBlank { url }
+    }
+
+    /** Stable color index for a site, so the same site always gets the same tile color. */
+    fun colorFor(url: String): Int {
+        val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty().lowercase()
+        var hash = 7
+        for (c in host) hash = hash * 31 + c.code
+        return Math.abs(hash) % 8
+    }
+}
+
 /** A tab saved inside a saved tab-group collection ("tab workshop"). */
 data class SavedTab(
     val title: String,

@@ -35,8 +35,8 @@ android {
         applicationId = "ir.kaveh.bor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "1.8.0"
+        versionCode = 22
+        versionName = "1.9.0"
 
         buildConfigField("String", "BILLING_BASE_URL", quoted(billingBaseUrl.trim()))
         buildConfigField("String", "AD_SLOT_ID", quoted(adSlotId.trim()))
@@ -107,6 +107,8 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment)
     implementation(libs.androidx.swiperefreshlayout)
+    implementation(libs.zxing.core)
+    implementation(libs.zxing.embedded)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)

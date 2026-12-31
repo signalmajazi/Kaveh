@@ -36,6 +36,8 @@ class BrowserStore(context: Context) {
     val bookmarks = mutableStateListOf<Bookmark>()
     val history = mutableStateListOf<HistoryEntry>()
     val quickLinks = mutableStateListOf<QuickLink>()
+    /** «سایت‌های من»: sites the user saved with an optional category (starter ones included). */
+    val userSites = mutableStateListOf<UserSite>()
     val recentSearches = mutableStateListOf<RecentSearch>()
     val downloads = mutableStateListOf<DownloadItem>()
     val readingList = mutableStateListOf<ReadingItem>()
@@ -125,25 +127,6 @@ class BrowserStore(context: Context) {
     private var pinSalt: String = prefs.getString(KEY_PIN_SALT, "") ?: ""
     private var pinHash: String = prefs.getString(KEY_PIN_HASH, "") ?: ""
 
-    // Hidden V2Ray/Xray server settings. Nothing here is shown in any menu; the hidden screen
-    // is opened only by double-tapping the footer text / triple-tapping its heart in Settings.
-    var hiddenProxyAddress by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_ADDR, "") ?: "")
-        private set
-    var hiddenProxyPort by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_PORT, "") ?: "")
-        private set
-    var hiddenProxyUuid by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_UUID, "") ?: "")
-        private set
-    var hiddenProxyProtocol by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_PROTO, "vless") ?: "vless")
-        private set
-    var hiddenProxyTransport by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_NET, "ws") ?: "ws")
-        private set
-    var hiddenProxyTls by mutableStateOf(prefs.getBoolean(KEY_HIDDEN_PROXY_TLS, true))
-        private set
-    var hiddenProxySni by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_SNI, "") ?: "")
-        private set
-    var hiddenProxyPath by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_PATH, "") ?: "")
-        private set
-
     init {
         loadProfiles()
         loadAll()
@@ -227,6 +210,7 @@ class BrowserStore(context: Context) {
         bookmarks.clear()
         history.clear()
         quickLinks.clear()
+        userSites.clear()
         recentSearches.clear()
         downloads.clear()
         readingList.clear()
@@ -261,14 +245,6 @@ class BrowserStore(context: Context) {
         linkMenuOpenInBackground = prefs.getBoolean(KEY_LINK_MENU_BACKGROUND, false)
         blockThirdPartyCookies = prefs.getBoolean(KEY_THIRD_PARTY_COOKIES, true)
         darkPages = prefs.getBoolean(KEY_DARK_PAGES, false)
-        hiddenProxyAddress = prefs.getString(KEY_HIDDEN_PROXY_ADDR, "") ?: ""
-        hiddenProxyPort = prefs.getString(KEY_HIDDEN_PROXY_PORT, "") ?: ""
-        hiddenProxyUuid = prefs.getString(KEY_HIDDEN_PROXY_UUID, "") ?: ""
-        hiddenProxyProtocol = prefs.getString(KEY_HIDDEN_PROXY_PROTO, "vless") ?: "vless"
-        hiddenProxyTransport = prefs.getString(KEY_HIDDEN_PROXY_NET, "ws") ?: "ws"
-        hiddenProxyTls = prefs.getBoolean(KEY_HIDDEN_PROXY_TLS, true)
-        hiddenProxySni = prefs.getString(KEY_HIDDEN_PROXY_SNI, "") ?: ""
-        hiddenProxyPath = prefs.getString(KEY_HIDDEN_PROXY_PATH, "") ?: ""
         pinSalt = prefs.getString(KEY_PIN_SALT, "") ?: ""
         pinHash = prefs.getString(KEY_PIN_HASH, "") ?: ""
         loadAll()
@@ -302,6 +278,18 @@ class BrowserStore(context: Context) {
                 )
             }
         })
+        root.put("userSites", JSONArray().also { arr ->
+            userSites.forEach {
+                arr.put(
+                    JSONObject()
+                        .put("id", it.id)
+                        .put("title", it.title)
+                        .put("url", it.url)
+                        .put("category", it.category)
+                        .put("colorIndex", it.colorIndex),
+                )
+            }
+        })
         root.put("readingList", JSONArray().also { arr ->
             readingList.forEach {
                 arr.put(JSONObject().put("title", it.title).put("url", it.url).put("addedAt", it.addedAt))
@@ -324,6 +312,7 @@ class BrowserStore(context: Context) {
         val restoredBookmarks = mutableListOf<Bookmark>()
         val restoredHistory = mutableListOf<HistoryEntry>()
         val restoredQuick = mutableListOf<QuickLink>()
+        val restoredSites = mutableListOf<UserSite>()
         val restoredReading = mutableListOf<ReadingItem>()
         val restoredSearches = mutableListOf<RecentSearch>()
         runCatching {
@@ -368,6 +357,25 @@ class BrowserStore(context: Context) {
             }
         }
         runCatching {
+            val arr = root.optJSONArray("userSites") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val url = o.optString("url")
+                if (url.isNotBlank()) {
+                    restoredSites.add(
+                        UserSite(
+                            o.optString("id").ifBlank { "site-restored-$i" },
+                            o.optString("title").ifBlank { UserSites.titleFromUrl(url) },
+                            url,
+                            o.optString("category").trim(),
+                            o.optInt("colorIndex", UserSites.colorFor(url)),
+                            false,
+                        ),
+                    )
+                }
+            }
+        }
+        runCatching {
             val arr = root.optJSONArray("readingList") ?: JSONArray()
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
@@ -390,13 +398,18 @@ class BrowserStore(context: Context) {
             }
         }
         if (restoredBookmarks.isEmpty() && restoredHistory.isEmpty() && restoredQuick.isEmpty() &&
-            restoredReading.isEmpty() && restoredSearches.isEmpty()
+            restoredSites.isEmpty() && restoredReading.isEmpty() && restoredSearches.isEmpty()
         ) {
             throw IllegalArgumentException(tr("فایل پشتیبان داده‌ای برای بازیابی ندارد.", "The backup file has no data to restore."))
         }
         bookmarks.clear(); bookmarks.addAll(restoredBookmarks)
         history.clear(); history.addAll(restoredHistory)
         quickLinks.clear(); quickLinks.addAll(restoredQuick)
+        // Older backups have no "userSites" key: keep the sites already saved on this device.
+        if (root.has("userSites")) {
+            userSites.clear()
+            userSites.addAll(restoredSites.take(MAX_USER_SITES))
+        }
         readingList.clear(); readingList.addAll(restoredReading)
         recentSearches.clear(); recentSearches.addAll(restoredSearches.take(MAX_RECENT_SEARCHES))
         runCatching {
@@ -410,8 +423,10 @@ class BrowserStore(context: Context) {
             }
             persistSiteRatings()
         }
-        persistBookmarks(); persistHistory(); persistQuickLinks(); persistReadingList(); persistRecentSearches()
-        return restoredBookmarks.size + restoredHistory.size + restoredQuick.size + restoredReading.size +
+        persistBookmarks(); persistHistory(); persistQuickLinks(); persistUserSites()
+        persistReadingList(); persistRecentSearches()
+        return restoredBookmarks.size + restoredHistory.size + restoredQuick.size +
+            (if (root.has("userSites")) restoredSites.size else 0) + restoredReading.size +
             restoredSearches.size
     }
 
@@ -532,40 +547,6 @@ class BrowserStore(context: Context) {
     fun updateDarkPages(value: Boolean) {
         darkPages = value
         prefs.edit().putBoolean(KEY_DARK_PAGES, value).apply()
-    }
-
-    /**
-     * Saves the hidden V2Ray/Xray server settings on this device. These values are only read
-     * by the hidden proxy screen and stay invisible in every menu, backup export and sync.
-     */
-    fun saveHiddenProxy(
-        address: String,
-        port: String,
-        uuid: String,
-        protocol: String,
-        transport: String,
-        tls: Boolean,
-        sni: String,
-        path: String,
-    ) {
-        hiddenProxyAddress = address.trim()
-        hiddenProxyPort = port.trim().filter { it.isDigit() }
-        hiddenProxyUuid = uuid.trim()
-        hiddenProxyProtocol = protocol
-        hiddenProxyTransport = transport
-        hiddenProxyTls = tls
-        hiddenProxySni = sni.trim()
-        hiddenProxyPath = path.trim()
-        prefs.edit()
-            .putString(KEY_HIDDEN_PROXY_ADDR, hiddenProxyAddress)
-            .putString(KEY_HIDDEN_PROXY_PORT, hiddenProxyPort)
-            .putString(KEY_HIDDEN_PROXY_UUID, hiddenProxyUuid)
-            .putString(KEY_HIDDEN_PROXY_PROTO, hiddenProxyProtocol)
-            .putString(KEY_HIDDEN_PROXY_NET, hiddenProxyTransport)
-            .putBoolean(KEY_HIDDEN_PROXY_TLS, hiddenProxyTls)
-            .putString(KEY_HIDDEN_PROXY_SNI, hiddenProxySni)
-            .putString(KEY_HIDDEN_PROXY_PATH, hiddenProxyPath)
-            .apply()
     }
 
     /** Switches the app language between Persian ("fa") and English ("en"). */
@@ -1037,6 +1018,53 @@ class BrowserStore(context: Context) {
         persistQuickLinks()
     }
 
+    // ---------------------------------------------------------------- «سایت‌های من» (user sites)
+
+    /** Categories the user has used, in first-use order. */
+    fun userSiteCategories(): List<String> =
+        userSites.map { it.category }.filter { it.isNotBlank() }.distinct()
+
+    /** Adds a site. Returns the new id, or null when the URL is invalid or already saved. */
+    fun addUserSite(title: String, url: String, category: String): String? {
+        val clean = UserSites.normalizeUrl(url) ?: return null
+        if (userSites.any { it.url.equals(clean, ignoreCase = true) }) return null
+        val id = "site-${System.currentTimeMillis()}-${userSites.size}"
+        userSites.add(
+            UserSite(
+                id = id,
+                title = title.trim().ifBlank { UserSites.titleFromUrl(clean) },
+                url = clean,
+                category = category.trim(),
+                colorIndex = UserSites.colorFor(clean),
+                builtIn = false,
+            ),
+        )
+        while (userSites.size > MAX_USER_SITES) userSites.removeAt(userSites.lastIndex)
+        persistUserSites()
+        return id
+    }
+
+    /** Edits a saved site (including the starter ones). Returns false when the URL is invalid. */
+    fun updateUserSite(id: String, title: String, url: String, category: String): Boolean {
+        val index = userSites.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        val clean = UserSites.normalizeUrl(url) ?: return false
+        val existing = userSites[index]
+        userSites[index] = existing.copy(
+            title = title.trim().ifBlank { UserSites.titleFromUrl(clean) },
+            url = clean,
+            category = category.trim(),
+        )
+        persistUserSites()
+        return true
+    }
+
+    /** Removes any site, starter ones included. Nothing is remembered as "deleted seed". */
+    fun removeUserSite(id: String) {
+        userSites.removeAll { it.id == id }
+        persistUserSites()
+    }
+
     // ---------------------------------------------------------------- recent searches
 
     /**
@@ -1146,6 +1174,34 @@ class BrowserStore(context: Context) {
                 }
                 prefs.edit().putBoolean(KEY_QUICK_LINKS_DEFAULTS_CLEARED, true).apply()
                 if (removed) persistQuickLinks()
+            }
+        }
+        runCatching {
+            val raw = prefs.getString(KEY_USER_SITES, null)
+            if (raw != null) {
+                val arr = JSONArray(raw)
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val url = o.optString("url")
+                    if (url.isNotBlank()) {
+                        userSites.add(
+                            UserSite(
+                                o.optString("id").ifBlank { "site-$i" },
+                                o.optString("title").ifBlank { UserSites.titleFromUrl(url) },
+                                url,
+                                o.optString("category").trim(),
+                                o.optInt("colorIndex", UserSites.colorFor(url)),
+                                o.optBoolean("builtIn", false),
+                            ),
+                        )
+                    }
+                }
+            }
+            // First run: offer three starter sites that the user can delete like any other.
+            if (!prefs.getBoolean(KEY_USER_SITES_SEEDED, false)) {
+                if (userSites.isEmpty()) userSites.addAll(DEFAULT_USER_SITES)
+                prefs.edit().putBoolean(KEY_USER_SITES_SEEDED, true).apply()
+                persistUserSites()
             }
         }
         runCatching {
@@ -1304,6 +1360,22 @@ class BrowserStore(context: Context) {
         prefs.edit().putString(KEY_QUICK_LINKS, arr.toString()).apply()
     }
 
+    private fun persistUserSites() {
+        val arr = JSONArray()
+        userSites.forEach {
+            arr.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("title", it.title)
+                    .put("url", it.url)
+                    .put("category", it.category)
+                    .put("colorIndex", it.colorIndex)
+                    .put("builtIn", it.builtIn),
+            )
+        }
+        prefs.edit().putString(KEY_USER_SITES, arr.toString()).apply()
+    }
+
     private fun persistRecentSearches() {
         val arr = JSONArray()
         recentSearches.forEach {
@@ -1369,6 +1441,8 @@ class BrowserStore(context: Context) {
         const val KEY_BOOKMARKS = "bookmarks_json"
         const val KEY_HISTORY = "history_json"
         const val KEY_QUICK_LINKS = "quick_links_json"
+        const val KEY_USER_SITES = "user_sites_json"
+        const val KEY_USER_SITES_SEEDED = "user_sites_seeded_v1"
         const val KEY_RECENT_SEARCHES = "recent_searches_json"
         const val KEY_QUICK_LINKS_DEFAULTS_CLEARED = "quick_links_defaults_cleared_v1"
         val LEGACY_DEFAULT_QUICK_LINK_IDS = setOf("q1", "q2", "q3", "q4", "q5", "q6")
@@ -1389,14 +1463,6 @@ class BrowserStore(context: Context) {
         const val KEY_LINK_MENU_BACKGROUND = "link_menu_background"
         const val KEY_THIRD_PARTY_COOKIES = "block_third_party_cookies"
         const val KEY_DARK_PAGES = "dark_pages"
-        const val KEY_HIDDEN_PROXY_ADDR = "hidden_proxy_addr"
-        const val KEY_HIDDEN_PROXY_PORT = "hidden_proxy_port"
-        const val KEY_HIDDEN_PROXY_UUID = "hidden_proxy_uuid"
-        const val KEY_HIDDEN_PROXY_PROTO = "hidden_proxy_proto"
-        const val KEY_HIDDEN_PROXY_NET = "hidden_proxy_net"
-        const val KEY_HIDDEN_PROXY_TLS = "hidden_proxy_tls"
-        const val KEY_HIDDEN_PROXY_SNI = "hidden_proxy_sni"
-        const val KEY_HIDDEN_PROXY_PATH = "hidden_proxy_path"
         const val KEY_LANGUAGE = "language"
         const val KEY_SHORTCUTS_COLLAPSED = "shortcuts_collapsed"
         const val KEY_HIGHLIGHT_URL = "highlight_url"
@@ -1423,6 +1489,7 @@ class BrowserStore(context: Context) {
         const val MAX_HISTORY = 300
         const val MAX_RECENT_SEARCHES = 20
         const val MAX_QUICK_LINKS = 30
+        const val MAX_USER_SITES = 200
         const val MAX_DOWNLOADS = 100
     }
 }

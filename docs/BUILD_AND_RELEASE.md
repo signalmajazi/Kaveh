@@ -29,9 +29,9 @@
 یک فایل واحد برای همهٔ معماری‌ها (arm64-v8a، armeabi-v7a، x86، x86_64) و اندروید ۸ (API 26) به بالا:
 
 - لینک ثابت بروزرسانی (همیشه آخرین نسخه): `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh.apk`
-- همین نسخه با نام نسخه‌دار: `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.8.0.apk` (محتوای هر دو فایل یکی است)
+- همین نسخه با نام نسخه‌دار: `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.9.0.apk` (محتوای هر دو فایل یکی است)
 - شاخهٔ `apk-release` (اورفن؛ فقط APK و README)
-- ساخته‌شده از آخرین کامیت شاخهٔ `main` (نسخهٔ 1.8.0، versionCode 21، کامیت `c2b0675`)
+- ساخته‌شده از آخرین کامیت شاخهٔ `main` (نسخهٔ 1.9.0، versionCode 22)
 - امضا: APK Signature Scheme v2، RSA-4096، گواهی `CN=ir.kaveh.bor, O=Kaveh, C=IR`
 - اثر انگشت SHA-256 گواهی: `39:CB:2D:50:7A:FE:3C:E1:75:6A:62:F5:84:BE:0E:C9:D6:E2:55:6B:08:58:4B:AC:68:C0:6C:65:54:10:A2:8D`
 - SHA-256 فایل APK: `7c77e7f64f32879049f531ea9594b3fe123867e3f341890eadb689b175d2bc5a`

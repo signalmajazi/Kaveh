@@ -48,5 +48,6 @@ object App {
         theme = ThemeRepository(context.applicationContext)
         entitlement = EntitlementRepository(context.applicationContext)
         parental = ParentalRepository(context.applicationContext)
+        runCatching { ir.kaveh.browser.proxy.XrayController.maybeAutoConnect(context.applicationContext) }
     }
 }

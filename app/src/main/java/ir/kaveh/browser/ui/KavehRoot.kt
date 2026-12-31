@@ -36,7 +36,6 @@ import ir.kaveh.browser.ui.screens.HiddenProxyScreen
 import ir.kaveh.browser.ui.screens.HomeScreen
 import ir.kaveh.browser.ui.screens.LockScreen
 import ir.kaveh.browser.ui.screens.ParentalScreen
-import ir.kaveh.browser.ui.screens.PopularSitesScreen
 import ir.kaveh.browser.ui.screens.ProfilesScreen
 import ir.kaveh.browser.ui.screens.ReadingListScreen
 import ir.kaveh.browser.ui.screens.SettingsScreen
@@ -65,7 +64,7 @@ enum class KavehScreen {
     SYNC,
     PROFILES,
     AD_BLOCK_STATS,
-    POPULAR_SITES,
+    USER_SITES,
     HIDDEN_PROXY,
 }
 
@@ -236,7 +235,7 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
                     KavehScreen.SYNC -> SyncScreen(nav = nav)
                     KavehScreen.PROFILES -> ProfilesScreen(nav = nav, tabs = tabs)
                     KavehScreen.AD_BLOCK_STATS -> AdBlockStatsScreen(nav = nav)
-                    KavehScreen.POPULAR_SITES -> PopularSitesScreen(nav = nav, tabs = tabs)
+                    KavehScreen.USER_SITES -> UserSitesScreen(nav = nav, tabs = tabs)
                     KavehScreen.HIDDEN_PROXY -> HiddenProxyScreen(nav = nav)
                 }
             }

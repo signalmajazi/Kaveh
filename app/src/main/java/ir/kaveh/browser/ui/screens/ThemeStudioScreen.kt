@@ -502,7 +502,8 @@ fun ThemeStudioScreen(nav: NavState) {
 
 /** Downloads an image from a web address into the app's private storage and returns its path. */
 private fun downloadBackground(context: Context, url: String): String? = runCatching {
-    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+    val proxy = ir.kaveh.browser.browser.ProxyController.javaProxy()
+    val connection = ((if (proxy != null) URL(url).openConnection(proxy) else URL(url).openConnection()) as HttpURLConnection).apply {
         connectTimeout = 15_000
         readTimeout = 20_000
         instanceFollowRedirects = true
