@@ -399,6 +399,65 @@ fun GroupOptionsDialog(
             },
         )
         Spacer(Modifier.height(10.dp))
+        val mergeTargets = tabs.groups.toList().filter { it.id != groupId }
+        if (mergeTargets.isNotEmpty()) {
+            Text(
+                text = tr("ادغام در گروه دیگر", "Merge into another group"),
+                style = MaterialTheme.typography.labelMedium,
+                color = p.textMuted,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+            Column(modifier = Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState())) {
+                mergeTargets.forEach { target ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                val sourceName = group.name
+                                if (tabs.mergeGroups(groupId, target.id)) {
+                                    Toast.makeText(
+                                        context,
+                                        tr(
+                                            "گروه «$sourceName» با «${target.name}» ادغام شد.",
+                                            "Group \"$sourceName\" was merged into \"${target.name}\".",
+                                        ),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                                onDismiss()
+                            }
+                            .padding(vertical = 8.dp, horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(groupColor(target.colorIndex)),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = target.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.text,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = tr(
+                                "${tabs.tabsInGroup(target.id).size} تب · ادغام",
+                                "${tabs.tabsInGroup(target.id).size} tabs · Merge",
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.accent,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
         Text(
             text = tr(
                 "با حذف گروه‌بندی، تب‌ها باز می‌مانند و از گروه خارج می‌شوند. «بستن گروه» همهٔ تب‌های داخل گروه را می‌بندد.",
