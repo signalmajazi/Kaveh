@@ -53,6 +53,9 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FindInPage
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SubdirectoryArrowLeft
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
@@ -571,6 +574,145 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         }
                     }
                 }
+
+                // Chrome-like SSL interstitial: the user can go back or explicitly continue
+                // (unsafe) instead of the page being blocked forever.
+                val ssl = tabs.sslWarning
+                if (ssl != null && ssl.tabId == tab?.id) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFF0B1F1C).copy(alpha = 0.32f))
+                            .padding(18.dp)
+                            .verticalScroll(rememberScrollState()),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        GlassCard(strong = true, modifier = Modifier.fillMaxWidth(), radius = 22.dp) {
+                            Text(
+                                text = tr("این اتصال امن نیست", "Your connection is not private"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = p.text,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            if (ssl.host.isNotBlank()) {
+                                Text(
+                                    text = ssl.host,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = p.accent,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                            }
+                            Text(
+                                text = tr(
+                                    "گواهی امنیتی این سایت معتبر نیست. ممکن است کسی در حال جعل اطلاعات باشد تا خود را به‌جای این سایت جا بزند. اگر ادامه دهید، اطلاعاتی که در این سایت وارد می‌کنید (مثل رمز یا پیام) ممکن است دیده شود.",
+                                    "This site’s security certificate is not valid. Someone may be impersonating the site to steal your information. If you continue, anything you enter here (such as passwords or messages) could be seen.",
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.textMuted,
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PillButton(
+                                    text = tr("بازگشت (توصیه‌شده)", "Back to safety (recommended)"),
+                                    onClick = { tabs.cancelSslWarning() },
+                                )
+                                PillButton(
+                                    text = tr("ادامه (ناامن)", "Continue (unsafe)"),
+                                    filled = false,
+                                    onClick = { tabs.proceedSslWarning() },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Chrome-style suggestion panel: drops down over the page while the address bar
+                // is being edited. First row is the direct action, followed by matching local
+                // recent searches, history, bookmarks and shortcuts. Nothing is sent to a server.
+                if (editing && address.isNotBlank()) {
+                    val engine = store.searchEngine()
+                    val historySnapshot = if (inPrivate) emptyList() else store.history.toList()
+                    val bookmarkSnapshot = if (inPrivate) emptyList() else store.bookmarks.toList()
+                    val quickSnapshot = if (inPrivate) emptyList() else store.quickLinks.toList()
+                    val recentSnapshot = if (inPrivate) emptyList() else store.recentSearches.toList()
+                    val suggestions = remember(
+                        address,
+                        engine,
+                        historySnapshot,
+                        bookmarkSnapshot,
+                        quickSnapshot,
+                        recentSnapshot,
+                    ) {
+                        ir.kaveh.browser.browser.SearchSuggestions.build(
+                            query = address,
+                            engine = engine,
+                            history = historySnapshot,
+                            bookmarks = bookmarkSnapshot,
+                            quickLinks = quickSnapshot,
+                            recentSearches = recentSnapshot,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color.White)
+                            .clickable(interactionSource = interaction, indication = null) {}
+                            .padding(bottom = 6.dp),
+                    ) {
+                        suggestions.forEachIndexed { index, item ->
+                            val icon = when (item.kind) {
+                                ir.kaveh.browser.browser.SuggestionKind.SEARCH -> Icons.Outlined.Search
+                                ir.kaveh.browser.browser.SuggestionKind.RECENT_SEARCH -> Icons.Outlined.Schedule
+                                ir.kaveh.browser.browser.SuggestionKind.HISTORY -> Icons.Outlined.History
+                                ir.kaveh.browser.browser.SuggestionKind.BOOKMARK -> Icons.Outlined.Star
+                                ir.kaveh.browser.browser.SuggestionKind.QUICK_LINK -> Icons.Outlined.Public
+                            }
+                            if (index > 0) {
+                                HorizontalDivider(color = Color(0xFFEDEFF2), thickness = 1.dp)
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        editing = false
+                                        focus.clearFocus()
+                                        address = item.url
+                                        tabs.navigate(item.url)
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (item.kind == ir.kaveh.browser.browser.SuggestionKind.SEARCH) p.accent else Color(0xFF5F6368),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.text,
+                                        color = Color(0xFF202124),
+                                        fontSize = 15.sp,
+                                        fontWeight = if (item.kind == ir.kaveh.browser.browser.SuggestionKind.SEARCH) FontWeight.SemiBold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (item.subtitle.isNotBlank()) {
+                                        Text(
+                                            text = item.subtitle,
+                                            color = Color(0xFF5F6368),
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // ---------------------------------------------------------------- bottom bar
@@ -612,7 +754,6 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                         tabs.newTab(
                             null,
                             isPrivate = owner?.isPrivate == true,
-                            groupId = if (owner?.isPrivate == true) null else owner?.groupId,
                         )
                         nav.replace(KavehScreen.BROWSER)
                     }) {
@@ -753,7 +894,6 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                                 tabs.newTab(
                                     null,
                                     isPrivate = inPrivate,
-                                    groupId = if (inPrivate) null else tabs.activeTab?.groupId,
                                 )
                             },
                         )

@@ -385,7 +385,7 @@ fun LinkMenuSheet(
         imageActions += LinkAction(R.drawable.ic_kv_open_new, tr("باز کردن تصویر", "Open image")) {
             onDismiss()
             tabs.dismissLinkMenu()
-            if (inPrivate) tabs.newTab(imageUrl, isPrivate = true) else tabs.newTab(imageUrl, groupId = tabs.activeTab?.groupId)
+            if (inPrivate) tabs.newTab(imageUrl, isPrivate = true) else tabs.newTab(imageUrl)
             goBrowser()
         }
     }

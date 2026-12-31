@@ -10,29 +10,13 @@ class GroupResolverTest {
     private val groups = listOf("g-1", "g-2")
 
     @Test
-    fun newTabOpenedFromGroupedActiveTabStaysInSameGroup() {
-        assertEquals(
-            "g-1",
-            GroupResolver.resolve(
-                isPrivate = false,
-                explicitGroupId = null,
-                hasParent = false,
-                parentGroupId = null,
-                activeGroupId = "g-1",
-                existingGroups = groups,
-            ),
-        )
-    }
-
-    @Test
-    fun newTabOpenedFromUngroupedTabStaysUngrouped() {
+    fun newTabWithGroupedTabActiveStaysUngrouped() {
         assertNull(
             GroupResolver.resolve(
                 isPrivate = false,
                 explicitGroupId = null,
                 hasParent = false,
                 parentGroupId = null,
-                activeGroupId = null,
                 existingGroups = groups,
             ),
         )
@@ -46,7 +30,6 @@ class GroupResolverTest {
                 explicitGroupId = "g-1",
                 hasParent = true,
                 parentGroupId = "g-1",
-                activeGroupId = "g-1",
                 existingGroups = groups,
             ),
         )
@@ -61,22 +44,33 @@ class GroupResolverTest {
                 explicitGroupId = "g-2",
                 hasParent = true,
                 parentGroupId = "g-1",
-                activeGroupId = "g-1",
                 existingGroups = groups,
             ),
         )
     }
 
     @Test
-    fun staleExplicitGroupFallsBackToActiveGroup() {
+    fun staleExplicitGroupFallsBackToParentGroup() {
         assertEquals(
-            "g-1",
+            "g-2",
+            GroupResolver.resolve(
+                isPrivate = false,
+                explicitGroupId = "g-removed",
+                hasParent = true,
+                parentGroupId = "g-2",
+                existingGroups = groups,
+            ),
+        )
+    }
+
+    @Test
+    fun staleExplicitGroupWithoutParentStaysUngrouped() {
+        assertNull(
             GroupResolver.resolve(
                 isPrivate = false,
                 explicitGroupId = "g-removed",
                 hasParent = false,
                 parentGroupId = null,
-                activeGroupId = "g-1",
                 existingGroups = groups,
             ),
         )
@@ -91,7 +85,6 @@ class GroupResolverTest {
                 explicitGroupId = null,
                 hasParent = true,
                 parentGroupId = "g-2",
-                activeGroupId = "g-1",
                 existingGroups = groups,
             ),
         )
@@ -105,21 +98,6 @@ class GroupResolverTest {
                 explicitGroupId = null,
                 hasParent = true,
                 parentGroupId = null,
-                activeGroupId = "g-1",
-                existingGroups = groups,
-            ),
-        )
-    }
-
-    @Test
-    fun removedActiveGroupIsIgnored() {
-        assertNull(
-            GroupResolver.resolve(
-                isPrivate = false,
-                explicitGroupId = null,
-                hasParent = false,
-                parentGroupId = null,
-                activeGroupId = "g-removed",
                 existingGroups = groups,
             ),
         )

@@ -98,15 +98,15 @@ fun HomeScreen(nav: NavState, tabs: TabManager) {
 
     fun openNewTab(isPrivate: Boolean) {
         tabs.capturePreview()
-        // New tabs stay inside the active tab's group (Chrome behaviour); private tabs never do.
-        val groupId = if (isPrivate) null else tabs.activeTab?.groupId
-        tabs.newTab(null, isPrivate = isPrivate, groupId = groupId)
+        // A brand-new tab is ungrouped (Chrome behaviour); only an explicit group action adds it.
+        tabs.newTab(null, isPrivate = isPrivate)
         nav.go(KavehScreen.BROWSER)
     }
 
     fun openInGroup(url: String) {
         tabs.capturePreview()
-        tabs.newTab(url, groupId = tabs.activeTab?.groupId)
+        // Sites opened from home/search stay ungrouped unless the user adds them to a group.
+        tabs.newTab(url)
         nav.go(KavehScreen.BROWSER)
     }
 

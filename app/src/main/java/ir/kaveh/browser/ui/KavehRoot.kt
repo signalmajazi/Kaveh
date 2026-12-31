@@ -157,7 +157,8 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
                 if (owner?.isPrivate == true) {
                     tabs.newTab(url, isPrivate = true)
                 } else {
-                    tabs.newTab(url, groupId = owner?.groupId)
+                    // External links open ungrouped unless the user explicitly adds them to a group.
+                    tabs.newTab(url)
                 }
             }
             if (nav.current != KavehScreen.BROWSER) nav.go(KavehScreen.BROWSER)

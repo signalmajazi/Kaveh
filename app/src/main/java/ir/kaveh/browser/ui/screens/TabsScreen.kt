@@ -182,9 +182,8 @@ private fun TabsScreenContent(nav: NavState, tabs: TabManager) {
 
     fun openNewTab(isPrivate: Boolean) {
         tabs.capturePreview()
-        // Like Chrome, a new tab opened from inside a group stays in that group.
-        val groupId = if (isPrivate) null else tabs.activeTab?.groupId
-        tabs.newTab(null, isPrivate = isPrivate, groupId = groupId)
+        // Like Chrome, a brand-new tab is ungrouped even when the active tab is in a group.
+        tabs.newTab(null, isPrivate = isPrivate)
         nav.replace(KavehScreen.BROWSER)
     }
 

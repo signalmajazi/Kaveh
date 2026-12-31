@@ -808,8 +808,6 @@ private fun KavehWordmark() {
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        KavehLogo(size = 62.dp)
-        Spacer(Modifier.height(8.dp))
         Text(
             text = tr("کاوه", "Kaveh"),
             style = TextStyle(

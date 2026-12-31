@@ -120,6 +120,20 @@ class TabManager(private val activity: Activity) {
 
     var pageError by mutableStateOf<String?>(null)
 
+    /**
+     * Chrome-like SSL interstitial: set when the active tab hits an invalid certificate for the
+     * main frame, so the user can go back or explicitly continue (unsafe). Null when no warning
+     * is showing. `null`/empty host means the warning has no host to display.
+     */
+    data class SslWarning(val tabId: String, val host: String)
+    var sslWarning by mutableStateOf<SslWarning?>(null)
+
+    /** Pending SSL handlers waiting for the user's decision, keyed by tab id. */
+    private val pendingSslHandlers = mutableMapOf<String, SslErrorHandler>()
+
+    /** Hosts the user chose to continue to during this session (cleared when app restarts). */
+    private val insecureHosts = mutableSetOf<String>()
+
     var blockedAds by mutableStateOf(0)
 
     /** Live private (incognito) tabs. Their cookies/storage are isolated and wiped on exit. */
@@ -221,15 +235,14 @@ class TabManager(private val activity: Activity) {
         val tab = BrowserTab(id, isPrivate, webView)
         val parent = parentId?.let { pid -> tabs.firstOrNull { it.id == pid } }
         // Private tabs never join a regular tab group, whichever caller passes one.
-        // مثل کروم/بریو: هر تب یا پیوند تازه که داخل یک گروه باز می‌شود، به‌طور خودکار
-        // عضو همان گروه است؛ اگر گروهی صریح داده نشده باشد از تب والد و در نهایت از تب
-        // فعال ارث می‌برد تا هیچ‌وقت بی‌دلیل تب بی‌گروه یا گروه تازه ساخته نشود.
+        // مثل کروم/بریو: تب تازه فقط وقتی عضو گروه می‌شود که صریحاً همان گروه درخواست شده باشد
+        // («افزودن تب به گروه جدید/موجود») یا زیر یک تب والدِ عضو گروه باز شده باشد. صرفِ فعال
+        // بودن یک تب در گروه، تب تازه را وارد آن گروه نمی‌کند تا سایت بی‌گروه، بی‌گروه بماند.
         val resolvedGroup = GroupResolver.resolve(
             isPrivate = isPrivate,
             explicitGroupId = groupId,
             hasParent = parent != null,
             parentGroupId = parent?.groupId,
-            activeGroupId = activeTab?.groupId,
             existingGroups = groups.map { it.id },
         )
         if (resolvedGroup != null) {
@@ -357,8 +370,39 @@ class TabManager(private val activity: Activity) {
         linkMenuTarget = null
     }
 
-    /** Opens [url] as a background tab (no tab switch) in the active tab's group, if any. */
-    fun openLinkInBackground(url: String, groupId: String? = activeTab?.groupId): BrowserTab {
+    /** User chose "continue (unsafe)" on the SSL interstitial: proceed and remember the host. */
+    fun proceedSslWarning() {
+        val warning = sslWarning ?: return
+        sslWarning = null
+        if (warning.host.isNotEmpty()) insecureHosts.add(warning.host)
+        pendingSslHandlers.remove(warning.tabId)?.proceed()
+        if (warning.tabId == activeTabId) pageError = null
+    }
+
+    /** User chose "go back / cancel" on the SSL interstitial: stop the load safely. */
+    fun cancelSslWarning() {
+        val warning = sslWarning ?: return
+        sslWarning = null
+        pendingSslHandlers.remove(warning.tabId)?.cancel()
+        val tab = tabs.firstOrNull { it.id == warning.tabId }
+        if (tab != null) {
+            // Chrome returns to the previous page; if there is none, show a safe blank page.
+            if (tab.webView.canGoBack()) {
+                tab.webView.goBack()
+            } else {
+                tab.isNewTabPage = true
+                tab.url = ""
+                tab.webView.loadUrl("about:blank")
+            }
+        }
+        if (warning.tabId == activeTabId) pageError = null
+    }
+
+    /**
+     * Opens [url] as a background tab (no tab switch). Ungrouped unless the caller passes an
+     * explicit [groupId]; the active tab's group is deliberately NOT inherited.
+     */
+    fun openLinkInBackground(url: String, groupId: String? = null): BrowserTab {
         val owner = activeTab
         // Private tabs stay isolated: background tabs opened from them are private too.
         return if (owner?.isPrivate == true) {
@@ -594,6 +638,8 @@ class TabManager(private val activity: Activity) {
 
     private fun detachAndDestroy(tab: BrowserTab) {
         previews.remove(tab.id)
+        pendingSslHandlers.remove(tab.id)?.cancel()
+        if (sslWarning?.tabId == tab.id) sslWarning = null
         (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
         runCatching {
             tab.webView.stopLoading()
@@ -625,6 +671,10 @@ class TabManager(private val activity: Activity) {
         if (tab.id != activeTabId) selectTab(tab.id)
         linkMenuTarget = null
         pageError = null
+        if (sslWarning?.tabId == tab.id) {
+            sslWarning = null
+            pendingSslHandlers.remove(tab.id)?.cancel()
+        }
         tab.isNewTabPage = false
         tab.title = ""
         tab.url = url
@@ -1039,6 +1089,9 @@ class TabManager(private val activity: Activity) {
                         pageError = tr("این نشانی توسط کنترل والدین مسدود شده است.", "This address is blocked by parental controls.")
                         return true
                     }
+                    // Track the pending main-frame URL so an SSL warning can tell the page's own
+                    // host apart from a third-party subresource.
+                    tab.url = target
                     return false
                 }
                 if (scheme == "about" || scheme == "data" || scheme == "javascript" ||
@@ -1116,10 +1169,29 @@ class TabManager(private val activity: Activity) {
             }
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
-                handler.cancel()
-                if (tab.id == activeTabId) {
-                    pageError = tr("گواهی امنیتی این سایت معتبر نیست؛ برای امنیت شما بارگذاری متوقف شد.", "This site’s security certificate is not valid; loading stopped for your safety.")
+                val failedHost = runCatching { Uri.parse(error.url).host }.getOrNull()
+                    ?.lowercase(Locale.ROOT).orEmpty()
+                val pageHost = runCatching { Uri.parse(tab.url).host }.getOrNull()
+                    ?.lowercase(Locale.ROOT).orEmpty()
+                // The user already chose to continue to this host in this session.
+                if (failedHost.isNotEmpty() && failedHost in insecureHosts) {
+                    handler.proceed()
+                    return
                 }
+                // Only the page's own host (main frame) triggers the Chrome-like warning; a bad
+                // certificate on a third-party subresource is just blocked silently, like Chrome.
+                val sameHost = pageHost.isEmpty() || failedHost.isEmpty() ||
+                    failedHost == pageHost ||
+                    failedHost.endsWith(".$pageHost") ||
+                    pageHost.endsWith(".$failedHost")
+                if (!sameHost || tab.id != activeTabId) {
+                    handler.cancel()
+                    return
+                }
+                pendingSslHandlers.remove(tab.id)?.cancel()
+                pendingSslHandlers[tab.id] = handler
+                pageError = null
+                sslWarning = SslWarning(tab.id, failedHost.ifEmpty { pageHost })
             }
         }
 

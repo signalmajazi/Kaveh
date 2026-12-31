@@ -2,7 +2,6 @@ package ir.kaveh.browser.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,8 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Lock
@@ -67,11 +64,6 @@ fun SyncScreen(nav: NavState) {
     var password by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    // Google-style account sign-in: email first, then a 6-digit verification code.
-    var emailInput by remember { mutableStateOf("") }
-    var codeInput by remember { mutableStateOf("") }
-    var sentCode by remember { mutableStateOf("") }
-    var accountError by remember { mutableStateOf<String?>(null) }
 
     val createLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -219,25 +211,11 @@ fun SyncScreen(nav: NavState) {
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 PillButton(
-                                    text = tr("همگام‌سازی الان", "Sync now"),
-                                    icon = Icons.Outlined.Sync,
-                                    onClick = {
-                                        store.touchAccountSync()
-                                        message = tr(
-                                            "داده‌های حساب روی دستگاه ذخیره شد؛ نسخهٔ پشتیبان رمزنگاری‌شده هم آماده است.",
-                                            "Account data was saved on this device; the encrypted backup is ready too.",
-                                        )
-                                    },
-                                )
-                                PillButton(
                                     text = tr("خروج از حساب", "Sign out"),
                                     filled = false,
                                     icon = Icons.Outlined.CloudOff,
                                     onClick = {
                                         store.signOutAccount()
-                                        codeInput = ""
-                                        sentCode = ""
-                                        accountError = null
                                         message = tr(
                                             "از حساب خارج شدید؛ ذخیره‌سازی برای حساب متوقف شد.",
                                             "Signed out; saving for the account is stopped.",
@@ -246,85 +224,9 @@ fun SyncScreen(nav: NavState) {
                                 )
                             }
                         }
-                        store.accountEmail.isNotBlank() -> {
-                            Text(
-                                text = tr("کد تأیید را وارد کنید", "Enter the verification code"),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = p.text,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = tr(
-                                    "کد ۶ رقمی برای ${store.accountEmail} فرستاده شد. کد در پیام زیر نمایش داده می‌شود تا وقتی سرور ایمیل هنوز متصل نشده هم ورود کامل شود.",
-                                    "A 6-digit code was sent to ${store.accountEmail}. It is shown below so sign-in still works before the email server is connected.",
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = p.textMuted,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            if (sentCode.isNotBlank()) {
-                                InfoNote(
-                                    text = tr("کد تأیید: $sentCode", "Verification code: $sentCode"),
-                                )
-                                Spacer(Modifier.height(8.dp))
-                            }
-                            KavehTextField(
-                                value = codeInput,
-                                onValueChange = {
-                                    codeInput = it.filter { ch -> ch.isDigit() }.take(6)
-                                    accountError = null
-                                },
-                                placeholder = tr("کد ۶ رقمی", "6-digit code"),
-                                modifier = Modifier.fillMaxWidth(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            )
-                            accountError?.let {
-                                Spacer(Modifier.height(6.dp))
-                                Text(text = it, style = MaterialTheme.typography.bodySmall, color = p.danger)
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                PillButton(
-                                    text = tr("تأیید کد", "Verify code"),
-                                    icon = Icons.Outlined.CheckCircle,
-                                    onClick = {
-                                        if (sentCode.isNotBlank() && codeInput == sentCode) {
-                                            store.updateAccountVerified(true)
-                                            codeInput = ""
-                                            accountError = null
-                                        } else {
-                                            accountError = tr("کد وارد‌شده درست نیست.", "The code is incorrect.")
-                                        }
-                                    },
-                                )
-                                PillButton(
-                                    text = tr("تغییر ایمیل", "Change email"),
-                                    filled = false,
-                                    icon = Icons.Outlined.Email,
-                                    onClick = {
-                                        store.signOutAccount()
-                                        emailInput = ""
-                                        codeInput = ""
-                                        sentCode = ""
-                                        accountError = null
-                                    },
-                                )
-                            }
-                            Text(
-                                text = tr("ارسال دوبارهٔ کد", "Resend code"),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = p.accent,
-                                modifier = Modifier
-                                    .padding(top = 10.dp)
-                                    .clickable {
-                                        sentCode = (100000..999999).random().toString()
-                                    },
-                            )
-                        }
                         else -> {
                             Text(
-                                text = tr("ورود با ایمیل", "Sign in with email"),
+                                text = tr("ورود با ایمیل فعلاً غیرفعال است", "Email sign-in is off for now"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = p.text,
@@ -332,43 +234,23 @@ fun SyncScreen(nav: NavState) {
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = tr(
-                                    "برای ذخیرهٔ خودکار جست‌وجوها، سایت‌های بازشده، تاریخچه و میان‌برها با ایمیل خود وارد شوید. تا وقتی وارد نشده‌اید این داده‌های مرور ذخیره نمی‌شوند؛ میان‌برها و بوکمارک‌هایی که خودتان دستی می‌سازید و تنظیمات برنامه همچنان ذخیره می‌شوند.",
-                                    "Sign in with your email so searches, visited sites, history and shortcuts are saved automatically. Until you sign in those browsing records are not kept; shortcuts/bookmarks you add by hand and the app's own settings are still saved.",
+                                    "سرور ایمیل و همگام‌سازی هنوز متصل نیست، پس کد تأیید ساختگی ساخته یا نمایش داده نمی‌شود و هیچ داده‌ای ارسال نمی‌شود. برای نگه‌داشتن داده‌ها از «پشتیبان رمزنگاری‌شده» در پایین همین صفحه استفاده کنید.",
+                                    "The email and sync server is not connected yet, so no made-up verification code is generated or shown and nothing is sent. Use the encrypted backup on this page to keep your data.",
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = p.textMuted,
                             )
-                            Spacer(Modifier.height(8.dp))
-                            KavehTextField(
-                                value = emailInput,
-                                onValueChange = {
-                                    emailInput = it.trim()
-                                    accountError = null
-                                },
-                                placeholder = tr("نشانی ایمیل", "Email address"),
-                                modifier = Modifier.fillMaxWidth(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            )
-                            accountError?.let {
-                                Spacer(Modifier.height(6.dp))
-                                Text(text = it, style = MaterialTheme.typography.bodySmall, color = p.danger)
+                            if (store.accountEmail.isNotBlank()) {
+                                Spacer(Modifier.height(8.dp))
+                                PillButton(
+                                    text = tr("پاک کردن ایمیل نیمه‌کاره", "Clear unfinished email"),
+                                    filled = false,
+                                    icon = Icons.Outlined.CloudOff,
+                                    onClick = {
+                                        store.signOutAccount()
+                                    },
+                                )
                             }
-                            Spacer(Modifier.height(10.dp))
-                            PillButton(
-                                text = tr("بعدی", "Next"),
-                                icon = Icons.Outlined.Email,
-                                onClick = {
-                                    val email = emailInput.trim()
-                                    if (email.contains("@") && email.substringAfter("@").contains(".")) {
-                                        store.updateAccountEmail(email)
-                                        sentCode = (100000..999999).random().toString()
-                                        codeInput = ""
-                                        accountError = null
-                                    } else {
-                                        accountError = tr("نشانی ایمیل معتبر وارد کنید.", "Enter a valid email address.")
-                                    }
-                                },
-                            )
                         }
                     }
                 }
