@@ -5,7 +5,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.view.ViewGroup
 import android.widget.Toast
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -505,7 +507,28 @@ private fun BrowserScreenContent(activity: Activity, nav: NavState, tabs: TabMan
                     } else {
                         key(liveTab.id) {
                             AndroidView(
-                                factory = { liveTab.webView },
+                                factory = { ctx ->
+                                    // مثل کروم: کشیدن صفحه به پایین در بالای سایت، صفحه را تازه می‌کند.
+                                    val swipe = SwipeRefreshLayout(ctx)
+                                    swipe.setColorSchemeColors(0xFF1A73E8.toInt())
+                                    val webView = liveTab.webView
+                                    (webView.parent as? ViewGroup)?.removeView(webView)
+                                    swipe.addView(
+                                        webView,
+                                        ViewGroup.LayoutParams(
+                                            ViewGroup.LayoutParams.MATCH_PARENT,
+                                            ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ),
+                                    )
+                                    swipe.setOnChildScrollUpCallback { _, _ ->
+                                        webView.scrollY > 0 || webView.canScrollVertically(-1)
+                                    }
+                                    swipe.setOnRefreshListener {
+                                        tabs.reload()
+                                        swipe.postDelayed({ swipe.isRefreshing = false }, 850L)
+                                    }
+                                    swipe
+                                },
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(Color.White),
@@ -1110,13 +1133,13 @@ private fun ChromeGroupStrip(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp)
-                .height(46.dp),
+                .height(40.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
         Box(
             modifier = Modifier
                 .padding(start = 6.dp, end = 4.dp)
-                .size(width = 10.dp, height = 30.dp)
+                .size(width = 8.dp, height = 24.dp)
                 .clip(RoundedCornerShape(50))
                 .background(tone),
         )
@@ -1124,11 +1147,11 @@ private fun ChromeGroupStrip(
             text = group.name,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = p.text,
+            color = tone,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .widthIn(max = 96.dp)
+                .widthIn(max = 90.dp)
                 .padding(end = 4.dp),
         )
         Box(
@@ -1149,7 +1172,7 @@ private fun ChromeGroupStrip(
             state = listState,
             modifier = Modifier
                 .weight(1f)
-                .height(46.dp),
+                .height(40.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(horizontal = 2.dp),

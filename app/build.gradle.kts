@@ -105,6 +105,7 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment)
+    implementation(libs.androidx.swiperefreshlayout)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)

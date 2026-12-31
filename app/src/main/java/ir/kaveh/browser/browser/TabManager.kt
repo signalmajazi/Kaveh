@@ -169,6 +169,14 @@ class TabManager(private val activity: Activity) {
     private var groupCounter = 0
     private val defaultUserAgent: String = WebSettings.getDefaultUserAgent(activity)
 
+    /**
+     * مثل «Request desktop site» کروم: UA دسکتاپ با همان نسخهٔ Chromium خود WebView (نه نسخهٔ
+     * قدیمی و ثابت) تا سایت‌هایی که نسخهٔ مرورگر را بررسی می‌کنند هم صفحهٔ دسکتاپ بدهند.
+     */
+    private val desktopUserAgent: String by lazy {
+        DesktopMode.userAgent(defaultUserAgent)
+    }
+
     val activeTab: BrowserTab?
         get() = tabs.firstOrNull { it.id == activeTabId }
 
@@ -654,7 +662,7 @@ class TabManager(private val activity: Activity) {
     @SuppressLint("SetJavaScriptEnabled")
     fun applyPagePolicy(webView: WebView, url: String) {
         val s = webView.settings
-        s.userAgentString = if (App.store.desktopMode) DESKTOP_UA else defaultUserAgent
+        s.userAgentString = if (App.store.desktopMode) desktopUserAgent else defaultUserAgent
         // Privacy: reject third-party cookies when the user enabled cross-site tracking protection.
         runCatching {
             CookieManager.getInstance()
@@ -959,12 +967,14 @@ class TabManager(private val activity: Activity) {
             setSupportZoom(true)
             mediaPlaybackRequiresUserGesture = true
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            javaScriptCanOpenWindowsAutomatically = false
+            // مثل کروم: پنجره‌های بازشده با لمس کاربر (مثل لینک‌های منو با target=_blank) مجازند،
+            // ولی پاپ‌آپ‌های خودکار بدون لمس در onCreateWindow مسدود می‌شوند.
+            javaScriptCanOpenWindowsAutomatically = true
             // مثل کروم: پیوندهای «باز شدن در پنجرهٔ جدید» به‌جای باز شدن در همین صفحه،
             // به‌صورت تب بعدی همان گروه باز می‌شوند (در onCreateWindow مدیریت می‌شود).
             setSupportMultipleWindows(true)
             cacheMode = WebSettings.LOAD_DEFAULT
-            userAgentString = defaultUserAgent
+            userAgentString = if (App.store.desktopMode) desktopUserAgent else defaultUserAgent
             // Privacy hardening: a browser renders remote pages, it never needs local files,
             // content-provider access, geolocation or form autofill stored inside WebView.
             allowFileAccess = false
@@ -1120,6 +1130,9 @@ class TabManager(private val activity: Activity) {
                 isUserGesture: Boolean,
                 resultMsg: Message,
             ): Boolean {
+                // مثل کروم: پاپ‌آپ خودکار بدون لمس کاربر مسدود است و فقط پنجرهٔ بازشده با لمس
+                // (لینک‌های منو، target=_blank یا window.open در کلیک) باز می‌شود.
+                if (!isUserGesture) return false
                 // مثل کروم: صفحه‌ای که در پنجرهٔ جدید باز می‌شود، به‌عنوان تب بعدی همان گروه
                 // (کنار تب‌های قبلی) باز می‌شود و در همان صفحه جای تب فعلی را نمی‌گیرد.
                 val owner = tabs.firstOrNull { it.webView === view } ?: return false
@@ -1157,6 +1170,20 @@ class TabManager(private val activity: Activity) {
         }
 
         wireLongPress(webView)
+        installDesktopDocumentScript(webView)
+    }
+
+    /**
+     * حالت دسکتاپ واقعی مثل کروم: فقط تغییر UA کافی نیست، چون سایت‌های واکنش‌گرا با
+     * `<meta name="viewport" content="width=device-width">` همچنان چیدمان موبایل می‌گیرند.
+     * این اسکریپت در شروع سند (پیش از اجرای اسکریپت‌های سایت) اجرا می‌شود و وقتی UA دسکتاپ است
+     * viewport را روی عرض دسکتاپ می‌گذارد و userAgentData.mobile را false می‌کند.
+     */
+    private fun installDesktopDocumentScript(webView: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        runCatching {
+            WebViewCompat.addDocumentStartJavaScript(webView, DESKTOP_VIEWPORT_SCRIPT, setOf("*"))
+        }
     }
 
     /**
@@ -1302,8 +1329,62 @@ class TabManager(private val activity: Activity) {
         private const val PROFILE_DELETE_RETRIES = 6
         private const val PROFILE_DELETE_RETRY_MS = 400L
 
-        private const val DESKTOP_UA =
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
-                "Chrome/126.0.0.0 Safari/537.36"
+        private const val DESKTOP_VIEWPORT_SCRIPT = """
+(function() {
+  try {
+    var ua = navigator.userAgent || '';
+    if (/Mobile|Android/i.test(ua)) return;
+    try {
+      if (navigator.userAgentData) {
+        Object.defineProperty(navigator.userAgentData, 'mobile', { get: function() { return false; } });
+        Object.defineProperty(navigator.userAgentData, 'platform', { get: function() { return 'Linux'; } });
+      }
+    } catch (e) {}
+    function applyViewport() {
+      var head = document.head;
+      if (!head) return;
+      var metas = head.querySelectorAll('meta[name="viewport"]');
+      for (var i = 0; i < metas.length; i++) {
+        if (metas[i].id !== 'kaveh-desktop-viewport') metas[i].setAttribute('name', 'kaveh-viewport');
+      }
+      var el = document.getElementById('kaveh-desktop-viewport');
+      if (!el) {
+        el = document.createElement('meta');
+        el.id = 'kaveh-desktop-viewport';
+        el.setAttribute('name', 'viewport');
+        head.appendChild(el);
+      }
+      if (el.getAttribute('content') !== 'width=980') el.setAttribute('content', 'width=980');
+    }
+    applyViewport();
+    document.addEventListener('DOMContentLoaded', applyViewport);
+    var attempts = 0;
+    var timer = setInterval(function() {
+      applyViewport();
+      if (++attempts > 12) clearInterval(timer);
+    }, 120);
+    function watch() {
+      try {
+        var root = document.documentElement;
+        if (!root || !window.MutationObserver) return;
+        new MutationObserver(function(muts) {
+          for (var m = 0; m < muts.length; m++) {
+            var added = muts[m].addedNodes;
+            for (var a = 0; a < added.length; a++) {
+              var n = added[a];
+              if (n && n.nodeName === 'META' && /viewport/i.test(n.getAttribute('name') || '')) {
+                applyViewport();
+                return;
+              }
+            }
+          }
+        }).observe(root, { childList: true, subtree: true });
+      } catch (e) {}
+    }
+    if (document.documentElement) watch();
+    else document.addEventListener('DOMContentLoaded', watch);
+  } catch (e) {}
+})();
+"""
     }
 }
