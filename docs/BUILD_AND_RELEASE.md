@@ -31,10 +31,10 @@
 - لینک ثابت بروزرسانی (همیشه آخرین نسخه): `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh.apk`
 - همین نسخه با نام نسخه‌دار: `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.9.0.apk` (محتوای هر دو فایل یکی است)
 - شاخهٔ `apk-release` (اورفن؛ فقط APK و README)
-- ساخته‌شده از آخرین کامیت شاخهٔ `main` (نسخهٔ 1.9.0، versionCode 22)
+- ساخته‌شده از کامیت `13d27dc` شاخهٔ `main` (نسخهٔ 1.9.0، versionCode 22، با فشرده‌سازی کتابخانه‌های بومی زیر ۶۰ مگابایت)
 - امضا: APK Signature Scheme v2، RSA-4096، گواهی `CN=ir.kaveh.bor, O=Kaveh, C=IR`
 - اثر انگشت SHA-256 گواهی: `39:CB:2D:50:7A:FE:3C:E1:75:6A:62:F5:84:BE:0E:C9:D6:E2:55:6B:08:58:4B:AC:68:C0:6C:65:54:10:A2:8D`
-- SHA-256 فایل APK: `7c77e7f64f32879049f531ea9594b3fe123867e3f341890eadb689b175d2bc5a`
+- SHA-256 فایل APK: `c60c9d83ad9073ca2dc03cb49788a50e5c2edf8e69f2eae0241a3730630cbdf9`
 
 تأیید: امضای v2 این فایل با کلید و گواهی بالا (RSA-4096/SHA-256)، هش محتوای طبق الگوریتم apksig و اثر انگشت گواهی بررسی شده و درست است. ورک‌فلوی `verify-apk.yml` هم APK منتشرشده را با `apksigner`، `aapt2` و `zipalign` بررسی می‌کند.
 
