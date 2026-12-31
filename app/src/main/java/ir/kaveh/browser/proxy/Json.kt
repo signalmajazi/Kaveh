@@ -100,6 +100,7 @@ object Json {
         return runCatching {
             val v = parser.value()
             parser.skipWs()
+            if (parser.i != text.length) throw IllegalArgumentException("trailing")
             v
         }.getOrNull()
     }
@@ -119,7 +120,11 @@ object Json {
                 '[' -> arr()
                 '"' -> JsonValue.Str(str())
                 't', 'f' -> bool()
-                'n' -> { i += 4; JsonValue.Null }
+                'n' -> {
+                    if (!s.startsWith("null", i)) throw IllegalArgumentException("null")
+                    i += 4
+                    JsonValue.Null
+                }
                 else -> num()
             }
         }
@@ -202,7 +207,8 @@ object Json {
             val start = i
             while (i < s.length && (s[i].isDigit() || s[i] in "+-.eE")) i++
             if (i == start) throw IllegalArgumentException("num")
-            return JsonValue.Num(s.substring(start, i).toDouble())
+            val d = s.substring(start, i).toDoubleOrNull() ?: throw IllegalArgumentException("num")
+            return JsonValue.Num(d)
         }
     }
 }
