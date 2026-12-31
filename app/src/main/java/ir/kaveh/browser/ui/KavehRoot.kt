@@ -65,6 +65,7 @@ enum class KavehScreen {
     PROFILES,
     AD_BLOCK_STATS,
     POPULAR_SITES,
+    HIDDEN_PROXY,
 }
 
 class NavState {
@@ -235,6 +236,7 @@ fun KavehRoot(activity: Activity, tabs: TabManager) {
                     KavehScreen.PROFILES -> ProfilesScreen(nav = nav, tabs = tabs)
                     KavehScreen.AD_BLOCK_STATS -> AdBlockStatsScreen(nav = nav)
                     KavehScreen.POPULAR_SITES -> PopularSitesScreen(nav = nav, tabs = tabs)
+                    KavehScreen.HIDDEN_PROXY -> HiddenProxyScreen(nav = nav)
                 }
             }
         }

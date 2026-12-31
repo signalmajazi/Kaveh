@@ -3,6 +3,7 @@ package ir.kaveh.browser.ui.screens
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -936,6 +938,50 @@ fun SettingsScreen(nav: NavState, tabs: TabManager) {
                         style = MaterialTheme.typography.bodySmall,
                         color = p.textMuted,
                     )
+
+                    Spacer(Modifier.height(18.dp))
+                    // Hidden entry (not listed in any menu): double-tap this footer text, or
+                    // triple-tap the heart, to open the hidden V2Ray/Xray server settings.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val openHidden = { nav.go(KavehScreen.HIDDEN_PROXY) }
+                        fun doubleTap() = Modifier.pointerInput(Unit) {
+                            detectTapGestures(onDoubleTap = { openHidden() })
+                        }
+                        Text(
+                            text = tr("ساخته شده با ", "Made with "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.textMuted,
+                            modifier = doubleTap(),
+                        )
+                        var heartTaps by remember { mutableStateOf(0) }
+                        var heartLastTap by remember { mutableStateOf(0L) }
+                        Text(
+                            text = "❤️",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.pointerInput(Unit) {
+                                detectTapGestures(onTap = {
+                                    val now = System.currentTimeMillis()
+                                    if (now - heartLastTap > 1500L) heartTaps = 1 else heartTaps += 1
+                                    heartLastTap = now
+                                    if (heartTaps >= 3) {
+                                        heartTaps = 0
+                                        heartLastTap = 0L
+                                        openHidden()
+                                    }
+                                })
+                            },
+                        )
+                        Text(
+                            text = tr(" توسط سیگنال مجازی", " by Signal Majazi"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.textMuted,
+                            modifier = doubleTap(),
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(24.dp))

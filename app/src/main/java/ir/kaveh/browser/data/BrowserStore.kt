@@ -125,6 +125,25 @@ class BrowserStore(context: Context) {
     private var pinSalt: String = prefs.getString(KEY_PIN_SALT, "") ?: ""
     private var pinHash: String = prefs.getString(KEY_PIN_HASH, "") ?: ""
 
+    // Hidden V2Ray/Xray server settings. Nothing here is shown in any menu; the hidden screen
+    // is opened only by double-tapping the footer text / triple-tapping its heart in Settings.
+    var hiddenProxyAddress by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_ADDR, "") ?: "")
+        private set
+    var hiddenProxyPort by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_PORT, "") ?: "")
+        private set
+    var hiddenProxyUuid by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_UUID, "") ?: "")
+        private set
+    var hiddenProxyProtocol by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_PROTO, "vless") ?: "vless")
+        private set
+    var hiddenProxyTransport by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_NET, "ws") ?: "ws")
+        private set
+    var hiddenProxyTls by mutableStateOf(prefs.getBoolean(KEY_HIDDEN_PROXY_TLS, true))
+        private set
+    var hiddenProxySni by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_SNI, "") ?: "")
+        private set
+    var hiddenProxyPath by mutableStateOf(prefs.getString(KEY_HIDDEN_PROXY_PATH, "") ?: "")
+        private set
+
     init {
         loadProfiles()
         loadAll()
@@ -242,6 +261,14 @@ class BrowserStore(context: Context) {
         linkMenuOpenInBackground = prefs.getBoolean(KEY_LINK_MENU_BACKGROUND, false)
         blockThirdPartyCookies = prefs.getBoolean(KEY_THIRD_PARTY_COOKIES, true)
         darkPages = prefs.getBoolean(KEY_DARK_PAGES, false)
+        hiddenProxyAddress = prefs.getString(KEY_HIDDEN_PROXY_ADDR, "") ?: ""
+        hiddenProxyPort = prefs.getString(KEY_HIDDEN_PROXY_PORT, "") ?: ""
+        hiddenProxyUuid = prefs.getString(KEY_HIDDEN_PROXY_UUID, "") ?: ""
+        hiddenProxyProtocol = prefs.getString(KEY_HIDDEN_PROXY_PROTO, "vless") ?: "vless"
+        hiddenProxyTransport = prefs.getString(KEY_HIDDEN_PROXY_NET, "ws") ?: "ws"
+        hiddenProxyTls = prefs.getBoolean(KEY_HIDDEN_PROXY_TLS, true)
+        hiddenProxySni = prefs.getString(KEY_HIDDEN_PROXY_SNI, "") ?: ""
+        hiddenProxyPath = prefs.getString(KEY_HIDDEN_PROXY_PATH, "") ?: ""
         pinSalt = prefs.getString(KEY_PIN_SALT, "") ?: ""
         pinHash = prefs.getString(KEY_PIN_HASH, "") ?: ""
         loadAll()
@@ -505,6 +532,40 @@ class BrowserStore(context: Context) {
     fun updateDarkPages(value: Boolean) {
         darkPages = value
         prefs.edit().putBoolean(KEY_DARK_PAGES, value).apply()
+    }
+
+    /**
+     * Saves the hidden V2Ray/Xray server settings on this device. These values are only read
+     * by the hidden proxy screen and stay invisible in every menu, backup export and sync.
+     */
+    fun saveHiddenProxy(
+        address: String,
+        port: String,
+        uuid: String,
+        protocol: String,
+        transport: String,
+        tls: Boolean,
+        sni: String,
+        path: String,
+    ) {
+        hiddenProxyAddress = address.trim()
+        hiddenProxyPort = port.trim().filter { it.isDigit() }
+        hiddenProxyUuid = uuid.trim()
+        hiddenProxyProtocol = protocol
+        hiddenProxyTransport = transport
+        hiddenProxyTls = tls
+        hiddenProxySni = sni.trim()
+        hiddenProxyPath = path.trim()
+        prefs.edit()
+            .putString(KEY_HIDDEN_PROXY_ADDR, hiddenProxyAddress)
+            .putString(KEY_HIDDEN_PROXY_PORT, hiddenProxyPort)
+            .putString(KEY_HIDDEN_PROXY_UUID, hiddenProxyUuid)
+            .putString(KEY_HIDDEN_PROXY_PROTO, hiddenProxyProtocol)
+            .putString(KEY_HIDDEN_PROXY_NET, hiddenProxyTransport)
+            .putBoolean(KEY_HIDDEN_PROXY_TLS, hiddenProxyTls)
+            .putString(KEY_HIDDEN_PROXY_SNI, hiddenProxySni)
+            .putString(KEY_HIDDEN_PROXY_PATH, hiddenProxyPath)
+            .apply()
     }
 
     /** Switches the app language between Persian ("fa") and English ("en"). */
@@ -1328,6 +1389,14 @@ class BrowserStore(context: Context) {
         const val KEY_LINK_MENU_BACKGROUND = "link_menu_background"
         const val KEY_THIRD_PARTY_COOKIES = "block_third_party_cookies"
         const val KEY_DARK_PAGES = "dark_pages"
+        const val KEY_HIDDEN_PROXY_ADDR = "hidden_proxy_addr"
+        const val KEY_HIDDEN_PROXY_PORT = "hidden_proxy_port"
+        const val KEY_HIDDEN_PROXY_UUID = "hidden_proxy_uuid"
+        const val KEY_HIDDEN_PROXY_PROTO = "hidden_proxy_proto"
+        const val KEY_HIDDEN_PROXY_NET = "hidden_proxy_net"
+        const val KEY_HIDDEN_PROXY_TLS = "hidden_proxy_tls"
+        const val KEY_HIDDEN_PROXY_SNI = "hidden_proxy_sni"
+        const val KEY_HIDDEN_PROXY_PATH = "hidden_proxy_path"
         const val KEY_LANGUAGE = "language"
         const val KEY_SHORTCUTS_COLLAPSED = "shortcuts_collapsed"
         const val KEY_HIGHLIGHT_URL = "highlight_url"
