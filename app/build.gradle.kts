@@ -94,6 +94,11 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        jniLibs {
+            // The bundled Xray/Go core is large; keep native libraries compressed so the
+            // single universal APK stays below GitHub's per-file size limit for releases.
+            useLegacyPackaging = true
+        }
     }
 }
 

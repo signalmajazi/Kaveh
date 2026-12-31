@@ -71,7 +71,7 @@ jobs:
           (cd xraymobile && go mod tidy) 2>&1 | tee "$LOG" || { tail -30 "$LOG" | while IFS= read -r l; do echo "::error::${l:0:900}"; done; exit 1; }
           go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca 2>&1 | tee -a "$LOG"
           (cd xraymobile && gomobile init) 2>&1 | tee -a "$LOG"
-          (cd xraymobile && gomobile bind -target=android -androidapi 26 -javapkg ir.kaveh.xray -o ../app/libs/libxray.aar .) 2>&1 | tee -a "$LOG" || {
+          (cd xraymobile && gomobile bind -target=android -androidapi 26 -javapkg ir.kaveh.xray -ldflags="-s -w" -o ../app/libs/libxray.aar .) 2>&1 | tee -a "$LOG" || {
             tail -40 "$LOG" | while IFS= read -r l; do echo "::error::${l:0:900}"; done; exit 1;
           }
           ls -lh app/libs/libxray.aar
