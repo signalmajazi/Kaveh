@@ -28,7 +28,7 @@
 
 یک فایل واحد برای همهٔ معماری‌ها (arm64-v8a، armeabi-v7a، x86، x86_64) و اندروید ۸ (API 26) به بالا:
 
-- لینک: `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.7.0.apk`
+- لینک: `https://raw.githubusercontent.com/signalmajazi/Kaveh/apk-release/Kaveh-1.8.0.apk`
 - شاخهٔ `apk-release` (اورفن؛ فقط APK و README)
 - ساخته‌شده از آخرین کامیت شاخهٔ `main` (نسخهٔ 1.7.0، versionCode 20، کامیت `880b243`)
 - امضا: APK Signature Scheme v2، RSA-4096، گواهی `CN=ir.kaveh.bor, O=Kaveh, C=IR`
